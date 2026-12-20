@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -99,6 +100,36 @@ func (p SSRFPolicy) ValidateDiscoveryURL(rawURL string) (*url.URL, error) {
 	return u, nil
 }
 
+// NewSafeDiscoveryHTTPClient creates an HTTP client with SSRF literal-IP DialContext
+// validation, redirects disabled, Proxy: nil, DisableKeepAlives: true, and bounded header size.
+func NewSafeDiscoveryHTTPClient(policy SSRFPolicy, timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = DefaultHTTPFetchTimeout
+	}
+	dialer := &net.Dialer{Timeout: timeout}
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			Proxy:                  nil,
+			DisableKeepAlives:      true,
+			MaxResponseHeaderBytes: 32 << 10,
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				host, port, err := net.SplitHostPort(addr)
+				if err != nil {
+					return nil, fmt.Errorf("%w: invalid dial target %q", ErrSSRFBlocked, addr)
+				}
+				if _, err := policy.ValidateDiscoveryURL("http://" + net.JoinHostPort(host, port) + "/"); err != nil {
+					return nil, err
+				}
+				return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
+			},
+		},
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return ErrRedirectBlocked
+		},
+	}
+}
+
 // FetchDiscoveryXML fetches a validated URL with redirects disabled, strict timeout, and size cap.
 func FetchDiscoveryXML(ctx context.Context, policy SSRFPolicy, rawURL string) ([]byte, error) {
 	u, err := policy.ValidateDiscoveryURL(rawURL)
@@ -117,12 +148,7 @@ func FetchDiscoveryXML(ctx context.Context, policy SSRFPolicy, rawURL string) ([
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	client := &http.Client{
-		Timeout: timeout,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return ErrRedirectBlocked
-		},
-	}
+	client := NewSafeDiscoveryHTTPClient(policy, timeout)
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err

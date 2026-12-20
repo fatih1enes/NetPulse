@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -319,6 +320,11 @@ func (s *Server) handleUpdateDevice(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "invalid update payload: "+err.Error(), nil)
 		return
 	}
+	var trailing struct{}
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "invalid update payload: unexpected trailing data", nil)
+		return
+	}
 
 	patch := storage.DevicePatch{
 		AlertsMuted:   req.AlertsMuted,
@@ -368,10 +374,8 @@ func (s *Server) handleApproveGatewayBaseline(w http.ResponseWriter, r *http.Req
 		return
 	}
 	var req generated.ApproveGatewayBaselineRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "invalid JSON: "+err.Error(), nil)
+	if err := decodeStrictJSON(w, r, &req); err != nil {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
 		return
 	}
 	_, normMAC, err := wol.ParseTargetMAC(req.ApprovedGatewayMac)
@@ -487,9 +491,7 @@ func (s *Server) handlePreviewPurgeStorage(w http.ResponseWriter, r *http.Reques
 
 func (s *Server) handlePurgeStorage(w http.ResponseWriter, r *http.Request) {
 	var req generated.PurgeStorageRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
+	if err := decodeStrictJSON(w, r, &req); err != nil {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "invalid purge request: "+err.Error(), nil)
 		return
 	}
@@ -498,10 +500,18 @@ func (s *Server) handlePurgeStorage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	policy := storage.DefaultRetentionPolicy()
-	if req.StandardDays != nil && *req.StandardDays > 0 {
+	if req.StandardDays != nil {
+		if *req.StandardDays < 1 {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "standard_days must be >= 1", nil)
+			return
+		}
 		policy.StandardDays = *req.StandardDays
 	}
-	if req.RandomMacDays != nil && *req.RandomMacDays > 0 {
+	if req.RandomMacDays != nil {
+		if *req.RandomMacDays < 1 {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "random_mac_days must be >= 1", nil)
+			return
+		}
 		policy.RandomMACDays = *req.RandomMacDays
 	}
 	delBackups := req.DeleteBackups != nil && *req.DeleteBackups
@@ -527,12 +537,44 @@ func (s *Server) handlePurgeStorage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 	var req generated.RunCameraAuditRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
+	if err := decodeStrictJSON(w, r, &req); err != nil {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "invalid camera-audit request: "+err.Error(), nil)
 		return
 	}
+	if req.TargetIps != nil && len(*req.TargetIps) > 64 {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "target_ips cannot exceed 64 addresses", nil)
+		return
+	}
+
+	// Enforce v1.0.0 sidecar supported layer scope (http_rtsp_banner only).
+	supportedLayers := []string{"http_rtsp_banner"}
+	if req.Layers != nil && len(*req.Layers) > 0 {
+		hasSupported := false
+		for _, l := range *req.Layers {
+			if !l.Valid() {
+				writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid camera audit layer: %q", l), nil)
+				return
+			}
+			if l == generated.CameraAuditLayerHttpRtspBanner {
+				hasSupported = true
+			}
+		}
+		if !hasSupported {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest,
+				"only http_rtsp_banner layer is supported in v1.0.0 sidecar camera audit",
+				map[string]any{"reason": "unsupported_layers", "supported_layers": supportedLayers})
+			return
+		}
+	}
+
+	allowedPrefixes := s.activeOnLinkPrefixes(r.Context())
+	if len(allowedPrefixes) == 0 {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest,
+			"no active on-link IPv4 interface scope available for camera audit",
+			map[string]any{"reason": "no_on_link_scope"})
+		return
+	}
+
 	netID := strings.TrimSpace(derefStr(req.NetworkId))
 	if netID == "" {
 		netID = s.latestNetworkID(r.Context())
@@ -623,6 +665,10 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 	interDelay := 5 * time.Millisecond
 	concurrency := 10
 	if req.RateProfile != nil {
+		if !req.RateProfile.Valid() {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid rate_profile: %q", *req.RateProfile), nil)
+			return
+		}
 		switch *req.RateProfile {
 		case generated.Gentle:
 			auditTimeout = 450 * time.Millisecond
@@ -634,17 +680,6 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 			concurrency = 18
 		}
 	}
-	var layers []string
-	if req.Layers != nil {
-		for _, l := range *req.Layers {
-			if !l.Valid() {
-				writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid camera audit layer: %q", l), nil)
-				return
-			}
-			layers = append(layers, string(l))
-		}
-	}
-	allowedPrefixes := s.storedOnLinkPrefixes(r.Context(), netID)
 	observedDevices := len(targets)
 	if storedNetDeviceCount > observedDevices {
 		observedDevices = storedNetDeviceCount
@@ -657,18 +692,14 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		Timeout:              auditTimeout,
 		InterTargetDelay:     interDelay,
 		Concurrency:          concurrency,
-		Layers:               layers,
+		Layers:               supportedLayers,
 		MutedFingerprintKeys: muted,
 		ObservedOtherDevices: observedDevices,
 	}
 
 	totalSteps := len(targets)
 	if totalSteps == 0 {
-		if len(layers) > 0 {
-			totalSteps = len(layers)
-		} else {
-			totalSteps = 5
-		}
+		totalSteps = len(supportedLayers)
 	}
 	estMaxMs := int64(500) + (int64(totalSteps)*6*int64(auditTimeout/time.Millisecond))/int64(concurrency) + 1000
 	actCtx, _, finish := s.activity.begin(r.Context(), generated.CameraAudit, "preparing", totalSteps, 500, estMaxMs)
@@ -689,16 +720,35 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 	nowStr := now.Format(time.RFC3339Nano)
 	apiFindings := make([]generated.CameraAuditFinding, 0, len(auditRep.Findings))
 
+	type pendingCameraEvent struct {
+		devID      string
+		trustState string
+		fpKey      string
+		riskLevel  string
+	}
+	var pendingEvents []pendingCameraEvent
+
+	tx, err := s.store.Writer().BeginTx(r.Context(), nil)
+	if err != nil {
+		writeAPIError(w, http.StatusInternalServerError, generated.InternalError, "begin camera findings tx: "+err.Error(), nil)
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	for _, f := range auditRep.Findings {
 		findingID := uuid.New()
-		evJSONBytes, _ := json.Marshal(f.Evidence)
+		evJSONBytes, err := json.Marshal(f.Evidence)
+		if err != nil {
+			writeAPIError(w, http.StatusInternalServerError, generated.InternalError, "marshal camera evidence: "+err.Error(), nil)
+			return
+		}
 		var devIDPtr *uuid.UUID
 		trustState := "unknown"
 		if f.DeviceID != nil && *f.DeviceID != "" {
 			if parsed, pErr := uuid.Parse(*f.DeviceID); pErr == nil {
 				devIDPtr = &parsed
 			}
-			_ = s.store.Reader().QueryRowContext(r.Context(),
+			_ = tx.QueryRowContext(r.Context(),
 				"SELECT trust_state FROM devices WHERE device_id = ?", *f.DeviceID,
 			).Scan(&trustState)
 		}
@@ -718,7 +768,7 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 			v := f.FalsePositiveWatchNote
 			fpWatchPtr = &v
 		}
-		_, _ = s.store.Writer().ExecContext(r.Context(), `
+		if _, err := tx.ExecContext(r.Context(), `
 			INSERT INTO camera_findings (
 				finding_id, network_id, device_id, fingerprint_key, source_layer,
 				risk_level, heuristic_score, calibrated_confidence, ip, mac, mac_source,
@@ -727,17 +777,23 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 			findingID.String(), netID, devIDSQL, f.FingerprintKey,
 			f.RiskLevel, f.HeuristicScore, f.IP, f.MAC, macSrcSQL,
 			string(evJSONBytes), boolToIntLocal(f.ClientIsolationDetected), fpWatchSQL, nowStr,
-		)
+		); err != nil {
+			writeAPIError(w, http.StatusInternalServerError, generated.InternalError, "persist camera finding: "+err.Error(), nil)
+			return
+		}
 
-		// Emit camera_device_detected ONLY when trust_state == unknown and not muted by fingerprint_key.
+		// Queue camera_device_detected ONLY when trust_state == unknown and not muted by fingerprint_key.
 		if f.EmitsCameraEvent && !f.SuppressedByMuteKey && trustState == "unknown" {
 			devIDStr := ""
 			if f.DeviceID != nil {
 				devIDStr = *f.DeviceID
 			}
-			if ev, ok, eErr := s.monitor.EmitCameraDetected(r.Context(), netID, devIDStr, trustState, f.FingerprintKey, f.RiskLevel, now); eErr == nil && ok {
-				s.PublishEvent(ev)
-			}
+			pendingEvents = append(pendingEvents, pendingCameraEvent{
+				devID:      devIDStr,
+				trustState: trustState,
+				fpKey:      f.FingerprintKey,
+				riskLevel:  f.RiskLevel,
+			})
 		}
 
 		evItems := make([]generated.EvidenceItem, 0, len(f.Evidence))
@@ -774,6 +830,17 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 			FalsePositiveWatchNote:  fpWatchPtr,
 		})
 	}
+	if err := tx.Commit(); err != nil {
+		writeAPIError(w, http.StatusInternalServerError, generated.InternalError, "commit camera findings: "+err.Error(), nil)
+		return
+	}
+
+	// Emit queued events AFTER committing the writer transaction (single-writer SQLite pool).
+	for _, pe := range pendingEvents {
+		if ev, ok, eErr := s.monitor.EmitCameraDetected(r.Context(), netID, pe.devID, pe.trustState, pe.fpKey, pe.riskLevel, now); eErr == nil && ok {
+			s.PublishEvent(ev)
+		}
+	}
 
 	var latestSeq int64
 	_ = s.store.Reader().QueryRowContext(r.Context(), "SELECT COALESCE(MAX(seq), 0) FROM events").Scan(&latestSeq)
@@ -792,16 +859,32 @@ func (s *Server) handleToolPing(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
 		return
 	}
+	if req.Count != nil && (*req.Count < 1 || *req.Count > 50) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "count must be between 1 and 50", nil)
+		return
+	}
+	if req.TimeoutMs != nil && (*req.TimeoutMs < 100 || *req.TimeoutMs > 5000) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "timeout_ms must be between 100 and 5000", nil)
+		return
+	}
+	if req.IntervalMs != nil && (*req.IntervalMs < 100 || *req.IntervalMs > 5000) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "interval_ms must be between 100 and 5000", nil)
+		return
+	}
+	if req.ScopeId != nil && *req.ScopeId < 0 {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "scope_id must be >= 0", nil)
+		return
+	}
 	count := 4
-	if req.Count != nil && *req.Count > 0 {
+	if req.Count != nil {
 		count = *req.Count
 	}
 	timeoutMs := int64(1000)
-	if req.TimeoutMs != nil && *req.TimeoutMs > 0 {
+	if req.TimeoutMs != nil {
 		timeoutMs = int64(*req.TimeoutMs)
 	}
 	intervalMs := int64(250)
-	if req.IntervalMs != nil && *req.IntervalMs >= 100 {
+	if req.IntervalMs != nil {
 		intervalMs = int64(*req.IntervalMs)
 	}
 	estMin := int64(count-1)*intervalMs + int64(count)*15
@@ -832,12 +915,20 @@ func (s *Server) handleToolTraceroute(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
 		return
 	}
+	if req.MaxHops != nil && (*req.MaxHops < 1 || *req.MaxHops > 30) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "max_hops must be between 1 and 30", nil)
+		return
+	}
+	if req.TimeoutMs != nil && (*req.TimeoutMs < 100 || *req.TimeoutMs > 5000) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "timeout_ms must be between 100 and 5000", nil)
+		return
+	}
 	maxHops := 20
-	if req.MaxHops != nil && *req.MaxHops > 0 {
+	if req.MaxHops != nil {
 		maxHops = *req.MaxHops
 	}
 	timeoutMs := int64(700)
-	if req.TimeoutMs != nil && *req.TimeoutMs > 0 {
+	if req.TimeoutMs != nil {
 		timeoutMs = int64(*req.TimeoutMs)
 	}
 	estMax := int64(maxHops) * timeoutMs
@@ -867,8 +958,22 @@ func (s *Server) handleToolDNS(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "domain and at least one resolver are required", nil)
 		return
 	}
+	if req.TimeoutMs != nil && (*req.TimeoutMs < 100 || *req.TimeoutMs > 5000) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "timeout_ms must be between 100 and 5000", nil)
+		return
+	}
+	if req.RecordType != nil && !req.RecordType.Valid() {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid record_type: %q", *req.RecordType), nil)
+		return
+	}
+	for _, res := range req.Resolvers {
+		if err := validateDNSResolverEndpoint(res); err != nil {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
+			return
+		}
+	}
 	timeoutMs := int64(2000)
-	if req.TimeoutMs != nil && *req.TimeoutMs > 0 {
+	if req.TimeoutMs != nil {
 		timeoutMs = int64(*req.TimeoutMs)
 	}
 	total := len(req.Resolvers)
@@ -901,6 +1006,24 @@ func (s *Server) handleToolPortScan(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "at least one port is required", nil)
 		return
 	}
+	for _, p := range req.Ports {
+		if p < 1 || p > 65535 {
+			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid port %d: must be between 1 and 65535", p), nil)
+			return
+		}
+	}
+	if req.Concurrency != nil && (*req.Concurrency < 1 || *req.Concurrency > 32) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "concurrency must be between 1 and 32", nil)
+		return
+	}
+	if req.TimeoutMs != nil && (*req.TimeoutMs < 50 || *req.TimeoutMs > 5000) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "timeout_ms must be between 50 and 5000", nil)
+		return
+	}
+	if req.RateProfile != nil && !req.RateProfile.Valid() {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid rate_profile: %q", *req.RateProfile), nil)
+		return
+	}
 	if len(req.Ports) > 64 && (req.HighRiskConfirmed == nil || !*req.HighRiskConfirmed) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest,
 			"high_risk_confirmation_required: scanning more than 64 ports requires high_risk_confirmed=true",
@@ -916,8 +1039,11 @@ func (s *Server) handleToolPortScan(w http.ResponseWriter, r *http.Request) {
 			conc = 32
 		}
 	}
+	if req.Concurrency != nil {
+		conc = int64(*req.Concurrency)
+	}
 	timeoutMs := int64(350)
-	if req.TimeoutMs != nil && *req.TimeoutMs > 0 {
+	if req.TimeoutMs != nil {
 		timeoutMs = int64(*req.TimeoutMs)
 	}
 	estMin := (int64(len(req.Ports)) * 15) / conc
@@ -925,7 +1051,7 @@ func (s *Server) handleToolPortScan(w http.ResponseWriter, r *http.Request) {
 		estMin = 200
 	}
 	estMax := (int64(len(req.Ports))*timeoutMs)/conc + 500
-	prefixes := s.storedOnLinkPrefixes(r.Context(), "")
+	prefixes := s.activeOnLinkPrefixes(r.Context())
 	actCtx, _, finish := s.activity.begin(r.Context(), generated.Portscan, "scanning", len(req.Ports), estMin, estMax)
 	rep, err := s.tools.RunPortScan(actCtx, req, prefixes)
 	if err != nil {
@@ -960,6 +1086,10 @@ func (s *Server) handleToolWoL(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
 		return
 	}
+	if req.Port != nil && (*req.Port < 1 || *req.Port > 65535) {
+		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, "port must be between 1 and 65535", nil)
+		return
+	}
 	rep, err := s.tools.RunWoL(r.Context(), req)
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
@@ -968,28 +1098,62 @@ func (s *Server) handleToolWoL(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rep)
 }
 
-func (s *Server) storedOnLinkPrefixes(ctx context.Context, networkID string) []netip.Prefix {
-	q := "SELECT subnet FROM network_profiles"
-	var args []any
-	if networkID != "" && networkID != "unknown" {
-		q += " WHERE network_id = ?"
-		args = append(args, networkID)
-	}
-	rows, err := s.store.Reader().QueryContext(ctx, q, args...)
-	if err != nil {
+// activeOnLinkPrefixes resolves verified RFC1918/link-local IPv4 prefixes strictly from
+// currently active network adapters (never from historical network_profiles rows).
+func (s *Server) activeOnLinkPrefixes(ctx context.Context) []netip.Prefix {
+	prober, ok := s.scanner.(OnLinkPrefixProber)
+	if !ok {
 		return nil
 	}
-	defer func() { _ = rows.Close() }()
+	raw := prober.ActiveOnLinkPrefixes(ctx)
 	var out []netip.Prefix
-	for rows.Next() {
-		var sub string
-		if rows.Scan(&sub) == nil {
-			if p, pErr := netip.ParsePrefix(strings.TrimSpace(sub)); pErr == nil {
-				out = append(out, p.Masked())
-			}
+	seen := make(map[netip.Prefix]bool)
+	for _, p := range raw {
+		if !p.IsValid() || !p.Addr().Is4() {
+			continue
+		}
+		m := p.Masked()
+		if !discovery.IsPrivateOrLinkLocalPrefix(m) {
+			continue
+		}
+		if !seen[m] {
+			seen[m] = true
+			out = append(out, m)
 		}
 	}
 	return out
+}
+
+// validateDNSResolverEndpoint allows public and local DNS resolvers (e.g., 1.1.1.1, 8.8.8.8)
+// on port 53 (implicit or explicit), while permitting ephemeral ports only on loopback for tests/local stubs.
+func validateDNSResolverEndpoint(raw string) error {
+	t := strings.TrimSpace(raw)
+	if t == "" {
+		return errors.New("resolver cannot be empty")
+	}
+	// Bare IP address (IPv4 or IPv6) implies port 53.
+	if _, err := netip.ParseAddr(t); err == nil {
+		return nil
+	}
+	// Check host:port form.
+	if host, portStr, err := net.SplitHostPort(t); err == nil {
+		port, pErr := strconv.Atoi(portStr)
+		if pErr != nil || port < 1 || port > 65535 {
+			return fmt.Errorf("invalid resolver port in %q", raw)
+		}
+		if port == 53 {
+			return nil
+		}
+		if addr, aErr := netip.ParseAddr(host); aErr == nil && addr.IsLoopback() {
+			return nil
+		}
+		return fmt.Errorf("non-loopback DNS resolver %q must use port 53", raw)
+	}
+	// Bare hostname (without port) implies port 53.
+	if strings.ContainsAny(t, " \t\r\n/") {
+		return fmt.Errorf("invalid DNS resolver %q", raw)
+	}
+	return nil
 }
 
 func decodeStrictJSON(w http.ResponseWriter, r *http.Request, dst any) error {
@@ -997,6 +1161,10 @@ func decodeStrictJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return fmt.Errorf("invalid JSON: %w", err)
+	}
+	var trailing struct{}
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return errors.New("invalid JSON: unexpected trailing data")
 	}
 	return nil
 }

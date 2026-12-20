@@ -356,7 +356,7 @@ func BuildScanPlan(hostIP netip.Addr, hostPrefixBits uint8, onLinkPrefixes []net
 			return ScanPlan{}, err
 		}
 		plan.TargetPrefix = target
-		isExternal := !IsPrivateOrLinkLocalPrefix(target) || (len(onLinkPrefixes) > 0 && !isContainedInAny(target, onLinkPrefixes))
+		isExternal := !IsPrivateOrLinkLocalPrefix(target) || len(onLinkPrefixes) == 0 || !isContainedInAny(target, onLinkPrefixes)
 		plan.IsExternal = isExternal
 		if isExternal && !opts.ExplicitExternalTarget {
 			return ScanPlan{}, fmt.Errorf("%w: %s is off-link or non-RFC1918", ErrExternalTargetApprovalRequired, target)
@@ -419,6 +419,9 @@ func BuildScanPlan(hostIP netip.Addr, hostPrefixBits uint8, onLinkPrefixes []net
 		return plan, nil
 
 	case ScanModeFull:
+		if hostPrefixBits < MinCustomCIDRPrefixBits {
+			return ScanPlan{}, fmt.Errorf("%w: full scan of /%d exceeds maximum /%d range (65,534 hosts)", ErrInvalidTargetCIDR, hostPrefixBits, MinCustomCIDRPrefixBits)
+		}
 		isHighRisk := (hostPrefixBits <= HighRiskPrefixBits) || (rateCfg.Profile == RateProfileFastLAN)
 		plan.IsHighRisk = isHighRisk
 		if isHighRisk && !opts.HighRiskConfirmed {

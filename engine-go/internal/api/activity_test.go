@@ -97,7 +97,7 @@ func TestActivityProgressAndCancelMidRun(t *testing.T) {
 		{
 			name:     "camera_audit",
 			path:     "/camera-audit/run",
-			body:     `{"layers":["mdns","ssdp"]}`,
+			body:     `{"layers":["http_rtsp_banner"]}`,
 			wantKind: generated.CameraAudit,
 		},
 	}
@@ -108,7 +108,9 @@ func TestActivityProgressAndCancelMidRun(t *testing.T) {
 				emitted: make(chan struct{}),
 				release: make(chan struct{}),
 			}
-			_, _, srv := newExtTestServer(t, runner, &fakeScanner{})
+			_, _, srv := newExtTestServer(t, runner, &fakeScanner{
+				onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")},
+			})
 			mux := srv.Handler()
 
 			// Idle before launch

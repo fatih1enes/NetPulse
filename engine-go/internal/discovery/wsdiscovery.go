@@ -17,6 +17,8 @@ import (
 const (
 	wsDiscoveryMulticastAddr = "239.255.255.250:3702"
 	maxWSDiscoveryPacketSize = 16384
+	maxONVIFSeen             = 512
+	maxONVIFPackets          = 2048
 )
 
 // ONVIFProbeMatch captures safe metadata parsed from a WS-Discovery ProbeMatch reply.
@@ -115,6 +117,10 @@ func DiscoverONVIF(ctx context.Context, ifaceName string, timeout time.Duration,
 		deadline = ctxDeadline
 	}
 	_ = pc.SetDeadline(deadline)
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = pc.SetDeadline(time.Now())
+	})
+	defer stopCancel()
 
 	probe := BuildONVIFProbe("")
 	if _, err := pc.WriteTo(probe, dst); err != nil {
@@ -123,16 +129,21 @@ func DiscoverONVIF(ctx context.Context, ifaceName string, timeout time.Duration,
 
 	seen := make(map[string]ONVIFProbeMatch)
 	buf := make([]byte, maxWSDiscoveryPacketSize)
+	packets := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return mapValuesONVIF(seen), nil
 		default:
 		}
+		if packets >= maxONVIFPackets {
+			break
+		}
 		n, addr, err := pc.ReadFrom(buf)
 		if err != nil {
 			break
 		}
+		packets++
 		fromIP := ""
 		if ua, ok := addr.(*net.UDPAddr); ok {
 			if ip, ok := netip.AddrFromSlice(ua.IP.To4()); ok {
@@ -144,6 +155,9 @@ func DiscoverONVIF(ctx context.Context, ifaceName string, timeout time.Duration,
 			continue
 		}
 		key := fromIP + "|" + pm.EndpointID
+		if _, exists := seen[key]; !exists && len(seen) >= maxONVIFSeen {
+			continue
+		}
 		seen[key] = pm
 	}
 	return mapValuesONVIF(seen), nil

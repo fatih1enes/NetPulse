@@ -105,6 +105,15 @@ func TestBuildScanPlanLargeSubnetGuardsAndModes(t *testing.T) {
 	if err != nil || len(p20.Blocks) != 16 {
 		t.Fatalf("expected 16 blocks for /20 when confirmed, err=%v len=%d", err, len(p20.Blocks))
 	}
+
+	// 8. full mode enforces /16 upper bound (rejects /15 or larger).
+	if _, err := discovery.BuildScanPlan(netip.MustParseAddr("10.0.1.5"), 15, []netip.Prefix{netip.MustParsePrefix("10.0.0.0/15")}, discovery.ScanOptions{
+		ScanMode:          discovery.ScanModeFull,
+		ExplicitApproval:  true,
+		HighRiskConfirmed: true,
+	}); !errors.Is(err, discovery.ErrInvalidTargetCIDR) {
+		t.Fatalf("expected ErrInvalidTargetCIDR for /15 full scan, got %v", err)
+	}
 }
 
 func TestCustomCIDRValidationAndExternalGuard(t *testing.T) {
@@ -136,6 +145,16 @@ func TestCustomCIDRValidationAndExternalGuard(t *testing.T) {
 	})
 	if err != nil || pOk.IsExternal || pOk.EstimatedHosts != 62 {
 		t.Fatalf("unexpected on-link custom_cidr plan: err=%v plan=%+v", err, pOk)
+	}
+
+	// Fail-closed: custom_cidr when onLinkPrefixes is empty MUST be treated as external.
+	if _, err := discovery.BuildScanPlan(hostIP, 24, nil, discovery.ScanOptions{
+		ScanMode:               discovery.ScanModeCustomCIDR,
+		TargetCIDR:             "192.168.10.0/24",
+		ExplicitExternalTarget: false,
+		HighRiskConfirmed:      true,
+	}); !errors.Is(err, discovery.ErrExternalTargetApprovalRequired) {
+		t.Fatalf("expected fail-closed ErrExternalTargetApprovalRequired when onLinkPrefixes is empty, got %v", err)
 	}
 
 	// Off-link / public CIDR rejected unless explicit_external_target=true AND high_risk_confirmed=true.

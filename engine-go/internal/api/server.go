@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,8 +42,19 @@ type ScanValidator interface {
 	ValidateScan(ctx context.Context, opts discovery.ScanOptions) error
 }
 
+// OnLinkPrefixProber is optionally implemented by Scanners to report currently
+// active adapter on-link IPv4 prefixes (filtered to RFC1918 and link-local).
+type OnLinkPrefixProber interface {
+	ActiveOnLinkPrefixes(ctx context.Context) []netip.Prefix
+}
+
 // DiscoveryScanner binds the real discovery package with context cancellation.
 type DiscoveryScanner struct{}
+
+// ActiveOnLinkPrefixes returns verified RFC1918/link-local IPv4 prefixes of active adapters.
+func (DiscoveryScanner) ActiveOnLinkPrefixes(_ context.Context) []netip.Prefix {
+	return discovery.ActiveOnLinkIPv4Prefixes()
+}
 
 // ValidateScan checks /24, high-risk, external CIDR, and syntax rules without active probes.
 func (DiscoveryScanner) ValidateScan(_ context.Context, opts discovery.ScanOptions) error {

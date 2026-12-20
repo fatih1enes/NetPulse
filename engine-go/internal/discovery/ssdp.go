@@ -17,6 +17,8 @@ const (
 	ssdpMulticastAddr = "239.255.255.250:1900"
 	ssdpDefaultST     = "ssdp:all"
 	maxSSDPPacketSize = 8192
+	maxSSDPSeen       = 512
+	maxSSDPPackets    = 2048
 )
 
 // SSDPAnnouncement holds parsed fields from an SSDP M-SEARCH response.
@@ -169,6 +171,10 @@ func DiscoverSSDP(ctx context.Context, ifaceName string, timeout time.Duration, 
 		deadline = ctxDeadline
 	}
 	_ = pc.SetDeadline(deadline)
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = pc.SetDeadline(time.Now())
+	})
+	defer stopCancel()
 
 	req := BuildSSDPSearchRequest(ssdpDefaultST, 2)
 	if _, err := pc.WriteTo(req, dst); err != nil {
@@ -177,16 +183,21 @@ func DiscoverSSDP(ctx context.Context, ifaceName string, timeout time.Duration, 
 
 	seen := make(map[string]SSDPAnnouncement)
 	buf := make([]byte, maxSSDPPacketSize)
+	packets := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return mapValuesSSDP(seen), nil
 		default:
 		}
+		if packets >= maxSSDPPackets {
+			break
+		}
 		n, addr, err := pc.ReadFrom(buf)
 		if err != nil {
 			break
 		}
+		packets++
 		fromIP := ""
 		if ua, ok := addr.(*net.UDPAddr); ok {
 			if ip, ok := netip.AddrFromSlice(ua.IP.To4()); ok {
@@ -198,6 +209,9 @@ func DiscoverSSDP(ctx context.Context, ifaceName string, timeout time.Duration, 
 			continue
 		}
 		key := fromIP + "|" + ann.USN + "|" + ann.Location
+		if _, exists := seen[key]; !exists && len(seen) >= maxSSDPSeen {
+			continue
+		}
 		seen[key] = ann
 	}
 	return mapValuesSSDP(seen), nil

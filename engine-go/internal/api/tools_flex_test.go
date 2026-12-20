@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,9 @@ func TestToolsFlexibilityOptionsAndPurgePreview(t *testing.T) {
 			return camera_audit.AuditReport{RuleVersion: "v0", Findings: []camera_audit.Finding{}}, nil
 		},
 	}
-	st, _, srv := newExtTestServer(t, tr, nil)
+	st, _, srv := newExtTestServer(t, tr, &fakeScanner{
+		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")},
+	})
 	mux := srv.Handler()
 
 	// 1. Seed expired rows and check GET /storage/purge-preview does NOT delete them.
@@ -79,14 +82,20 @@ func TestToolsFlexibilityOptionsAndPurgePreview(t *testing.T) {
 		t.Fatalf("WoL 255.255.255.255 expected 400, got %d", wBad.Code)
 	}
 
-	// 4. Camera audit layers + fast_lan forwarded cleanly.
+	// 4. Camera audit rejects unsupported-only layers in v1.0.0 and forwards http_rtsp_banner + fast_lan cleanly.
+	caBad := httptest.NewRecorder()
+	mux.ServeHTTP(caBad, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
+		strings.NewReader(`{"rate_profile":"fast_lan","layers":["mdns","port_probe"]}`)))
+	if caBad.Code != http.StatusBadRequest || !strings.Contains(caBad.Body.String(), "unsupported_layers") {
+		t.Fatalf("camera-audit/run unsupported layers expected 400, got %d %s", caBad.Code, caBad.Body.String())
+	}
 	caRec := httptest.NewRecorder()
 	mux.ServeHTTP(caRec, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
-		strings.NewReader(`{"rate_profile":"fast_lan","layers":["mdns","port_probe"]}`)))
+		strings.NewReader(`{"rate_profile":"fast_lan","layers":["http_rtsp_banner"]}`)))
 	if caRec.Code != http.StatusOK {
 		t.Fatalf("camera-audit/run expected 200, got %d %s", caRec.Code, caRec.Body.String())
 	}
-	if len(gotLayers) != 2 || gotLayers[0] != "mdns" || gotLayers[1] != "port_probe" || gotInterDelay != 0 {
+	if len(gotLayers) != 1 || gotLayers[0] != "http_rtsp_banner" || gotInterDelay != 0 {
 		t.Fatalf("unexpected camera audit opts: layers=%v delay=%v", gotLayers, gotInterDelay)
 	}
 

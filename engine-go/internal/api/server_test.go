@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -26,10 +27,22 @@ import (
 )
 
 type fakeScanner struct {
-	mu         sync.Mutex
-	validateFn func(ctx context.Context, opts discovery.ScanOptions) error
-	scanFn     func(ctx context.Context, opts discovery.ScanOptions) (discovery.BasicScanReport, error)
-	capsRep    discovery.CapabilitiesReport
+	mu             sync.Mutex
+	validateFn     func(ctx context.Context, opts discovery.ScanOptions) error
+	scanFn         func(ctx context.Context, opts discovery.ScanOptions) (discovery.BasicScanReport, error)
+	capsRep        discovery.CapabilitiesReport
+	onLinkPrefixes []netip.Prefix
+}
+
+func (f *fakeScanner) ActiveOnLinkPrefixes(_ context.Context) []netip.Prefix {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.onLinkPrefixes) == 0 {
+		return nil
+	}
+	cp := make([]netip.Prefix, len(f.onLinkPrefixes))
+	copy(cp, f.onLinkPrefixes)
+	return cp
 }
 
 func (f *fakeScanner) ValidateScan(ctx context.Context, opts discovery.ScanOptions) error {

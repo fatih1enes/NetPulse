@@ -122,6 +122,7 @@ func newExtTestServer(t *testing.T, tr api.ToolsRunner, sc api.Scanner) (*storag
 func TestPhase3b1MutationsExportPurgeAnd410(t *testing.T) {
 	var seenAllowSample bool
 	sc := &fakeScanner{
+		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.10.0/24")},
 		scanFn: func(_ context.Context, opts discovery.ScanOptions) (discovery.BasicScanReport, error) {
 			seenAllowSample = opts.AllowSampleCap
 			return discovery.BasicScanReport{
@@ -427,6 +428,7 @@ func TestCameraAuditUsesStoredDevicesAndBulkDiscoverySummaryEvent(t *testing.T) 
 		})
 	}
 	sc := &fakeScanner{
+		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.55.0/24")},
 		scanFn: func(_ context.Context, _ discovery.ScanOptions) (discovery.BasicScanReport, error) {
 			return discovery.BasicScanReport{
 				NoSyntheticDevices: true,
@@ -487,5 +489,84 @@ func TestCameraAuditUsesStoredDevicesAndBulkDiscoverySummaryEvent(t *testing.T) 
 	}
 	if camRep.ClientIsolationDetected {
 		t.Fatalf("expected ClientIsolationDetected=false with 8 devices on network")
+	}
+}
+
+func TestSecurityGuardsAndValidationBounds(t *testing.T) {
+	// Historical DB network_profiles entry MUST NOT authorize portscan or camera_audit
+	// when active adapter prefixes are empty!
+	st, _, srv := newExtTestServer(t, fakeToolsRunner{}, &fakeScanner{onLinkPrefixes: nil})
+	mux := srv.Handler()
+	nowStr := time.Now().UTC().Format(time.RFC3339Nano)
+	_, err := st.Writer().ExecContext(context.Background(),
+		`INSERT INTO network_profiles (network_id, connection_type, identity_confidence, subnet, gateway_ip, wifi_ssid_access, first_seen_at, last_seen_at)
+		 VALUES ('net_hist', 'ethernet', 'high', '192.168.99.0/24', '192.168.99.1', 'not_required', ?, ?)`,
+		nowStr, nowStr)
+	if err != nil {
+		t.Fatalf("seed historical network: %v", err)
+	}
+
+	// 1. Portscan against historical subnet is denied when active on-link prefixes are empty.
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/tools/portscan",
+		strings.NewReader(`{"target":"192.168.99.10","ports":[80]}`)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "explicit_external_target_required") {
+		t.Fatalf("expected historical subnet blocked on portscan, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Camera audit without active on-link scope returns explicit 400 no_on_link_scope (not silent 0 findings).
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no_on_link_scope") {
+		t.Fatalf("expected 400 no_on_link_scope, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Camera audit layer enforcement & target_ips cap with active scope.
+	_, _, scopedSrv := newExtTestServer(t, fakeToolsRunner{}, &fakeScanner{
+		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.10.0/24")},
+	})
+	scopedMux := scopedSrv.Handler()
+
+	rec = httptest.NewRecorder()
+	scopedMux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
+		strings.NewReader(`{"layers":["mdns","ssdp"]}`)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unsupported_layers") {
+		t.Fatalf("expected 400 unsupported_layers, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	ips := make([]string, 65)
+	for i := range ips {
+		ips[i] = fmt.Sprintf("192.168.10.%d", i+1)
+	}
+	tooManyBody, _ := json.Marshal(map[string]any{"target_ips": ips})
+	rec = httptest.NewRecorder()
+	scopedMux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run", strings.NewReader(string(tooManyBody))))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for >64 target_ips, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. OpenAPI numeric bounds, DNS record_type, DNS non-53 port, purge days, and trailing JSON rejection.
+	badCases := []struct {
+		name string
+		path string
+		body string
+	}{
+		{"ping count>50", "/tools/ping", `{"target":"127.0.0.1","count":51}`},
+		{"ping timeout<100", "/tools/ping", `{"target":"127.0.0.1","timeout_ms":50}`},
+		{"ping trailing json", "/tools/ping", `{"target":"127.0.0.1"}{"extra":1}`},
+		{"traceroute max_hops>30", "/tools/traceroute", `{"target":"127.0.0.1","max_hops":31}`},
+		{"dns invalid record_type", "/tools/dns", `{"domain":"example.com","resolvers":["1.1.1.1"],"record_type":"ANY"}`},
+		{"dns non-53 remote port", "/tools/dns", `{"domain":"example.com","resolvers":["1.1.1.1:8080"]}`},
+		{"portscan concurrency>32", "/tools/portscan", `{"target":"192.168.10.5","ports":[80],"concurrency":33}`},
+		{"portscan timeout<50", "/tools/portscan", `{"target":"192.168.10.5","ports":[80],"timeout_ms":10}`},
+		{"portscan port out of range", "/tools/portscan", `{"target":"192.168.10.5","ports":[70000]}`},
+		{"purge standard_days=0", "/storage/purge", `{"confirm":true,"standard_days":0}`},
+	}
+	for _, tc := range badCases {
+		rec = httptest.NewRecorder()
+		scopedMux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: expected 400, got %d body=%s", tc.name, rec.Code, rec.Body.String())
+		}
 	}
 }

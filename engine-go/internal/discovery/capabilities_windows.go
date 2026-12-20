@@ -3,12 +3,13 @@
 package discovery
 
 import (
+	"net/netip"
 	"runtime"
 
 	win "netpulse/engine/internal/adapters/windows"
 )
 
-func loadPrimaryAdapterPassive() (*AdapterInfo, win.OSVersion) {
+func loadActiveAdaptersPassive() ([]AdapterInfo, win.OSVersion) {
 	osVer := win.GetWindowsVersion()
 	rawAdapters, err := win.EnumAdaptersSafe()
 	if err != nil {
@@ -56,7 +57,40 @@ func loadPrimaryAdapterPassive() (*AdapterInfo, win.OSVersion) {
 		})
 	}
 	active, _ := FilterAdapters(all)
+	return active, osVer
+}
+
+func loadPrimaryAdapterPassive() (*AdapterInfo, win.OSVersion) {
+	active, osVer := loadActiveAdaptersPassive()
 	return pickPrimaryAdapter(active), osVer
+}
+
+// ActiveOnLinkIPv4Prefixes returns verified on-link IPv4 prefixes from currently
+// active non-virtual Windows adapters, restricted to RFC1918 and link-local (169.254.0.0/16).
+func ActiveOnLinkIPv4Prefixes() []netip.Prefix {
+	active, _ := loadActiveAdaptersPassive()
+	seen := make(map[netip.Prefix]bool)
+	var out []netip.Prefix
+	for _, ad := range active {
+		for _, p := range ad.Prefixes {
+			if p.Family != "ipv4" || p.PrefixLength == 0 || p.PrefixLength > 32 {
+				continue
+			}
+			addr, err := netip.ParseAddr(p.IP)
+			if err != nil || !addr.Is4() {
+				continue
+			}
+			pref := netip.PrefixFrom(addr, int(p.PrefixLength)).Masked()
+			if !IsPrivateOrLinkLocalPrefix(pref) {
+				continue
+			}
+			if !seen[pref] {
+				seen[pref] = true
+				out = append(out, pref)
+			}
+		}
+	}
+	return out
 }
 
 // ProbeCurrentNetworkIdentity reads the active primary adapter and passive WLAN state

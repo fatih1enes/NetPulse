@@ -203,7 +203,7 @@ func AuditTargets(ctx context.Context, engine *fingerprint.RuleEngine, targets [
 					if ctx.Err() != nil {
 						return
 					}
-					urlStr := fmt.Sprintf("http://%s:%d/", target.IP.String(), port)
+					urlStr := "http://" + net.JoinHostPort(target.IP.String(), strconv.Itoa(port)) + "/"
 					if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
 						continue
 					}
@@ -226,7 +226,7 @@ func AuditTargets(ctx context.Context, engine *fingerprint.RuleEngine, targets [
 					if ctx.Err() != nil {
 						return
 					}
-					urlStr := fmt.Sprintf("http://%s:%d/", target.IP.String(), port)
+					urlStr := "http://" + net.JoinHostPort(target.IP.String(), strconv.Itoa(port)) + "/"
 					if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
 						continue
 					}
@@ -344,7 +344,7 @@ func probeRTSPOptions(ctx context.Context, ip netip.Addr, port int, timeout time
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(timeout))
 
-	req := fmt.Sprintf("OPTIONS rtsp://%s:%d/ RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: NetPulse/1.0\r\n\r\n", ip.String(), port)
+	req := fmt.Sprintf("OPTIONS rtsp://%s/ RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: NetPulse/1.0\r\n\r\n", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 	if _, err := io.WriteString(conn, req); err != nil {
 		return 0, "", "", false
 	}
@@ -397,12 +397,7 @@ func probeHTTPHeadersOnly(ctx context.Context, policy discovery.SSRFPolicy, rawU
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	client := &http.Client{
-		Timeout: timeout,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return discovery.ErrRedirectBlocked
-		},
-	}
+	client := discovery.NewSafeDiscoveryHTTPClient(policy, timeout)
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodHead, u.String(), nil)
 	if err != nil {
 		return "", "", false
