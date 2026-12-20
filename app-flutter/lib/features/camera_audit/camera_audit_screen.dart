@@ -22,15 +22,15 @@ class CameraAuditScreen extends ConsumerStatefulWidget {
 }
 
 class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
+  static const Set<CameraAuditLayer> _v1SupportedLayers = {
+    CameraAuditLayer.httpRtspBanner,
+  };
+
   CancelToken? _cancelToken;
   Timer? _pollTimer;
   ActivityProgress? _activity;
   ScanRateProfile _rateProfile = ScanRateProfile.gentle;
   final Set<CameraAuditLayer> _selectedLayers = {
-    CameraAuditLayer.mdns,
-    CameraAuditLayer.ssdp,
-    CameraAuditLayer.onvif,
-    CameraAuditLayer.portProbe,
     CameraAuditLayer.httpRtspBanner,
   };
   bool _running = false;
@@ -67,9 +67,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
     try {
       await ctrl.runCameraAudit(
         rateProfile: _rateProfile,
-        layers: _selectedLayers.length == CameraAuditLayer.values.length
-            ? null
-            : _selectedLayers.toList(),
+        layers: _selectedLayers.toList(),
         cancelToken: token,
       );
       if (mounted) {
@@ -254,9 +252,14 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                   children: [
                     for (final layer in CameraAuditLayer.values)
                       FilterChip(
-                        label: Text(layer.toJson()),
+                        label: Text(
+                          _v1SupportedLayers.contains(layer)
+                              ? '${layer.toJson()} (v1.0 aktif)'
+                              : '${layer.toJson()} (v1.1)',
+                        ),
                         selected: _selectedLayers.contains(layer),
-                        onSelected: _running
+                        onSelected: (_running ||
+                                !_v1SupportedLayers.contains(layer))
                             ? null
                             : (sel) {
                                 setState(() {
@@ -269,6 +272,14 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                               },
                       ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'v1.0 masaüstü sürümünde yalnızca http_rtsp_banner (HTTP/RTSP başlık) katmanı çalıştırılır; v1.1 etiketli katmanlar sonraki sürümde etkinleştirilecektir.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ],

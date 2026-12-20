@@ -115,6 +115,16 @@ String formatUserFriendlyEngineError(Object error) {
     if (error.statusCode == 404) {
       return 'İstenen kayıt bulunamadı.';
     }
+    final reason = error.errorResponse?.details?['reason'];
+    if (reason == 'no_on_link_scope' ||
+        error.message.contains('no_on_link_scope') ||
+        error.message.contains('on-link IPv4 interface scope')) {
+      return 'Aktif yerel ağ (IPv4) arayüzü bulunamadı. Wi-Fi veya Ethernet bağlantınızı kontrol edip tekrar deneyin.';
+    }
+    if (reason == 'unsupported_layers' ||
+        error.message.contains('unsupported_layers')) {
+      return 'v1.0 masaüstü sürümünde kamera denetimi yalnızca http_rtsp_banner katmanını destekler.';
+    }
     final msg = error.message;
     if (msg.contains('RequestOptions.receiveTimeout') || msg.contains('took longer than')) {
       return 'Motor zamanında yanıt vermedi. İşlem arka planda sürüyor olabilir; kısa süre bekleyip durumu yenileyin veya taramayı durdurun.';

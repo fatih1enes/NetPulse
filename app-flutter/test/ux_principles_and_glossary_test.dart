@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/core/engine_locator.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/diagnostics/diagnostics_screen.dart';
@@ -15,6 +16,8 @@ import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.
 import 'package:netpulse_app/generated/default_client/models/camera_audit_report.dart';
 import 'package:netpulse_app/generated/default_client/models/dns_record_type.dart';
 import 'package:netpulse_app/generated/default_client/models/dns_tool_report.dart';
+import 'package:netpulse_app/generated/default_client/models/error_response.dart';
+import 'package:netpulse_app/generated/default_client/models/error_response_code.dart';
 import 'package:netpulse_app/generated/default_client/models/ping_tool_report.dart';
 import 'package:netpulse_app/generated/default_client/models/port_scan_tool_report.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_preview.dart';
@@ -32,6 +35,7 @@ class _UxSpyController extends EngineController {
   int? lastWolPort;
   ScanRateProfile? lastCamRate;
   List<CameraAuditLayer>? lastCamLayers;
+  Object? cameraAuditError;
   bool cancelActivityCalled = false;
   Completer<void>? pendingPing;
   ActivityProgress? liveActivity;
@@ -177,6 +181,9 @@ class _UxSpyController extends EngineController {
   }) async {
     lastCamRate = rateProfile;
     lastCamLayers = layers;
+    if (cameraAuditError != null) {
+      throw cameraAuditError!;
+    }
     return CameraAuditReport(
       snapshotSeq: 1,
       networkId: 'net_1',
@@ -311,7 +318,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ctrl.lastWolPort, 7);
 
-    // 4. Camera audit fast_lan warning + layer filter
+    // 4. Camera audit fast_lan warning + honest v1.0 http_rtsp_banner-only layer state
     final camSpy = _UxSpyController(
       const EngineState(connectionState: EngineConnectionState.connected),
     );
@@ -324,13 +331,33 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Hızlı (fast_lan)'));
     await tester.pumpAndSettle();
     expect(find.textContaining('fast_lan yalnızca kendi ağınız içindir'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilterChip, 'ssdp'));
-    await tester.pumpAndSettle();
+    final ssdpChip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, 'ssdp (v1.1)'),
+    );
+    expect(ssdpChip.onSelected, isNull);
+    expect(ssdpChip.selected, isFalse);
+    expect(find.widgetWithText(FilterChip, 'http_rtsp_banner (v1.0 aktif)'), findsOneWidget);
     await tester.tap(find.text('Kamera Denetimini Çalıştır'));
     await tester.pumpAndSettle();
     expect(camSpy.lastCamRate, ScanRateProfile.fastLan);
-    expect(camSpy.lastCamLayers, isNotNull);
-    expect(camSpy.lastCamLayers!.contains(CameraAuditLayer.ssdp), isFalse);
+    expect(camSpy.lastCamLayers, [CameraAuditLayer.httpRtspBanner]);
+
+    // 5. Camera audit no_on_link_scope error renders clear Turkish warning.
+    camSpy.cameraAuditError = const EngineApiException(
+      'no active on-link IPv4 interface scope available for camera audit',
+      statusCode: 400,
+      errorResponse: ErrorResponse(
+        code: ErrorResponseCode.badRequest,
+        message: 'no active on-link IPv4 interface scope available for camera audit',
+        details: {'reason': 'no_on_link_scope'},
+      ),
+    );
+    await tester.tap(find.text('Kamera Denetimini Çalıştır'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Aktif yerel ağ (IPv4) arayüzü bulunamadı'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Diagnostics shows single tab SectionGuide, dynamic estimates, live card, and cancel',
