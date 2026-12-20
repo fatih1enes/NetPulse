@@ -1,11 +1,14 @@
 package storage_test
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -103,39 +106,56 @@ func TestOnlineBackupAndFailedMigrationRecovery(t *testing.T) {
 		t.Fatalf("seed network profile: %v", err)
 	}
 
-	// Standalone live backup test.
-	bRes, err := st.OnlineBackup(ctx, filepath.Join(backupDir, "manual.db"))
+	// Standalone live backup test (must open/produce DELETE journal mode without -wal sidecar).
+	manualPath := filepath.Join(backupDir, "manual.db")
+	bRes, err := st.OnlineBackup(ctx, manualPath)
 	if err != nil {
 		t.Fatalf("OnlineBackup: %v", err)
 	}
 	if bRes.Method != "sqlite_online_backup_api" || bRes.Integrity != "ok" || bRes.SizeBytes == 0 {
 		t.Fatalf("unexpected backup result: %+v", bRes)
 	}
-	t.Logf("Online backup method=%s bytes=%d integrity=%s", bRes.Method, bRes.SizeBytes, bRes.Integrity)
+	if _, statErr := os.Stat(manualPath + "-wal"); !os.IsNotExist(statErr) {
+		t.Fatalf("expected backup in DELETE journal mode with no -wal sidecar, statErr=%v", statErr)
+	}
+	rawCheckDB, err := sql.Open("sqlite", manualPath)
+	if err != nil {
+		t.Fatalf("open manual backup raw: %v", err)
+	}
+	var jMode string
+	if err := rawCheckDB.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&jMode); err != nil {
+		_ = rawCheckDB.Close()
+		t.Fatalf("PRAGMA journal_mode on backup: %v", err)
+	}
+	_ = rawCheckDB.Close()
+	if !strings.EqualFold(jMode, "delete") {
+		t.Fatalf("expected backup journal_mode=delete, got %q", jMode)
+	}
+	t.Logf("Online backup method=%s bytes=%d integrity=%s journal_mode=%s", bRes.Method, bRes.SizeBytes, bRes.Integrity, jMode)
 
-	// Simulate failing v3 migration; MUST produce pre-migration backup and keep v2 intact.
+	// Simulate failing v4 migration; MUST produce pre-migration backup and keep v3 intact.
 	badMigrations := append(append([]storage.Migration{}, storage.DefaultMigrations...), storage.Migration{
-		Version: 3,
+		Version: 4,
 		Name:    "broken_migration",
 		SQL:     "CREATE TABLE bad_tbl (id INT); THIS IS INVALID SQL;",
 	})
 	preBackup, migErr := st.Migrate(ctx, badMigrations)
 	if migErr == nil {
-		t.Fatal("expected broken v3 migration to fail")
+		t.Fatal("expected broken v4 migration to fail")
 	}
 	if preBackup == nil || preBackup.Method != "sqlite_online_backup_api" {
 		t.Fatalf("expected pre-migration online backup, got %+v", preBackup)
 	}
 
-	// Verify restored backup opens cleanly with v2 data intact.
+	// Verify restored backup opens cleanly with v3 data intact.
 	restored, err := storage.Open(ctx, preBackup.Path, backupDir)
 	if err != nil {
 		t.Fatalf("open backup db: %v", err)
 	}
 	defer func() { _ = restored.Close() }()
 	ver, err := restored.SchemaVersion(ctx)
-	if err != nil || ver != 2 {
-		t.Fatalf("expected backup schema version 2, got %d err=%v", ver, err)
+	if err != nil || ver != 3 {
+		t.Fatalf("expected backup schema version 3, got %d err=%v", ver, err)
 	}
 	var netID string
 	if err := restored.Reader().QueryRowContext(ctx, "SELECT network_id FROM network_profiles").Scan(&netID); err != nil || netID != "net-keep" {
@@ -169,24 +189,58 @@ func TestMigrationV1ToV2PreservesDataAndTakesOnlineBackup(t *testing.T) {
 		 VALUES ('dev-v1', '192.168.1.10', 'ipv4', 'on_link', 'AA:BB:CC:11:22:10', 'arp', 1, ?)`, now); err != nil {
 		t.Fatalf("seed v1 addr: %v", err)
 	}
-	// v1 CHECK must reject mdns_txt.
+	if _, err := st.Writer().ExecContext(ctx,
+		`INSERT INTO scan_runs (scan_id, network_id, mode, status, started_at, host_count)
+		 VALUES ('scan-v1', 'net-1', 'quick', 'completed', ?, 1)`, now); err != nil {
+		t.Fatalf("seed v1 scan_run: %v", err)
+	}
+	if _, err := st.Writer().ExecContext(ctx,
+		`INSERT INTO device_observations (device_id, scan_run_id, source, observed_at)
+		 VALUES ('dev-v1', 'scan-v1', 'arp', ?)`, now); err != nil {
+		t.Fatalf("seed v1 observation referencing scan_runs: %v", err)
+	}
+	// v1 CHECK must reject mdns_txt and cancelled scan status.
 	if _, err := st.Writer().ExecContext(ctx,
 		`INSERT INTO device_addresses (device_id, ip, family, scope, mac, mac_source, is_primary, last_seen_at)
 		 VALUES ('dev-v1', '192.168.1.11', 'ipv4', 'on_link', 'AA:BB:CC:11:22:11', 'mdns_txt', 0, ?)`, now); err == nil {
 		t.Fatal("expected v1 CHECK constraint to reject mdns_txt")
 	}
+	if _, err := st.Writer().ExecContext(ctx,
+		`INSERT INTO scan_runs (scan_id, network_id, mode, status, started_at, host_count)
+		 VALUES ('scan-v1-bad', 'net-1', 'quick', 'cancelled', ?, 0)`, now); err == nil {
+		t.Fatal("expected v1 CHECK constraint to reject cancelled scan status")
+	}
 
-	// Now migrate v1 -> v2 (MUST take pre-migration Online Backup).
+	// Now migrate v1 -> v3 (MUST take pre-migration Online Backup and preserve scan_runs FK references).
 	bkp, err := st.Migrate(ctx, storage.DefaultMigrations)
 	if err != nil {
-		t.Fatalf("Migrate v1->v2: %v", err)
+		t.Fatalf("Migrate v1->v3: %v", err)
 	}
 	if bkp == nil || bkp.Method != "sqlite_online_backup_api" || bkp.Integrity != "ok" {
-		t.Fatalf("expected verified pre-migration online backup on v1->v2, got %+v", bkp)
+		t.Fatalf("expected verified pre-migration online backup on v1->v3, got %+v", bkp)
 	}
 	ver, err := st.SchemaVersion(ctx)
-	if err != nil || ver != 2 {
-		t.Fatalf("expected schema version 2, got %d err=%v", ver, err)
+	if err != nil || ver != 3 {
+		t.Fatalf("expected schema version 3, got %d err=%v", ver, err)
+	}
+
+	// Existing v1 rows and FK reference to scan_runs must survive intact, and v3 allows 'cancelled'.
+	var obsScanID string
+	if err := st.Reader().QueryRowContext(ctx, "SELECT scan_run_id FROM device_observations WHERE device_id='dev-v1'").Scan(&obsScanID); err != nil || obsScanID != "scan-v1" {
+		t.Fatalf("expected device_observations.scan_run_id='scan-v1' preserved across v3 rebuild, got %q err=%v", obsScanID, err)
+	}
+	if _, err := st.Writer().ExecContext(ctx,
+		`INSERT INTO scan_runs (scan_id, network_id, mode, status, started_at, host_count)
+		 VALUES ('scan-v3-cancelled', 'net-1', 'quick', 'cancelled', ?, 0)`, now); err != nil {
+		t.Fatalf("expected v3 scan_runs CHECK to accept cancelled status, got %v", err)
+	}
+	key1, err := st.GetOrCreateHMACKey(ctx)
+	if err != nil || len(key1) != 32 {
+		t.Fatalf("GetOrCreateHMACKey first call failed: len=%d err=%v", len(key1), err)
+	}
+	key2, err := st.GetOrCreateHMACKey(ctx)
+	if err != nil || !bytes.Equal(key1, key2) {
+		t.Fatalf("GetOrCreateHMACKey must return identical persisted key across calls: err=%v", err)
 	}
 
 	// Existing v1 row must be preserved AND new MacSource values must succeed.
@@ -256,7 +310,19 @@ func TestRetentionExportAndPurgeReport(t *testing.T) {
 		t.Fatalf("unexpected export counts: events=%d devices=%d camera_findings=%d", len(bundle.Events), len(bundle.Devices), len(bundle.CameraFindings))
 	}
 
-	// Purge report check.
+	// PreviewPurge must expose basename-only backup filenames (never full OS path).
+	prev, err := st.PreviewPurge(ctx, now, storage.DefaultRetentionPolicy())
+	if err != nil {
+		t.Fatalf("PreviewPurge: %v", err)
+	}
+	if len(prev.ExpiredBackupFiles) != 1 || prev.ExpiredBackupFiles[0] != "old.db" {
+		t.Fatalf("expected basename-only expired backup [old.db], got %+v", prev.ExpiredBackupFiles)
+	}
+	if len(prev.RetainedBackupFiles) != 1 || prev.RetainedBackupFiles[0] != "new.db" {
+		t.Fatalf("expected basename-only retained backup [new.db], got %+v", prev.RetainedBackupFiles)
+	}
+
+	// Purge report check (basename-only filenames + WAL checkpoint truncate).
 	rep, err := st.Purge(ctx, now, storage.DefaultRetentionPolicy(), true)
 	if err != nil {
 		t.Fatalf("Purge: %v", err)
@@ -264,7 +330,28 @@ func TestRetentionExportAndPurgeReport(t *testing.T) {
 	if rep.DeletedEvents != 1 || rep.DeletedRandomDevices != 1 || rep.DeletedCameraFindings != 1 {
 		t.Fatalf("unexpected purge row counts: %+v", rep)
 	}
-	if len(rep.DeletedBackupFiles) != 1 || len(rep.RetainedBackupFiles) != 1 {
-		t.Fatalf("unexpected purge backup report: %+v", rep)
+	if len(rep.DeletedBackupFiles) != 1 || rep.DeletedBackupFiles[0] != "old.db" ||
+		len(rep.RetainedBackupFiles) != 1 || rep.RetainedBackupFiles[0] != "new.db" {
+		t.Fatalf("unexpected basename-only purge backup report: %+v", rep)
+	}
+
+	// Unreadable backup directory (non-ErrNotExist: regular file instead of directory) must return error.
+	badBackupPath := filepath.Join(tmp, "not_a_dir")
+	if err := os.WriteFile(badBackupPath, []byte("x"), 0o600); err != nil {
+		t.Fatalf("write bad backup file: %v", err)
+	}
+	stBad, err := storage.Open(ctx, filepath.Join(tmp, "bad_bkp.db"), badBackupPath)
+	if err != nil {
+		t.Fatalf("open stBad: %v", err)
+	}
+	defer func() { _ = stBad.Close() }()
+	if _, err := stBad.Migrate(ctx, storage.DefaultMigrations); err != nil {
+		t.Fatalf("migrate stBad: %v", err)
+	}
+	if _, err := stBad.PreviewPurge(ctx, now, storage.DefaultRetentionPolicy()); err == nil {
+		t.Fatal("expected PreviewPurge to return error when backupDir is not a readable directory")
+	}
+	if _, err := stBad.Purge(ctx, now, storage.DefaultRetentionPolicy(), false); err == nil {
+		t.Fatal("expected Purge to return error when backupDir is not a readable directory")
 	}
 }

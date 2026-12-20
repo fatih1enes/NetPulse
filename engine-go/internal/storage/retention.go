@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -200,23 +201,24 @@ func (s *Store) PreviewPurge(ctx context.Context, now time.Time, policy Retentio
 	); err != nil {
 		return prev, err
 	}
-	entries, err := os.ReadDir(s.backupDir)
-	if err == nil {
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
-				continue
-			}
-			full := filepath.Join(s.backupDir, e.Name())
-			info, statErr := e.Info()
-			if statErr != nil {
-				prev.RetainedBackupFiles = append(prev.RetainedBackupFiles, full)
-				continue
-			}
-			if info.ModTime().UTC().Before(stdCutoff) {
-				prev.ExpiredBackupFiles = append(prev.ExpiredBackupFiles, full)
-			} else {
-				prev.RetainedBackupFiles = append(prev.RetainedBackupFiles, full)
-			}
+	entries, err := readBackupDirEntries(s.backupDir)
+	if err != nil {
+		return prev, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
+			continue
+		}
+		name := e.Name()
+		info, statErr := e.Info()
+		if statErr != nil {
+			prev.RetainedBackupFiles = append(prev.RetainedBackupFiles, name)
+			continue
+		}
+		if info.ModTime().UTC().Before(stdCutoff) {
+			prev.ExpiredBackupFiles = append(prev.ExpiredBackupFiles, name)
+		} else {
+			prev.RetainedBackupFiles = append(prev.RetainedBackupFiles, name)
 		}
 	}
 	return prev, nil
@@ -289,28 +291,53 @@ func (s *Store) Purge(ctx context.Context, now time.Time, policy RetentionPolicy
 		return report, err
 	}
 
-	// Report backup file retention explicitly.
-	entries, err := os.ReadDir(s.backupDir)
-	if err == nil {
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
-				continue
+	// Report backup file retention explicitly (basename only — never leak full OS paths).
+	entries, err := readBackupDirEntries(s.backupDir)
+	if err != nil {
+		return report, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
+			continue
+		}
+		name := e.Name()
+		full := filepath.Join(s.backupDir, name)
+		info, statErr := e.Info()
+		if statErr != nil {
+			report.RetainedBackupFiles = append(report.RetainedBackupFiles, name)
+			continue
+		}
+		if deleteBackups && info.ModTime().UTC().Before(stdCutoff) {
+			if err := os.Remove(full); err != nil {
+				return report, fmt.Errorf("remove expired backup %s: %w", name, err)
 			}
-			full := filepath.Join(s.backupDir, e.Name())
-			info, statErr := e.Info()
-			if statErr != nil {
-				report.RetainedBackupFiles = append(report.RetainedBackupFiles, full)
-				continue
-			}
-			if deleteBackups && info.ModTime().UTC().Before(stdCutoff) {
-				if err := os.Remove(full); err != nil {
-					return report, fmt.Errorf("remove expired backup %s: %w", full, err)
-				}
-				report.DeletedBackupFiles = append(report.DeletedBackupFiles, full)
-			} else {
-				report.RetainedBackupFiles = append(report.RetainedBackupFiles, full)
-			}
+			report.DeletedBackupFiles = append(report.DeletedBackupFiles, name)
+		} else {
+			report.RetainedBackupFiles = append(report.RetainedBackupFiles, name)
 		}
 	}
+
+	// Truncate the WAL after deleting expired records so purged data does not linger in -wal.
+	if _, err := s.writer.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		return report, fmt.Errorf("wal_checkpoint(TRUNCATE): %w", err)
+	}
 	return report, nil
+}
+
+func readBackupDirEntries(dir string) ([]os.DirEntry, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("stat backup directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("backup directory path %q is not a directory", filepath.Base(dir))
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("read backup directory: %w", err)
+	}
+	return entries, nil
 }

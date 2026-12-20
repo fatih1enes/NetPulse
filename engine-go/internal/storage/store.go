@@ -2,7 +2,9 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -188,6 +190,32 @@ CREATE INDEX IF NOT EXISTS idx_camera_findings_network ON camera_findings(networ
 CREATE INDEX IF NOT EXISTS idx_camera_findings_fp_key ON camera_findings(fingerprint_key);
 `,
 	},
+	{
+		Version: 3,
+		Name:    "allow_cancelled_scan_status_and_meta_table",
+		SQL: `
+CREATE TABLE scan_runs_v3 (
+    scan_id TEXT PRIMARY KEY,
+    network_id TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('quick', 'full')),
+    status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'cancelled', 'failed')),
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    host_count INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO scan_runs_v3 (scan_id, network_id, mode, status, started_at, finished_at, host_count)
+    SELECT scan_id, network_id, mode, status, started_at, finished_at, host_count
+    FROM scan_runs;
+DROP TABLE scan_runs;
+ALTER TABLE scan_runs_v3 RENAME TO scan_runs;
+
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+`,
+	},
 }
 
 // Store exposes one WAL writer pool and one read-only query_only reader pool.
@@ -221,6 +249,29 @@ func buildSQLiteURI(path string, readOnly bool) (string, error) {
 		q.Add("_pragma", "synchronous(NORMAL)")
 		q.Add("_pragma", "foreign_keys(ON)")
 	}
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+// buildBackupSQLiteURI opens a backup destination in self-contained DELETE journal mode
+// (instead of WAL) so backups never require companion -wal/-shm sidecar files.
+func buildBackupSQLiteURI(path string) (string, error) {
+	abs, err := filepath.Abs(filepath.Clean(path))
+	if err != nil {
+		return "", err
+	}
+	u := &url.URL{
+		Scheme: "file",
+		Path:   filepath.ToSlash(abs),
+	}
+	if len(u.Path) >= 2 && u.Path[1] == ':' {
+		u.Path = "/" + u.Path
+	}
+	q := u.Query()
+	q.Set("mode", "rwc")
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "journal_mode(DELETE)")
+	q.Add("_pragma", "synchronous(FULL)")
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
@@ -376,6 +427,15 @@ func (s *Store) Migrate(ctx context.Context, migrations []Migration) (*BackupRes
 		backup = &res
 	}
 
+	// Disable foreign_keys during table-rebuilding migrations (e.g. scan_runs v3),
+	// then validate with PRAGMA foreign_key_check and restore foreign_keys=ON.
+	if _, err := s.writer.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return backup, fmt.Errorf("disable foreign_keys for migration: %w", err)
+	}
+	defer func() {
+		_, _ = s.writer.ExecContext(context.Background(), "PRAGMA foreign_keys = ON")
+	}()
+
 	for _, m := range pending {
 		tx, err := s.writer.BeginTx(ctx, nil)
 		if err != nil {
@@ -398,8 +458,59 @@ func (s *Store) Migrate(ctx context.Context, migrations []Migration) (*BackupRes
 		}
 	}
 
+	if _, err := s.writer.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
+		return backup, fmt.Errorf("re-enable foreign_keys after migration: %w", err)
+	}
+	fkRows, err := s.writer.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return backup, fmt.Errorf("post-migration foreign_key_check: %w", err)
+	}
+	hasFKViolation := fkRows.Next()
+	_ = fkRows.Close()
+	if hasFKViolation {
+		return backup, errors.New("post-migration foreign_key_check detected integrity violations")
+	}
+
 	if err := VerifyIntegrity(ctx, s.path); err != nil {
 		return backup, fmt.Errorf("post-migration integrity check failed: %w", err)
 	}
 	return backup, nil
+}
+
+// GetOrCreateHMACKey loads the per-installation 32-byte random SSID HMAC key from the
+// local SQLite meta table, generating and persisting a fresh cryptographic key on first run.
+// Historical network_profiles hashed under the pre-v1.0 static key remain intact as past profiles.
+func (s *Store) GetOrCreateHMACKey(ctx context.Context) ([]byte, error) {
+	const metaKey = "ssid_hmac_key"
+	var rawHex string
+	err := s.reader.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = ?", metaKey).Scan(&rawHex)
+	if err == nil {
+		if decoded, dErr := hex.DecodeString(rawHex); dErr == nil && len(decoded) == 32 {
+			return decoded, nil
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("query meta.%s: %w", metaKey, err)
+	}
+
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, fmt.Errorf("generate random hmac key: %w", err)
+	}
+	hexKey := hex.EncodeToString(buf)
+	if _, err := s.writer.ExecContext(ctx,
+		`INSERT OR IGNORE INTO meta (key, value, updated_at) VALUES (?, ?, ?)`,
+		metaKey, hexKey, time.Now().UTC().Format(time.RFC3339Nano),
+	); err != nil {
+		return nil, fmt.Errorf("persist meta.%s: %w", metaKey, err)
+	}
+
+	// Re-read from writer to guarantee consistency if two callers raced.
+	if err := s.writer.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = ?", metaKey).Scan(&rawHex); err != nil {
+		return nil, fmt.Errorf("reload meta.%s: %w", metaKey, err)
+	}
+	decoded, err := hex.DecodeString(rawHex)
+	if err != nil || len(decoded) != 32 {
+		return nil, fmt.Errorf("invalid persisted meta.%s length", metaKey)
+	}
+	return decoded, nil
 }

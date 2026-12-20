@@ -135,6 +135,14 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 		logger.Error("sqlite migration failed", "event", "db_migrate_error", "error_code", "db_migrate_failed", "err", err.Error())
 		return 1
 	}
+	hmacKey, err := store.GetOrCreateHMACKey(initCtx)
+	if err != nil {
+		initCancel()
+		_ = store.Close()
+		logger.Error("failed to initialize per-installation HMAC key", "event", "hmac_key_error", "error_code", "hmac_key_failed", "err", err.Error())
+		return 1
+	}
+	discovery.SetSSIDHMACKey(hmacKey)
 	initCancel()
 	defer func() { _ = store.Close() }()
 
@@ -161,6 +169,7 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 		Scanner:       api.DiscoveryScanner{},
 		ToolsRunner:   api.DefaultToolsRunner{},
 		OUIDB:         ouiDB,
+		Logger:        logger,
 	})
 
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")

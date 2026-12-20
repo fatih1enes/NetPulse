@@ -1,10 +1,55 @@
 package discovery
 
 import (
+	"crypto/rand"
 	"errors"
 	"net/netip"
 	"strings"
+	"sync"
 )
+
+var (
+	ssidHMACKeyMu     sync.RWMutex
+	ssidHMACKey       []byte
+	ephemeralKeyOnce  sync.Once
+	ephemeralHMACKey  []byte
+)
+
+// SetSSIDHMACKey installs the per-installation 32-byte random key loaded from local SQLite
+// meta table. Historical profiles hashed under the pre-v1.0 static key remain intact as past rows.
+func SetSSIDHMACKey(key []byte) {
+	ssidHMACKeyMu.Lock()
+	defer ssidHMACKeyMu.Unlock()
+	if len(key) == 0 {
+		ssidHMACKey = nil
+		return
+	}
+	cp := make([]byte, len(key))
+	copy(cp, key)
+	ssidHMACKey = cp
+}
+
+// EffectiveSSIDHMACKey returns the installed per-installation 32-byte key, or a per-process
+// cryptographically random fallback when invoked via standalone CLI without a SQLite DB.
+func EffectiveSSIDHMACKey() []byte {
+	ssidHMACKeyMu.RLock()
+	if len(ssidHMACKey) >= 32 {
+		cp := make([]byte, len(ssidHMACKey))
+		copy(cp, ssidHMACKey)
+		ssidHMACKeyMu.RUnlock()
+		return cp
+	}
+	ssidHMACKeyMu.RUnlock()
+
+	ephemeralKeyOnce.Do(func() {
+		buf := make([]byte, 32)
+		_, _ = rand.Read(buf)
+		ephemeralHMACKey = buf
+	})
+	cp := make([]byte, len(ephemeralHMACKey))
+	copy(cp, ephemeralHMACKey)
+	return cp
+}
 
 const (
 	// DefaultSendARPWorkers stays strictly within the spec's 16-32 cap.

@@ -645,8 +645,9 @@ func buildNetworkIdentityInputs(primary *AdapterInfo, wlan WlanAccessReport, raw
 	if primary.ConnectionType == "ethernet" {
 		out.IdentityConfidence = "high"
 	} else if primary.ConnectionType == "wifi" && wlan.WifiSSIDAccess == "granted" && rawSSID != "" {
-		// Derive session-local HMAC over the real SSID without printing/storing raw SSID.
-		mac := hmac.New(sha256.New, []byte("netpulse-scan-basic-local-key"))
+		// Derive installation-local HMAC over the real SSID using the 32-byte random key
+		// persisted in SQLite meta.ssid_hmac_key (never prints or stores raw SSID).
+		mac := hmac.New(sha256.New, EffectiveSSIDHMACKey())
 		mac.Write([]byte(rawSSID))
 		h := hex.EncodeToString(mac.Sum(nil))
 		out.SSIDHMAC = &h

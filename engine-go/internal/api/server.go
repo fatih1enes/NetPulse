@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,6 +87,7 @@ type ServerConfig struct {
 	ToolsRunner   ToolsRunner
 	RulesPath     string
 	OUIDB         *fingerprint.OUIDatabase
+	Logger        *slog.Logger
 	Now           func() time.Time
 }
 
@@ -96,6 +99,7 @@ type Server struct {
 	scanner       Scanner
 	tools         ToolsRunner
 	ouiDB         *fingerprint.OUIDatabase
+	logger        *slog.Logger
 	nowFn         func() time.Time
 
 	scanMu       sync.Mutex
@@ -129,6 +133,10 @@ func NewServer(cfg ServerConfig) *Server {
 	if tr == nil {
 		tr = DefaultToolsRunner{RulesPath: cfg.RulesPath}
 	}
+	logger := cfg.Logger
+	if logger == nil {
+		logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	}
 	return &Server{
 		engineVersion: cfg.EngineVersion,
 		store:         cfg.Store,
@@ -136,6 +144,7 @@ func NewServer(cfg ServerConfig) *Server {
 		scanner:       sc,
 		tools:         tr,
 		ouiDB:         cfg.OUIDB,
+		logger:        logger,
 		nowFn:         nowFn,
 		subscribers:   make(map[chan generated.EventEnvelope]struct{}),
 		activity:      newActivityTracker(),
@@ -743,10 +752,17 @@ func (s *Server) runScanBackground(ctx context.Context, cancel context.CancelFun
 	}()
 
 	markStatus := func(status string) {
-		_, _ = s.store.Writer().ExecContext(context.Background(),
+		if _, err := s.store.Writer().ExecContext(context.Background(),
 			"UPDATE scan_runs SET status = ?, finished_at = ? WHERE scan_id = ?",
 			status, s.nowFn().UTC().Format(time.RFC3339Nano), scanID,
-		)
+		); err != nil {
+			s.logger.Warn("failed to update scan_runs status",
+				"event", "scan_status_update_error",
+				"scan_id", scanID,
+				"status", status,
+				"err", err.Error(),
+			)
+		}
 	}
 
 	report, err := s.scanner.Scan(ctx, opts)

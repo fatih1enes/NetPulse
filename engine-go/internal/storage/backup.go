@@ -40,9 +40,13 @@ func (s *Store) OnlineBackup(ctx context.Context, destPath string) (BackupResult
 	}
 	tmpPath := tmpFile.Name()
 	_ = tmpFile.Close()
-	defer func() { _ = os.Remove(tmpPath) }()
+	defer func() {
+		_ = os.Remove(tmpPath)
+		_ = os.Remove(tmpPath + "-wal")
+		_ = os.Remove(tmpPath + "-shm")
+	}()
 
-	dstURI, err := buildSQLiteURI(tmpPath, false)
+	dstURI, err := buildBackupSQLiteURI(tmpPath)
 	if err != nil {
 		return BackupResult{}, err
 	}
@@ -54,7 +58,7 @@ func (s *Store) OnlineBackup(ctx context.Context, destPath string) (BackupResult
 	defer func() { _ = conn.Close() }()
 
 	usedMethod := "sqlite_online_backup_api"
-	err = conn.Raw(func(driverConn any) error {
+	err = conn.Raw(func(driverConn any) (rawErr error) {
 		bkr, ok := driverConn.(onlineBackuper)
 		if !ok {
 			return errBackupAPIUnavailable
@@ -63,7 +67,11 @@ func (s *Store) OnlineBackup(ctx context.Context, destPath string) (BackupResult
 		if err != nil {
 			return err
 		}
-		defer func() { _ = b.Finish() }()
+		defer func() {
+			if finErr := b.Finish(); finErr != nil && rawErr == nil {
+				rawErr = fmt.Errorf("backup finish: %w", finErr)
+			}
+		}()
 		for {
 			more, err := b.Step(64)
 			if err != nil {
@@ -77,6 +85,12 @@ func (s *Store) OnlineBackup(ctx context.Context, destPath string) (BackupResult
 	})
 	if err != nil {
 		return BackupResult{}, fmt.Errorf("online backup failed: %w", err)
+	}
+
+	// Online backup copies page-1 WAL header bytes from the source WAL DB; explicitly
+	// switch the temporary backup file to DELETE journal mode so it is self-contained.
+	if err := ensureDeleteJournalMode(ctx, tmpPath); err != nil {
+		return BackupResult{}, fmt.Errorf("switch backup journal_mode=DELETE failed: %w", err)
 	}
 
 	if err := VerifyIntegrity(ctx, tmpPath); err != nil {
@@ -99,6 +113,24 @@ func (s *Store) OnlineBackup(ctx context.Context, destPath string) (BackupResult
 }
 
 var errBackupAPIUnavailable = fmt.Errorf("modernc/sqlite online Backup API unavailable on driver connection")
+
+func ensureDeleteJournalMode(ctx context.Context, dbPath string) error {
+	uri, err := buildBackupSQLiteURI(dbPath)
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", uri)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+
+	var mode string
+	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode = DELETE").Scan(&mode); err != nil {
+		return err
+	}
+	return nil
+}
 
 // VerifyIntegrity opens path read-only and executes PRAGMA integrity_check.
 func VerifyIntegrity(ctx context.Context, dbPath string) error {
