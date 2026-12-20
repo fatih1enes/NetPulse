@@ -1,0 +1,91 @@
+name: CI Tier 3 - Android Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app-flutter/**"
+      - ".github/workflows/ci-android-gate.yml"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-build-and-kgp-gate:
+    name: Android AGP 9 Build & KGP Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-flutter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Ensure Android NDK 28.2.13676358 is installed
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          if [ -d "$SDK_ROOT/ndk/28.2.13676358" ]; then
+            echo "NDK 28.2.13676358 already installed at $SDK_ROOT/ndk/28.2.13676358"
+            exit 0
+          fi
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/android" ]; then
+            "$SDK_ROOT/cmdline-tools/latest/bin/android" sdk install "ndk/28.2.13676358" --sdk="$SDK_ROOT"
+          else
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "ndk;28.2.13676358"
+          fi
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: Build Android debug APK and scan for KGP warnings
+        run: |
+          set -o pipefail
+          flutter build apk --debug 2>&1 | tee /tmp/android_build.log
+          if grep -Eqi "org\.jetbrains\.kotlin\.android|built-in kotlin.*deprecated|KGP.*warning" /tmp/android_build.log; then
+            echo "ERROR: KGP compatibility warning detected in Gradle output"
+            exit 1
+          fi
+
+      - name: Check native .so ELF PT_LOAD 16 KB alignment in APK
+        run: |
+          python3 - <<'PY'
+          import struct, zipfile, sys
+          apk = "build/app/outputs/flutter-apk/app-debug.apk"
+          errors = []
+          checked = 0
+          with zipfile.ZipFile(apk) as z:
+              so_files = [n for n in z.namelist() if n.startswith("lib/arm64-v8a/") and n.endswith(".so")]
+              for name in so_files:
+                  data = z.read(name)
+                  if data[:4] != b"\x7fELF" or data[4] != 2:
+                      continue
+                  checked += 1
+                  e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                  e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                  for i in range(e_phnum):
+                      off = e_phoff + i * e_phentsize
+                      p_type = struct.unpack_from("<I", data, off)[0]
+                      if p_type == 1:  # PT_LOAD
+                          p_align = struct.unpack_from("<Q", data, off + 48)[0]
+                          if p_align < 16384 or (p_align % 16384) != 0:
+                              errors.append(f"{name}: PT_LOAD align={p_align} (< 16384)")
+          print(f"Checked {checked} arm64-v8a ELF .so files")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          PY

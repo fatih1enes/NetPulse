@@ -1,0 +1,27 @@
+{
+  "scenario_id": "ssdp_udn_mac_extraction",
+  "platform_scope": "both",
+  "description": "SSDP UDN/USN MAC extraction: accept valid unicast global IEEE node (UUID v1); reject random UUID v4 and multicast-bit node.",
+  "udn_samples": [
+    {
+      "id": "valid_uuid_v1_unicast",
+      "udn": "uuid:550e8400-e29b-11d4-a716-001234567890",
+      "note": "UUID v1 (version nibble 1) and node 00:12:34:56:78:90 has I/G=0, U/L=0"
+    },
+    {
+      "id": "reject_uuid_v4_random",
+      "udn": "uuid:9b1deb4d-3b7d-4bad-9bdd-001234567890",
+      "note": "UUID v4 (version nibble 4) is random; node must be rejected"
+    },
+    {
+      "id": "reject_multicast_bit_node",
+      "udn": "uuid:550e8400-e29b-11d4-a716-011234567890",
+      "note": "Node first octet 0x01 has multicast bit set; must be rejected"
+    },
+    {
+      "id": "reject_laa_bit_node",
+      "udn": "uuid:550e8400-e29b-11d4-a716-021234567890",
+      "note": "Node first octet 0x02 has locally_administered bit set; must be rejected"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "device_id": "99999999-9999-4999-8999-999999999999",
+  "merged_into": null,
+  "trust_state": "unknown",
+  "addresses": [],
+  "identity": {
+    "hostname": null,
+    "vendor": null,
+    "mdns_name": null,
+    "ssdp_friendly_name": null,
+    "onvif_model": null,
+    "uuid_udn": null
+  },
+  "classification": {
+    "rule_version": "v0",
+    "category": "network_camera",
+    "heuristic_score": 0.9,
+    "calibrated_confidence": 1.5,
+    "evidence": []
+  },
+  "services": [],
+  "open_ports": [],
+  "latest_measurement": null,
+  "status": "online",
+  "first_seen_at": "2026-12-20T00:50:00Z",
+  "last_seen_at": "2026-12-20T01:00:00Z"
+}

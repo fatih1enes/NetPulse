@@ -1,0 +1,34 @@
+{
+  "scenario_id": "android_mod_a_macless",
+  "platform_scope": "mod_a",
+  "description": "MAC-less Android Mode A scan: camera_vendor_declared + open camera port => medium; generic_iot_soc or port-only => low.",
+  "observations": [
+    {
+      "ip": "192.0.2.61",
+      "mac": null,
+      "mac_source": null,
+      "open_ports": [554],
+      "ssdp_manufacturer": "Reolink",
+      "ssdp_model_name": "RLC-510A",
+      "verified_protocol_evidence": []
+    },
+    {
+      "ip": "192.0.2.62",
+      "mac": null,
+      "mac_source": null,
+      "open_ports": [80],
+      "ssdp_manufacturer": "Espressif",
+      "ssdp_model_name": "Smart Plug",
+      "verified_protocol_evidence": []
+    },
+    {
+      "ip": "192.0.2.63",
+      "mac": null,
+      "mac_source": null,
+      "open_ports": [8554],
+      "ssdp_manufacturer": null,
+      "ssdp_model_name": null,
+      "verified_protocol_evidence": []
+    }
+  ]
+}

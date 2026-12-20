@@ -1,0 +1,16 @@
+{
+  "event_id": "66666666-6666-4666-8666-666666666666",
+  "seq": 50,
+  "dedup_key": "net_high_example_01:resync_required:50",
+  "network_id": "net_high_example_01",
+  "device_id": null,
+  "event_type": "resync_required",
+  "severity": "warning",
+  "summary": "Event cursor expired; client must fetch a fresh snapshot",
+  "details": {
+    "requested_after_seq": 10,
+    "oldest_seq": 40,
+    "latest_seq": 50
+  },
+  "observed_at": "2026-12-20T01:00:10Z"
+}

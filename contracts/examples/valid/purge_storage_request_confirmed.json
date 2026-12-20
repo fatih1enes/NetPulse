@@ -1,0 +1,6 @@
+{
+  "confirm": true,
+  "delete_backups": true,
+  "standard_days": 30,
+  "random_mac_days": 7
+}

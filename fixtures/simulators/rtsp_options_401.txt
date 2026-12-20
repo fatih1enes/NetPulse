@@ -1,0 +1,6 @@
+RTSP/1.0 401 Unauthorized
+CSeq: 1
+Server: DNVRS-Webs
+WWW-Authenticate: Digest realm="SimCam", nonce="00000000"
+Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN
+

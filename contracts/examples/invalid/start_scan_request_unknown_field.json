@@ -1,0 +1,6 @@
+{
+  "mode": "quick",
+  "scan_mode": "custom_cidr",
+  "target_cidr": "198.51.100.0/24",
+  "force_bypass_all_guards": true
+}

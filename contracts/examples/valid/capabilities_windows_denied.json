@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "engine": "netpulse-engine-go",
+  "platform_version": "windows-11-24h2",
+  "local_network_access": "not_required",
+  "wifi_ssid_access": "denied",
+  "capabilities": {
+    "mac_discovery": true,
+    "mdns": true,
+    "ssdp": true,
+    "onvif_discovery": true,
+    "raw_arp": true,
+    "passive_arp_monitor": false,
+    "neighbor_table_monitor": true,
+    "tcp_scan": true,
+    "icmp_probe": true,
+    "icmp_via_system_ping": false,
+    "traceroute_mode": "icmp",
+    "wol_available": true,
+    "wifi_connected_link_info": false,
+    "wifi_nearby_channel_scan": false
+  }
+}

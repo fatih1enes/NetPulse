@@ -1,0 +1,64 @@
+{
+  "scenario_id": "camera_vs_fp_negatives",
+  "platform_scope": "both",
+  "description": "Positive camera/NVR (ONVIF+RTSP+camera banner) vs false-positive negatives (GoAhead-Webs router, Espressif/Tuya plug, RTSP media server/TV box).",
+  "observations": [
+    {
+      "label": "positive_nvr_camera",
+      "ip": "192.0.2.71",
+      "mac": "00:12:34:AA:BB:01",
+      "mac_source": "arp",
+      "trust_state": "unknown",
+      "open_ports": [80, 554, 8000],
+      "onvif_probe_match": true,
+      "rtsp_status": 401,
+      "http_server_banner": "DNVRS-Webs"
+    },
+    {
+      "label": "negative_goahead_router",
+      "ip": "192.0.2.1",
+      "mac": "00:E0:4C:AA:BB:02",
+      "mac_source": "arp",
+      "trust_state": "known",
+      "open_ports": [80],
+      "onvif_probe_match": false,
+      "rtsp_status": null,
+      "http_server_banner": "GoAhead-Webs"
+    },
+    {
+      "label": "negative_espressif_smart_plug",
+      "ip": "192.0.2.72",
+      "mac": "00:C0:A8:AA:BB:03",
+      "mac_source": "arp",
+      "trust_state": "unknown",
+      "open_ports": [80],
+      "onvif_probe_match": false,
+      "rtsp_status": null,
+      "http_server_banner": "Boa"
+    },
+    {
+      "label": "negative_tuya_bulb",
+      "ip": "192.0.2.73",
+      "mac": "00:E1:F2:3A:BB:04",
+      "mac_source": "arp",
+      "trust_state": "unknown",
+      "open_ports": [],
+      "onvif_probe_match": false,
+      "rtsp_status": null,
+      "http_server_banner": null
+    },
+    {
+      "label": "negative_rtsp_media_server_tv_box",
+      "ip": "192.0.2.74",
+      "mac": "00:E0:4C:AA:BB:05",
+      "mac_source": "arp",
+      "trust_state": "unknown",
+      "open_ports": [554, 8080],
+      "onvif_probe_match": false,
+      "rtsp_status": 200,
+      "http_server_banner": "lighttpd",
+      "mdns_service_hint": "_airplay._tcp.",
+      "note": "Media server speaking RTSP without ONVIF/camera banner: must remain reviewable (medium/low) or clearly classified as media_device in Phase 3 labeled set."
+    }
+  ]
+}

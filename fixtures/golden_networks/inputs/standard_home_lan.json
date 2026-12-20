@@ -1,0 +1,34 @@
+{
+  "scenario_id": "standard_home_lan",
+  "platform_scope": "pc",
+  "description": "Standard home LAN with global unicast MAC, IPv4+IPv6 addresses, and a randomized locally_administered phone MAC.",
+  "network_context": {
+    "connection_type": "wifi",
+    "wifi_ssid_access": "granted",
+    "subnet": "192.0.2.0/24",
+    "gateway_ip": "192.0.2.1",
+    "gateway_ipv6": "fe80::1",
+    "interface_guid": "{10000000-0000-0000-0000-000000000001}"
+  },
+  "observations": [
+    {
+      "ip": "192.0.2.1",
+      "family": "ipv4",
+      "scope": "on_link",
+      "mac": "00:E0:4C:10:00:01",
+      "mac_source": "arp",
+      "extra_addresses": [
+        { "ip": "fe80::1", "family": "ipv6", "scope": "link_local", "mac": "00:E0:4C:10:00:01", "mac_source": "ndp" }
+      ],
+      "is_gateway": true
+    },
+    {
+      "ip": "192.0.2.50",
+      "family": "ipv4",
+      "scope": "on_link",
+      "mac": "02:12:34:56:78:9A",
+      "mac_source": "arp",
+      "note": "locally_administered bit set (0x02): mac_vendor MUST be null"
+    }
+  ]
+}

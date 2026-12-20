@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: NetPulse Spike S-01 Minimal Schema
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Health response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /events:
+    get:
+      operationId: getEvents
+      responses:
+        "200":
+          description: Event envelope list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EventEnvelope"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required:
+        - status
+        - wifi_ssid
+      properties:
+        status:
+          type: string
+        wifi_ssid:
+          type: ["string", "null"]
+    DeviceSeenPayload:
+      type: object
+      required:
+        - event_type
+        - device_id
+      properties:
+        event_type:
+          const: device_seen
+        device_id:
+          type: string
+    WifiAccessPayload:
+      type: object
+      required:
+        - event_type
+        - access
+      properties:
+        event_type:
+          const: wifi_access
+        access:
+          type: string
+          enum: ["granted", "denied"]
+    EventEnvelope:
+      type: object
+      required:
+        - seq
+        - payload
+      properties:
+        seq:
+          type: integer
+          format: int64
+        payload:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceSeenPayload"
+            - $ref: "#/components/schemas/WifiAccessPayload"
+          discriminator:
+            propertyName: event_type
+            mapping:
+              device_seen: "#/components/schemas/DeviceSeenPayload"
+              wifi_access: "#/components/schemas/WifiAccessPayload"

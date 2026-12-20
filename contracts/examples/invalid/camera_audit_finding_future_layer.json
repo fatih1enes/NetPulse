@@ -1,0 +1,16 @@
+{
+  "finding_id": "77777777-7777-4777-8777-777777777777",
+  "source_layer": "wifi",
+  "risk_level": "medium",
+  "heuristic_score": 0.65,
+  "calibrated_confidence": null,
+  "device_id": null,
+  "ip": "192.0.2.25",
+  "mac": null,
+  "mac_source": null,
+  "ssid_or_ble_name": null,
+  "rssi_dbm": null,
+  "evidence": [],
+  "client_isolation_detected": false,
+  "observed_at": "2026-12-20T01:00:02Z"
+}

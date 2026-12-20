@@ -1,0 +1,14 @@
+{
+  "active": false,
+  "kind": "invalid_tool",
+  "stage": "idle",
+  "completed": 0,
+  "total": 0,
+  "found": 0,
+  "elapsed_ms": 0,
+  "estimated_min_ms": 0,
+  "estimated_max_ms": 0,
+  "live_items": [],
+  "cancelled": false,
+  "message": null
+}

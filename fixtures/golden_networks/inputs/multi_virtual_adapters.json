@@ -1,0 +1,11 @@
+{
+  "scenario_id": "multi_virtual_adapters",
+  "platform_scope": "pc",
+  "description": "Host with physical Wi-Fi plus WSL, Hyper-V, and VPN virtual adapters that must be excluded from default LAN scan.",
+  "adapters": [
+    { "name": "Wi-Fi", "guid": "{20000000-0000-0000-0000-000000000001}", "kind": "wifi", "is_virtual": false, "subnet": "192.0.2.0/24", "gateway_ip": "192.0.2.1" },
+    { "name": "vEthernet (WSL)", "guid": "{20000000-0000-0000-0000-000000000002}", "kind": "virtual", "is_virtual": true, "subnet": "172.29.160.0/20", "gateway_ip": null },
+    { "name": "vEthernet (Default Switch)", "guid": "{20000000-0000-0000-0000-000000000003}", "kind": "virtual", "is_virtual": true, "subnet": "172.21.96.0/20", "gateway_ip": null },
+    { "name": "WireGuard Tunnel", "guid": "{20000000-0000-0000-0000-000000000004}", "kind": "vpn", "is_virtual": true, "subnet": "10.66.66.0/24", "gateway_ip": null }
+  ]
+}

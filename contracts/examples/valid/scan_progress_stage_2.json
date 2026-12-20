@@ -1,0 +1,14 @@
+{
+  "active": true,
+  "scan_id": "22222222-2222-4222-8222-222222222222",
+  "scan_mode": "full",
+  "rate_profile": "gentle",
+  "stage": "stage_2_own_24",
+  "blocks_completed": 1,
+  "blocks_total": 4,
+  "hosts_processed": 254,
+  "hosts_total_estimate": 1022,
+  "hosts_found": 12,
+  "elapsed_ms": 4200,
+  "cancelled": false
+}

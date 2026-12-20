@@ -1,0 +1,5 @@
+{
+  "domain": "example.com",
+  "resolvers": ["1.1.1.1"],
+  "record_type": "AXFR"
+}

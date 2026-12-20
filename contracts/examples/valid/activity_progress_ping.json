@@ -1,0 +1,14 @@
+{
+  "active": true,
+  "kind": "ping",
+  "stage": "probing",
+  "completed": 2,
+  "total": 4,
+  "found": 2,
+  "elapsed_ms": 620,
+  "estimated_min_ms": 1000,
+  "estimated_max_ms": 4000,
+  "live_items": ["1/4: 4 ms", "2/4: 3 ms"],
+  "cancelled": false,
+  "message": null
+}

@@ -1,0 +1,37 @@
+name: Weekly IEEE OUI Database Refresh
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC (never runs on PRs)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-verify-oui-db:
+    name: Fetch IEEE MA-L/MA-M/MA-S & Verify Atomic Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run offline unit tests first
+        run: python -m unittest discover -s scripts -p "test_oui_db.py" -v
+
+      - name: Fetch live IEEE registries into staging artifact (HTTP 418/429 & min-rows guarded)
+        run: |
+          python scripts/build_oui_db.py \
+            --fetch-live \
+            --output /tmp/ieee_prefixes.db \
+            --timeout 45
+
+      - name: Upload verified IEEE OUI SQLite artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ieee-prefixes-db
+          path: /tmp/ieee_prefixes.db
+          retention-days: 14

@@ -1,0 +1,43 @@
+{
+  "snapshot_seq": 41,
+  "network_id": "net_high_example_01",
+  "generated_at": "2026-12-20T01:00:01Z",
+  "devices": [
+    {
+      "device_id": "22222222-2222-4222-8222-222222222222",
+      "merged_into": null,
+      "trust_state": "known",
+      "addresses": [
+        {
+          "ip": "192.0.2.10",
+          "family": "ipv4",
+          "scope": "on_link",
+          "mac": null,
+          "mac_source": null,
+          "is_primary": true
+        }
+      ],
+      "identity": {
+        "hostname": null,
+        "vendor": null,
+        "mdns_name": null,
+        "ssdp_friendly_name": null,
+        "onvif_model": null,
+        "uuid_udn": null
+      },
+      "classification": {
+        "rule_version": "v0",
+        "category": "unknown",
+        "heuristic_score": 0.0,
+        "calibrated_confidence": null,
+        "evidence": []
+      },
+      "services": [],
+      "open_ports": [],
+      "latest_measurement": null,
+      "status": "stale",
+      "first_seen_at": "2026-12-20T00:40:00Z",
+      "last_seen_at": "2026-12-20T00:59:00Z"
+    }
+  ]
+}

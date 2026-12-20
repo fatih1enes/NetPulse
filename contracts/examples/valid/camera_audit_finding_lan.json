@@ -1,0 +1,23 @@
+{
+  "finding_id": "33333333-3333-4333-8333-333333333333",
+  "source_layer": "lan",
+  "risk_level": "medium",
+  "heuristic_score": 0.65,
+  "calibrated_confidence": null,
+  "device_id": "11111111-1111-4111-8111-111111111111",
+  "ip": "192.0.2.25",
+  "mac": null,
+  "mac_source": null,
+  "ssid_or_ble_name": null,
+  "rssi_dbm": null,
+  "evidence": [
+    {
+      "code": "onvif_ws_discovery",
+      "layer": "lan",
+      "weight": 0.65,
+      "detail": "ONVIF probe match on LAN"
+    }
+  ],
+  "client_isolation_detected": false,
+  "observed_at": "2026-12-20T01:00:02Z"
+}

@@ -1,0 +1,101 @@
+{
+  "scenario_id": "camera_vs_fp_negatives",
+  "platform_scope": "both",
+  "camera_audit_findings": [
+    {
+      "finding_id": "50000000-0000-4000-8000-000000000001",
+      "source_layer": "lan",
+      "risk_level": "high",
+      "heuristic_score": 0.95,
+      "calibrated_confidence": null,
+      "device_id": "51000000-0000-4000-8000-000000000001",
+      "ip": "192.0.2.71",
+      "mac": "00:12:34:AA:BB:01",
+      "mac_source": "arp",
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "onvif_probe_match", "layer": "lan", "weight": 0.45, "detail": "WS-Discovery ONVIF match" },
+        { "code": "rtsp_200_or_401", "layer": "lan", "weight": 0.35, "detail": "RTSP responded 401" },
+        { "code": "camera_banner", "layer": "lan", "weight": 0.15, "detail": "Camera-specific banner DNVRS-Webs" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "finding_id": "50000000-0000-4000-8000-000000000002",
+      "source_layer": "lan",
+      "risk_level": "low",
+      "heuristic_score": 0.05,
+      "calibrated_confidence": null,
+      "device_id": "51000000-0000-4000-8000-000000000002",
+      "ip": "192.0.2.1",
+      "mac": "00:E0:4C:AA:BB:02",
+      "mac_source": "arp",
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "generic_http_banner_only", "layer": "lan", "weight": 0.05, "detail": "GoAhead-Webs is excluded from camera_banner" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "finding_id": "50000000-0000-4000-8000-000000000003",
+      "source_layer": "lan",
+      "risk_level": "low",
+      "heuristic_score": 0.15,
+      "calibrated_confidence": null,
+      "device_id": "51000000-0000-4000-8000-000000000003",
+      "ip": "192.0.2.72",
+      "mac": "00:C0:A8:AA:BB:03",
+      "mac_source": "arp",
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "generic_iot_soc", "layer": "lan", "weight": 0.15, "detail": "Espressif smart plug; Boa excluded from camera_banner" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "finding_id": "50000000-0000-4000-8000-000000000004",
+      "source_layer": "lan",
+      "risk_level": "low",
+      "heuristic_score": 0.1,
+      "calibrated_confidence": null,
+      "device_id": "51000000-0000-4000-8000-000000000004",
+      "ip": "192.0.2.73",
+      "mac": "00:E1:F2:3A:BB:04",
+      "mac_source": "arp",
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "generic_iot_soc", "layer": "lan", "weight": 0.1, "detail": "Tuya smart bulb; no camera protocol evidence" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    }
+  ],
+  "expected_background_events": [
+    {
+      "event_id": "52000000-0000-4000-8000-000000000001",
+      "seq": 10,
+      "dedup_key": "net_high_home_01:camera_device_detected:51000000-0000-4000-8000-000000000001",
+      "network_id": "net_high_home_01",
+      "device_id": "51000000-0000-4000-8000-000000000001",
+      "event_type": "camera_device_detected",
+      "severity": "warning",
+      "summary": "Verified ONVIF+RTSP+camera banner evidence on LAN",
+      "details": { "risk_level": "high", "source_layer": "lan", "calibrated_confidence": null },
+      "observed_at": "2026-12-20T01:00:00Z"
+    }
+  ],
+  "phase3_negative_watchlist": [
+    {
+      "ip": "192.0.2.74",
+      "expected_class": "media_device",
+      "note": "RTSP 200 media server/TV box with lighttpd and _airplay._tcp. — must be included in Phase 3 labeled false-positive evaluation set."
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+package reconciliation
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"netpulse/engine/internal/storage"
+)
+
+var (
+	// ErrSelfMerge is returned when merging a device into itself.
+	ErrSelfMerge = errors.New("cannot merge a device into itself")
+	// ErrDeviceNotFound is returned when source or target UUID does not exist.
+	ErrDeviceNotFound = errors.New("device not found")
+
+	macCleanRe = regexp.MustCompile(`[^0-9A-Fa-f]`)
+)
+
+// Observation describes a single device observation to reconcile into storage.
+type Observation struct {
+	NetworkID        string
+	IP               string
+	Family           string // ipv4, ipv6
+	Scope            string // on_link, link_local, ula, global
+	MAC              string
+	MACSource        string // arp, ndp, dhcp, manual (empty => NULL)
+	SSDPUDN          string
+	Hostname         string
+	Vendor           string
+	MDNSName         string
+	SSDPFriendlyName string
+	ONVIFModel       string
+}
+
+// ReconcileOutcome summarizes how an observation mapped to a device UUID.
+type ReconcileOutcome struct {
+	DeviceID        string
+	IsNewDevice     bool
+	IsRandomizedMAC bool
+	MatchedBy       string // global_mac, ssdp_udn, new_uuid_laa, new_uuid
+	MACConflict     bool
+	ConflictIP      string
+	PreviousIP      string
+	IPChanged       bool
+}
+
+// IsLocallyAdministeredOrMulticast checks IEEE 802 bits 0 (I/G) and 1 (U/L).
+func IsLocallyAdministeredOrMulticast(mac string) bool {
+	cleaned := macCleanRe.ReplaceAllString(mac, "")
+	if len(cleaned) != 12 {
+		return false
+	}
+	b, err := strconv.ParseUint(cleaned[:2], 16, 8)
+	if err != nil {
+		return false
+	}
+	return (b & 0x03) != 0
+}
+
+func normalizeMAC(mac string) string {
+	cleaned := strings.ToUpper(macCleanRe.ReplaceAllString(mac, ""))
+	if len(cleaned) != 12 {
+		return ""
+	}
+	return fmt.Sprintf("%s:%s:%s:%s:%s:%s", cleaned[0:2], cleaned[2:4], cleaned[4:6], cleaned[6:8], cleaned[8:10], cleaned[10:12])
+}
+
+// ReconcileObservation applies the locked identity hierarchy:
+//  1. Conflict-checked global unicast MAC and SSDP UDN are strong identities.
+//  2. mDNS/hostname are supporting metadata only.
+//  3. mac_vendor and IP are NEVER sole identity.
+//  4. locally_administered MAC always allocates a new UUID with vendor=NULL.
+func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observation, now time.Time) (ReconcileOutcome, error) {
+	nowStr := now.UTC().Format(time.RFC3339Nano)
+	normMAC := normalizeMAC(obs.MAC)
+	isLAA := normMAC != "" && IsLocallyAdministeredOrMulticast(normMAC)
+	vendor := strings.TrimSpace(obs.Vendor)
+	if isLAA {
+		vendor = "" // Spec rule: LAA MAC MUST keep vendor null.
+	}
+	udn := strings.TrimSpace(obs.SSDPUDN)
+
+	tx, err := st.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		return ReconcileOutcome{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	outcome := ReconcileOutcome{IsRandomizedMAC: isLAA}
+
+	// Strong identity 1: conflict-checked global unicast MAC.
+	var deviceID string
+	if normMAC != "" && !isLAA {
+		var existingID string
+		err := tx.QueryRowContext(ctx,
+			`SELECT device_id FROM devices
+			 WHERE network_id = ? AND primary_mac = ? AND mac_is_laa = 0 AND merged_into IS NULL
+			 LIMIT 1`,
+			obs.NetworkID, normMAC,
+		).Scan(&existingID)
+		if err == nil {
+			deviceID = existingID
+			outcome.MatchedBy = "global_mac"
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return outcome, err
+		}
+	}
+
+	// Strong identity 2: conflict-checked SSDP UDN (if not already matched).
+	if deviceID == "" && udn != "" {
+		var existingID string
+		var existingMAC sql.NullString
+		err := tx.QueryRowContext(ctx,
+			`SELECT device_id, primary_mac FROM devices
+			 WHERE network_id = ? AND ssdp_udn = ? AND merged_into IS NULL
+			 LIMIT 1`,
+			obs.NetworkID, udn,
+		).Scan(&existingID, &existingMAC)
+		if err == nil {
+			if existingMAC.Valid && normMAC != "" && !isLAA && !strings.EqualFold(existingMAC.String, normMAC) {
+				// Conflicting global MAC claims same UDN -> treat as conflict, do not silently overwrite.
+				outcome.MACConflict = true
+			} else {
+				deviceID = existingID
+				outcome.MatchedBy = "ssdp_udn"
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return outcome, err
+		}
+	}
+
+	// Detect IP collision with a DIFFERENT global MAC (same IP != same device).
+	if obs.IP != "" && normMAC != "" && !isLAA {
+		var otherID string
+		var otherMAC sql.NullString
+		err := tx.QueryRowContext(ctx,
+			`SELECT d.device_id, d.primary_mac
+			 FROM device_addresses da
+			 JOIN devices d ON d.device_id = da.device_id
+			 WHERE d.network_id = ? AND da.ip = ? AND d.merged_into IS NULL
+			   AND d.primary_mac IS NOT NULL AND d.primary_mac != ?
+			 LIMIT 1`,
+			obs.NetworkID, obs.IP, normMAC,
+		).Scan(&otherID, &otherMAC)
+		if err == nil && otherID != deviceID {
+			outcome.MACConflict = true
+			outcome.ConflictIP = obs.IP
+		}
+	}
+
+	if deviceID == "" {
+		deviceID = uuid.NewString()
+		outcome.IsNewDevice = true
+		if isLAA {
+			outcome.MatchedBy = "new_uuid_laa"
+		} else {
+			outcome.MatchedBy = "new_uuid"
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO devices (
+				device_id, network_id, trust_state, status, missed_scans,
+				primary_mac, mac_is_laa, ssdp_udn, hostname, vendor,
+				mdns_name, ssdp_friendly_name, onvif_model, first_seen_at, last_seen_at
+			) VALUES (?, ?, 'unknown', 'online', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			deviceID, obs.NetworkID,
+			nullIfEmpty(normMAC), boolToInt(isLAA), nullIfEmpty(udn),
+			nullIfEmpty(obs.Hostname), nullIfEmpty(vendor),
+			nullIfEmpty(obs.MDNSName), nullIfEmpty(obs.SSDPFriendlyName), nullIfEmpty(obs.ONVIFModel),
+			nowStr, nowStr,
+		)
+		if err != nil {
+			return outcome, fmt.Errorf("insert device: %w", err)
+		}
+	} else {
+		// Check if strong identity moved to a new primary IP.
+		var prevIP sql.NullString
+		_ = tx.QueryRowContext(ctx,
+			"SELECT ip FROM device_addresses WHERE device_id = ? AND is_primary = 1 AND family = ? LIMIT 1",
+			deviceID, obs.Family,
+		).Scan(&prevIP)
+		if prevIP.Valid && prevIP.String != "" && obs.IP != "" && prevIP.String != obs.IP {
+			outcome.PreviousIP = prevIP.String
+			outcome.IPChanged = true
+		}
+
+		_, err = tx.ExecContext(ctx, `
+			UPDATE devices
+			SET status = 'online', missed_scans = 0, last_seen_at = ?,
+			    hostname = COALESCE(?, hostname),
+			    vendor = COALESCE(?, vendor),
+			    mdns_name = COALESCE(?, mdns_name),
+			    ssdp_friendly_name = COALESCE(?, ssdp_friendly_name),
+			    onvif_model = COALESCE(?, onvif_model),
+			    ssdp_udn = COALESCE(?, ssdp_udn)
+			WHERE device_id = ?`,
+			nowStr,
+			nullIfEmpty(obs.Hostname), nullIfEmpty(vendor),
+			nullIfEmpty(obs.MDNSName), nullIfEmpty(obs.SSDPFriendlyName),
+			nullIfEmpty(obs.ONVIFModel), nullIfEmpty(udn),
+			deviceID,
+		)
+		if err != nil {
+			return outcome, fmt.Errorf("update device: %w", err)
+		}
+	}
+
+	if obs.IP != "" {
+		if outcome.IPChanged {
+			_, _ = tx.ExecContext(ctx,
+				"UPDATE device_addresses SET is_primary = 0 WHERE device_id = ? AND family = ?",
+				deviceID, obs.Family,
+			)
+		}
+		var macSrc *string
+		if s := strings.TrimSpace(obs.MACSource); s != "" {
+			macSrc = &s
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO device_addresses (device_id, ip, family, scope, mac, mac_source, is_primary, last_seen_at)
+			VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+			ON CONFLICT(device_id, ip) DO UPDATE SET
+				mac = COALESCE(excluded.mac, device_addresses.mac),
+				mac_source = COALESCE(excluded.mac_source, device_addresses.mac_source),
+				is_primary = 1,
+				last_seen_at = excluded.last_seen_at`,
+			deviceID, obs.IP, obs.Family, obs.Scope, nullIfEmpty(normMAC), macSrc, nowStr,
+		)
+		if err != nil {
+			return outcome, fmt.Errorf("upsert device_address: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return outcome, err
+	}
+	outcome.DeviceID = deviceID
+	return outcome, nil
+}
+
+// MergeDevices performs an irreversible merge inside one SQLite transaction.
+// All existing tombstones referencing sourceID are flattened directly to the root targetID
+// (e.g. A->B then B->C leaves A->C and B->C with zero chains).
+func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID string) (string, error) {
+	sourceID = strings.TrimSpace(sourceID)
+	targetID = strings.TrimSpace(targetID)
+	if sourceID == "" || targetID == "" {
+		return "", ErrDeviceNotFound
+	}
+	if sourceID == targetID {
+		return "", ErrSelfMerge
+	}
+
+	tx, err := st.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Verify source exists.
+	var srcMerged sql.NullString
+	if err := tx.QueryRowContext(ctx, "SELECT merged_into FROM devices WHERE device_id = ?", sourceID).Scan(&srcMerged); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("%w: source=%s", ErrDeviceNotFound, sourceID)
+		}
+		return "", err
+	}
+
+	// Verify target exists and resolve to root UUID if target itself was merged.
+	rootTargetID := targetID
+	for depth := 0; depth < 16; depth++ {
+		var tgtMerged sql.NullString
+		if err := tx.QueryRowContext(ctx, "SELECT merged_into FROM devices WHERE device_id = ?", rootTargetID).Scan(&tgtMerged); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", fmt.Errorf("%w: target=%s", ErrDeviceNotFound, rootTargetID)
+			}
+			return "", err
+		}
+		if !tgtMerged.Valid || tgtMerged.String == "" {
+			break
+		}
+		rootTargetID = tgtMerged.String
+	}
+	if rootTargetID == sourceID {
+		return "", ErrSelfMerge
+	}
+
+	// Move addresses and observations from source (and any children pointing to source) to root target.
+	if _, err := tx.ExecContext(ctx,
+		`INSERT OR IGNORE INTO device_addresses (device_id, ip, family, scope, mac, mac_source, is_primary, last_seen_at)
+		 SELECT ?, ip, family, scope, mac, mac_source, 0, last_seen_at
+		 FROM device_addresses WHERE device_id = ?`,
+		rootTargetID, sourceID,
+	); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM device_addresses WHERE device_id = ?", sourceID); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE device_observations SET device_id = ? WHERE device_id = ?",
+		rootTargetID, sourceID,
+	); err != nil {
+		return "", err
+	}
+
+	// Flatten ALL tombstones pointing to sourceID directly to rootTargetID (no chain!).
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE devices SET merged_into = ? WHERE device_id = ? OR merged_into = ?",
+		rootTargetID, sourceID, sourceID,
+	); err != nil {
+		return "", err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return rootTargetID, nil
+}

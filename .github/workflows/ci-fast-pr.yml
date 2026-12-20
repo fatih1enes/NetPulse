@@ -1,0 +1,117 @@
+name: CI Tier 1 - Fast PR Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract-and-codegen:
+    name: Contract Validation & Codegen Drift (No Node.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned Python dependencies and validate OpenAPI 3.1 contract
+        run: |
+          python -m pip install -r scripts/requirements.txt
+          python scripts/validate_openapi.py
+
+      - name: Run offline OUI DB tests and golden fixture validation
+        run: |
+          python -m unittest discover -s scripts -p "test_oui_db.py" -v
+          python scripts/validate_golden.py
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: engine-go/go.sum
+
+      - name: Regenerate Go client and enforce zero drift
+        working-directory: engine-go
+        run: |
+          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+          oapi-codegen -config oapi-codegen.yaml ../contracts/openapi.yaml
+          git diff --exit-code internal/api/generated
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: Verify Dart swagger_parser determinism and zero drift
+        working-directory: app-flutter
+        run: |
+          flutter pub get
+          dart run swagger_parser validate -f swagger_parser.yaml
+          dart run swagger_parser -f swagger_parser.yaml
+          git diff --exit-code lib/generated
+          dart run swagger_parser --check -f swagger_parser.yaml
+
+  go-linux:
+    name: Go Linux (vet, parity tests, lint, vulncheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine-go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: engine-go/go.sum
+
+      - name: go vet (-unsafeptr)
+        run: go vet -unsafeptr ./...
+
+      - name: Go unit, contract parity, rule engine, and protocol simulator tests + Linux build
+        run: |
+          go test -v ./...
+          go test -v ./internal/discovery -run TestSimulators
+          go test -v ./internal/fingerprint ./internal/tools/camera_audit
+          CGO_ENABLED=0 go build -o /tmp/netpulse-engine-linux ./cmd/netpulse-engine
+
+      - name: golangci-lint (v2)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          working-directory: engine-go
+
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+
+  flutter-checks:
+    name: Flutter (analyze, parity tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-flutter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test (includes contract parity)
+        run: flutter test

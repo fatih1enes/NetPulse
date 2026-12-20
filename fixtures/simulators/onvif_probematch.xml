@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
+            xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing"
+            xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery">
+  <e:Body>
+    <d:ProbeMatches>
+      <d:ProbeMatch>
+        <w:EndpointReference>
+          <w:Address>urn:uuid:550e8400-e29b-11d4-a716-001234567890</w:Address>
+        </w:EndpointReference>
+        <d:Types>dn:NetworkVideoTransmitter</d:Types>
+        <d:Scopes>onvif://www.onvif.org/type/video_encoder onvif://www.onvif.org/name/SimCam</d:Scopes>
+        <d:XAddrs>http://127.0.0.1:8000/onvif/device_service</d:XAddrs>
+      </d:ProbeMatch>
+    </d:ProbeMatches>
+  </e:Body>
+</e:Envelope>

@@ -1,0 +1,80 @@
+{
+  "scenario_id": "standard_home_lan",
+  "platform_scope": "pc",
+  "network_profile": {
+    "network_id": "net_high_home_01",
+    "connection_type": "wifi",
+    "ssid_hmac": "hmac_sha256_test_placeholder_01",
+    "identity_confidence": "high",
+    "interface_guid": "{10000000-0000-0000-0000-000000000001}",
+    "subnet": "192.0.2.0/24",
+    "gateway_ip": "192.0.2.1",
+    "gateway_ipv6": "fe80::1",
+    "approved_gateway_mac_baseline": "00:E0:4C:10:00:01",
+    "current_gateway_mac": "00:E0:4C:10:00:01",
+    "wifi_ssid_access": "granted",
+    "first_seen_at": "2026-12-20T00:00:00Z",
+    "last_seen_at": "2026-12-20T01:00:00Z"
+  },
+  "devices": [
+    {
+      "device_id": "10000000-0000-4000-8000-000000000001",
+      "merged_into": null,
+      "trust_state": "known",
+      "addresses": [
+        { "ip": "192.0.2.1", "family": "ipv4", "scope": "on_link", "mac": "00:E0:4C:10:00:01", "mac_source": "arp", "is_primary": true },
+        { "ip": "fe80::1", "family": "ipv6", "scope": "link_local", "mac": "00:E0:4C:10:00:01", "mac_source": "ndp", "is_primary": false }
+      ],
+      "identity": {
+        "hostname": null,
+        "vendor": "TEST_SUBSET Realtek Semiconductor",
+        "mdns_name": null,
+        "ssdp_friendly_name": null,
+        "onvif_model": null,
+        "uuid_udn": null
+      },
+      "classification": {
+        "rule_version": "v0",
+        "category": "router_gateway",
+        "heuristic_score": 0.9,
+        "calibrated_confidence": null,
+        "evidence": []
+      },
+      "services": [],
+      "open_ports": [],
+      "latest_measurement": null,
+      "status": "online",
+      "first_seen_at": "2026-12-20T00:00:00Z",
+      "last_seen_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "device_id": "10000000-0000-4000-8000-000000000002",
+      "merged_into": null,
+      "trust_state": "unknown",
+      "addresses": [
+        { "ip": "192.0.2.50", "family": "ipv4", "scope": "on_link", "mac": "02:12:34:56:78:9A", "mac_source": "arp", "is_primary": true }
+      ],
+      "identity": {
+        "hostname": null,
+        "vendor": null,
+        "mdns_name": null,
+        "ssdp_friendly_name": null,
+        "onvif_model": null,
+        "uuid_udn": null
+      },
+      "classification": {
+        "rule_version": "v0",
+        "category": "unknown",
+        "heuristic_score": 0.0,
+        "calibrated_confidence": null,
+        "evidence": []
+      },
+      "services": [],
+      "open_ports": [],
+      "latest_measurement": null,
+      "status": "online",
+      "first_seen_at": "2026-12-20T00:00:00Z",
+      "last_seen_at": "2026-12-20T01:00:00Z"
+    }
+  ]
+}

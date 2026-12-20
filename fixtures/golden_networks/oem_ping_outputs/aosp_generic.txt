@@ -1,0 +1,26 @@
+=== CASE: success ===
+PING 192.0.2.1 (192.0.2.1) 56(84) bytes of data.
+64 bytes from 192.0.2.1: icmp_seq=1 ttl=64 time=3.02 ms
+64 bytes from 192.0.2.1: icmp_seq=2 ttl=64 time=3.18 ms
+64 bytes from 192.0.2.1: icmp_seq=3 ttl=64 time=2.95 ms
+64 bytes from 192.0.2.1: icmp_seq=4 ttl=64 time=3.09 ms
+
+--- 192.0.2.1 ping statistics ---
+4 packets transmitted, 4 received, 0% packet loss, time 3003ms
+rtt min/avg/max/mdev = 2.950/3.060/3.180/0.083 ms
+
+=== CASE: partial_loss ===
+PING 192.0.2.40 (192.0.2.40) 56(84) bytes of data.
+64 bytes from 192.0.2.40: icmp_seq=1 ttl=128 time=8.42 ms
+64 bytes from 192.0.2.40: icmp_seq=2 ttl=128 time=9.15 ms
+64 bytes from 192.0.2.40: icmp_seq=4 ttl=128 time=12.0 ms
+
+--- 192.0.2.40 ping statistics ---
+4 packets transmitted, 3 received, 25% packet loss, time 3010ms
+rtt min/avg/max/mdev = 8.420/9.856/12.000/1.544 ms
+
+=== CASE: timeout ===
+PING 192.0.2.202 (192.0.2.202) 56(84) bytes of data.
+
+--- 192.0.2.202 ping statistics ---
+4 packets transmitted, 0 received, 100% packet loss, time 3008ms

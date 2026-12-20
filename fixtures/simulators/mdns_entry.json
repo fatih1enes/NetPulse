@@ -1,0 +1,13 @@
+{
+  "name": "sim-cam-01",
+  "type": "_rtsp._tcp",
+  "domain": "local",
+  "host": "sim-cam-01.local",
+  "port": 554,
+  "ipv4": ["192.0.2.25"],
+  "ipv6": [],
+  "txt": {
+    "model": "SIM-CAM-01",
+    "path": "/stream1"
+  }
+}

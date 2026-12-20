@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:Basic:1</deviceType>
+    <friendlyName>Lab Camera Sim</friendlyName>
+    <manufacturer>Reolink</manufacturer>
+    <modelName>RLC-510A-SIM</modelName>
+    <modelDescription>Simulator camera fixture</modelDescription>
+    <UDN>uuid:550e8400-e29b-11d4-a716-001234567890</UDN>
+  </device>
+</root>

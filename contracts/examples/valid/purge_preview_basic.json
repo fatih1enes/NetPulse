@@ -1,0 +1,12 @@
+{
+  "standard_cutoff": "2026-11-20T12:00:00Z",
+  "random_mac_cutoff": "2026-12-13T12:00:00Z",
+  "expired_events": 12,
+  "expired_observations": 8,
+  "expired_scan_runs": 3,
+  "expired_camera_findings": 1,
+  "expired_random_devices": 2,
+  "expired_backup_files": ["backup-old.db"],
+  "retained_backup_files": ["backup-new.db"],
+  "retained_tables_note": "known/ignored devices, network_profiles, and active merged tombstones are retained"
+}

@@ -1,0 +1,384 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
+import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
+import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
+import 'package:netpulse_app/generated/default_client/models/scan_progress.dart';
+import 'package:netpulse_app/generated/default_client/models/scan_progress_stage.dart';
+import 'package:netpulse_app/shared/content/network_glossary.dart';
+import 'package:netpulse_app/shared/widgets/section_guide.dart';
+
+String _stageLabelTr(ScanProgressStage stage) {
+  return switch (stage) {
+    ScanProgressStage.idle => 'Hazır',
+    ScanProgressStage.stage1Passive => 'Aşama 1: Pasif komşu / yerel duyuru',
+    ScanProgressStage.stage2Own24 => 'Aşama 2: Kendi /24 bloğu',
+    ScanProgressStage.stage3RemainingBlocks => 'Aşama 3: Kalan /24 blokları',
+    ScanProgressStage.completed => 'Tamamlandı',
+    ScanProgressStage.cancelled => 'Durduruldu (kısmi sonuç kaydedildi)',
+    ScanProgressStage.failed => 'Başarısız',
+  };
+}
+
+/// Determinate ratio (0..1) once the total is known; null (indeterminate) otherwise.
+double? _progressValue(ScanProgress? p) {
+  if (p == null || p.hostsTotalEstimate <= 0) return null;
+  return (p.hostsProcessed / p.hostsTotalEstimate).clamp(0.0, 1.0).toDouble();
+}
+
+class OverviewScreen extends ConsumerWidget {
+  const OverviewScreen({super.key});
+
+  Future<void> _openAndRunScan(
+    BuildContext context,
+    WidgetRef ref, {
+    String? activeSubnet,
+    bool forceLargeSubnetApproval = false,
+    bool forceHighRiskApproval = false,
+  }) async {
+    final selection = await showScanConfigDialog(
+      context,
+      activeSubnet: activeSubnet,
+      forceLargeSubnetApproval: forceLargeSubnetApproval,
+      forceHighRiskApproval: forceHighRiskApproval,
+    );
+    if (selection == null || !context.mounted) return;
+
+    final ctrl = ref.read(engineControllerProvider.notifier);
+    try {
+      await ctrl.startScan(
+        mode: selection.legacyMode,
+        scanMode: selection.scanMode,
+        rateProfile: selection.rateProfile,
+        targetCidr: selection.targetCidr,
+        explicitApproval: selection.explicitApproval,
+        explicitExternalTarget: selection.explicitExternalTarget,
+        highRiskConfirmed: selection.highRiskConfirmed,
+      );
+    } on ScanApprovalRequiredException {
+      if (!context.mounted) return;
+      await _openAndRunScan(
+        context,
+        ref,
+        activeSubnet: activeSubnet,
+        forceLargeSubnetApproval: true,
+        forceHighRiskApproval: forceHighRiskApproval,
+      );
+    } on ScanHighRiskConfirmationRequiredException {
+      if (!context.mounted) return;
+      await _openAndRunScan(
+        context,
+        ref,
+        activeSubnet: activeSubnet,
+        forceLargeSubnetApproval: forceLargeSubnetApproval,
+        forceHighRiskApproval: true,
+      );
+    } on ScanCancelledException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tarama durduruldu. O ana kadar bulunan cihazlar kaydedildi.'),
+        ),
+      );
+    } catch (err) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(formatUserFriendlyEngineError(err))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loc = ref.watch(engineLocationProvider);
+    final state = ref.watch(engineControllerProvider);
+    final ctrl = ref.read(engineControllerProvider.notifier);
+    final isConnected = state.connectionState == EngineConnectionState.connected;
+    final currentNetId = state.health?.currentNetworkId;
+    NetworkProfile? activeNet;
+    if (currentNetId != null) {
+      for (final n in state.networks) {
+        if (n.networkId == currentNetId) {
+          activeNet = n;
+          break;
+        }
+      }
+    }
+    final showingHistoricalOnly =
+        isConnected && state.networks.isNotEmpty && activeNet == null;
+    final cameraFindingsCount = state.cameraAudit?.findings.length ?? 0;
+
+    return ListView(
+      children: [
+        Text('Genel Bakış', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        const SectionGuide(content: kGuideOverview),
+        const SizedBox(height: 12),
+        if (!loc.found)
+          Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Motor ikilisi bulunamadı',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    loc.errorMessage ?? 'netpulse-engine.exe bulunamadı.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
+                  if (loc.searchedPaths.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Aranan yollar: ${loc.searchedPaths.join(', ')}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onErrorContainer,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Motor ve Tarama Kontrolü',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(kResponsibleUseNotice),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: loc.found &&
+                              state.connectionState ==
+                                  EngineConnectionState.disconnected
+                          ? () => ctrl.startSidecar(executablePath: loc.path!)
+                          : null,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Motoru Başlat'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: state.connectionState !=
+                              EngineConnectionState.disconnected
+                          ? () => ctrl.stop()
+                          : null,
+                      icon: const Icon(Icons.stop),
+                      label: const Text('Motoru Durdur'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: isConnected && !state.isScanning
+                          ? () => _openAndRunScan(
+                                context,
+                                ref,
+                                activeSubnet: activeNet?.subnet,
+                              )
+                          : null,
+                      icon: const Icon(Icons.radar),
+                      label: const Text('Manuel Tarama Başlat'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: isConnected && !state.isScanning
+                          ? () => _openAndRunScan(
+                                context,
+                                ref,
+                                activeSubnet: activeNet?.subnet,
+                              )
+                          : null,
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Gelişmiş Tarama Seçenekleri'),
+                    ),
+                    if (state.isScanning)
+                      FilledButton.icon(
+                        onPressed: ctrl.cancelScan,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        label: const Text('Taramayı Durdur'),
+                      ),
+                  ],
+                ),
+                if (state.isScanning) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            state.scanProgress != null
+                                ? _stageLabelTr(state.scanProgress!.stage)
+                                : 'Tarama başlatılıyor...',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(
+                            value: _progressValue(state.scanProgress),
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            minHeight: 6,
+                          ),
+                          if (state.scanProgress != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Blok: ${state.scanProgress!.blocksCompleted}/${state.scanProgress!.blocksTotal} · '
+                              'İşlenen: ${state.scanProgress!.hostsProcessed}/${state.scanProgress!.hostsTotalEstimate} · '
+                              'Bulunan: ${state.scanProgress!.hostsFound} · '
+                              'Hız: ${state.scanProgress!.rateProfile.toJson()} · '
+                              'Süre: ${(state.scanProgress!.elapsedMs / 1000.0).toStringAsFixed(1)} sn',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (state.scanNote != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Son durum: ${state.scanNote}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+                if (state.lastError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Son durum: ${formatUserFriendlyEngineError(state.lastError!)}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (showingHistoricalOnly)
+          Card(
+            color: Theme.of(context).colorScheme.tertiaryContainer,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.history_outlined,
+                    color: Theme.of(context).colorScheme.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Önceki kayıtlı ağ verisi gösteriliyor (aktif ağ henüz taranmadı).',
+                      style: TextStyle(
+                        color:
+                            Theme.of(context).colorScheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _MetricCard(
+              title: activeNet != null
+                  ? 'Aktif Cihaz (bu ağ)'
+                  : 'Aktif Cihaz (tüm ağlar)',
+              value: activeNet != null
+                  ? '${state.activeNetworkDevices.length}'
+                  : '${state.activeDevices.length}',
+              icon: Icons.devices_outlined,
+            ),
+            _MetricCard(
+              title: 'Ağ Profili',
+              value: '${state.networks.length}',
+              icon: Icons.router_outlined,
+            ),
+            _MetricCard(
+              title: 'Olay Sayısı',
+              value: '${state.events.length}',
+              icon: Icons.notifications_outlined,
+            ),
+            _MetricCard(
+              title: 'Kamera Bulgusu',
+              value: '$cameraFindingsCount',
+              icon: Icons.videocam_outlined,
+            ),
+            _MetricCard(
+              title: 'Kimlik Güveni',
+              value: activeNet?.identityConfidence.toJson() ?? '—',
+              icon: Icons.verified_user_outlined,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  final String title;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 210,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.labelMedium),
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

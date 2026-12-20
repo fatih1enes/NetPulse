@@ -1,0 +1,15 @@
+{
+  "target": "192.168.1.10",
+  "sent": 4,
+  "received": 4,
+  "packet_loss_pct": 0.0,
+  "min_ms": 1.2,
+  "avg_ms": 1.8,
+  "max_ms": 2.5,
+  "p50_ms": 1.7,
+  "p95_ms": 2.5,
+  "jitter_ms": 0.4,
+  "jitter_formula": "mean(|RTT_i - RTT_{i-1}|) over consecutive successful replies",
+  "rtts_ms": [1.2, 1.7, 2.5, 1.8],
+  "notice": "Ping yanıtı yok ≠ cihaz kapalı"
+}

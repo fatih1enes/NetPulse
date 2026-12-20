@@ -1,0 +1,8 @@
+{
+  "code": "bad_request",
+  "message": "external_target_approval_required: non-RFC1918/off-link custom_cidr requires explicit_external_target=true",
+  "details": {
+    "reason": "external_target_approval_required",
+    "target_cidr": "198.51.100.0/24"
+  }
+}

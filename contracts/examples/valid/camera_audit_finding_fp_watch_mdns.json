@@ -1,0 +1,25 @@
+{
+  "finding_id": "60000000-0000-4000-8000-000000000001",
+  "source_layer": "lan",
+  "risk_level": "high",
+  "heuristic_score": 0.35,
+  "calibrated_confidence": null,
+  "device_id": null,
+  "ip": "192.0.2.74",
+  "mac": "00:12:34:56:78:90",
+  "mac_source": "mdns_txt",
+  "ssid_or_ble_name": null,
+  "rssi_dbm": null,
+  "evidence": [
+    {
+      "code": "rtsp_200_or_401",
+      "layer": "lan",
+      "weight": 0.35,
+      "detail": "RTSP responded 200"
+    }
+  ],
+  "client_isolation_detected": false,
+  "observed_at": "2026-12-20T10:00:00Z",
+  "fingerprint_key": "lan:192.0.2.74",
+  "false_positive_watch_note": "rtsp_200_or_401 alone triggered high under v0 rules despite non-camera banner or media mDNS hint"
+}

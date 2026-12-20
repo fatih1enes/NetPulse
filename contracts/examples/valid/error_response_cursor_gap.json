@@ -1,0 +1,9 @@
+{
+  "code": "cursor_gap",
+  "message": "Requested cursor is older than retained event history",
+  "details": {
+    "requested_after_seq": 10,
+    "oldest_seq": 40,
+    "latest_seq": 50
+  }
+}

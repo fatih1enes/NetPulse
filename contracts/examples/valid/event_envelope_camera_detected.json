@@ -1,0 +1,16 @@
+{
+  "event_id": "55555555-5555-4555-8555-555555555555",
+  "seq": 43,
+  "dedup_key": "net_high_example_01:camera_device_detected:11111111-1111-4111-8111-111111111111",
+  "network_id": "net_high_example_01",
+  "device_id": "11111111-1111-4111-8111-111111111111",
+  "event_type": "camera_device_detected",
+  "severity": "warning",
+  "summary": "Network camera evidence observed on LAN",
+  "details": {
+    "risk_level": "medium",
+    "source_layer": "lan",
+    "calibrated_confidence": null
+  },
+  "observed_at": "2026-12-20T01:00:04Z"
+}

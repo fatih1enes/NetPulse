@@ -1,0 +1,51 @@
+# Binaries & build outputs
+engine-go/bin/
+engine-go/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+
+# Go local workspace
+go.work
+go.work.sum
+
+# Flutter / Dart
+app-flutter/.dart_tool/
+app-flutter/.packages
+app-flutter/build/
+app-flutter/.flutter-plugins
+app-flutter/.flutter-plugins-dependencies
+app-flutter/coverage/
+app-flutter/android/.gradle/
+app-flutter/android/local.properties
+app-flutter/android/captures/
+app-flutter/android/gradlew
+app-flutter/android/gradlew.bat
+app-flutter/android/gradle/wrapper/gradle-wrapper.jar
+app-flutter/android/**/GeneratedPluginRegistrant.java
+app-flutter/windows/flutter/ephemeral/
+app-flutter/linux/flutter/ephemeral/
+
+# Temporary spike artifacts
+docs/spikes/S-01/go/bin/
+docs/spikes/S-01/dart/.dart_tool/
+docs/spikes/S-01/dart/build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.log

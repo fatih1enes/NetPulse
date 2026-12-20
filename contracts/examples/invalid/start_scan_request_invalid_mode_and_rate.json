@@ -1,0 +1,5 @@
+{
+  "mode": "full",
+  "scan_mode": "turbo_sweep",
+  "rate_profile": "extreme"
+}

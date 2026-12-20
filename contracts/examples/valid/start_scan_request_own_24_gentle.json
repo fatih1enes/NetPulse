@@ -1,0 +1,6 @@
+{
+  "mode": "quick",
+  "explicit_approval": true,
+  "scan_mode": "own_24",
+  "rate_profile": "gentle"
+}

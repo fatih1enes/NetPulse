@@ -1,0 +1,74 @@
+{
+  "scenario_id": "android_mod_a_macless",
+  "platform_scope": "mod_a",
+  "camera_audit_findings": [
+    {
+      "finding_id": "30000000-0000-4000-8000-000000000001",
+      "source_layer": "lan",
+      "risk_level": "medium",
+      "heuristic_score": 0.6,
+      "calibrated_confidence": null,
+      "device_id": null,
+      "ip": "192.0.2.61",
+      "mac": null,
+      "mac_source": null,
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "camera_vendor_declared", "layer": "lan", "weight": 0.6, "detail": "SSDP declared Reolink RLC-510A with TCP 554 open" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "finding_id": "30000000-0000-4000-8000-000000000002",
+      "source_layer": "lan",
+      "risk_level": "low",
+      "heuristic_score": 0.15,
+      "calibrated_confidence": null,
+      "device_id": null,
+      "ip": "192.0.2.62",
+      "mac": null,
+      "mac_source": null,
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "generic_iot_soc", "layer": "lan", "weight": 0.15, "detail": "Generic Espressif IoT SoC must stay low risk" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    },
+    {
+      "finding_id": "30000000-0000-4000-8000-000000000003",
+      "source_layer": "lan",
+      "risk_level": "low",
+      "heuristic_score": 0.2,
+      "calibrated_confidence": null,
+      "device_id": null,
+      "ip": "192.0.2.63",
+      "mac": null,
+      "mac_source": null,
+      "ssid_or_ble_name": null,
+      "rssi_dbm": null,
+      "evidence": [
+        { "code": "open_camera_port_only", "layer": "lan", "weight": 0.2, "detail": "TCP 8554 open without vendor or protocol proof" }
+      ],
+      "client_isolation_detected": false,
+      "observed_at": "2026-12-20T01:00:00Z"
+    }
+  ],
+  "expected_background_events": [
+    {
+      "event_id": "31000000-0000-4000-8000-000000000001",
+      "seq": 1,
+      "dedup_key": "mod_a:lan:192.0.2.61:camera_device_detected",
+      "network_id": "net_low_mod_a_01",
+      "device_id": null,
+      "event_type": "camera_device_detected",
+      "severity": "warning",
+      "summary": "Camera vendor declared with open RTSP port (MAC unavailable)",
+      "details": { "risk_level": "medium", "source_layer": "lan", "calibrated_confidence": null },
+      "observed_at": "2026-12-20T01:00:00Z"
+    }
+  ]
+}

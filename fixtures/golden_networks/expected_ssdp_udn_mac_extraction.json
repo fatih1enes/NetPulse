@@ -1,0 +1,30 @@
+{
+  "scenario_id": "ssdp_udn_mac_extraction",
+  "platform_scope": "both",
+  "results": [
+    {
+      "id": "valid_uuid_v1_unicast",
+      "extracted_mac": "00:12:34:56:78:90",
+      "accepted": true,
+      "reason": "uuid_v1_unicast_global_node"
+    },
+    {
+      "id": "reject_uuid_v4_random",
+      "extracted_mac": null,
+      "accepted": false,
+      "reason": "random_uuid_v4_node"
+    },
+    {
+      "id": "reject_multicast_bit_node",
+      "extracted_mac": null,
+      "accepted": false,
+      "reason": "multicast_bit_set"
+    },
+    {
+      "id": "reject_laa_bit_node",
+      "extracted_mac": null,
+      "accepted": false,
+      "reason": "locally_administered_bit_set"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+﻿name: s01_dart
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.14.3
+dependencies:
+  dio: 5.11.1
+dev_dependencies:
+  swagger_parser: 2.5.0

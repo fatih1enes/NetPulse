@@ -1,0 +1,7 @@
+﻿swagger_parser:
+  schema_path: ../minimal_openapi31.yaml
+  output_directory: lib/generated
+  generation:
+    root_api_class_name: NetPulseApi
+    http_client: dio
+    serializer: plain

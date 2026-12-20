@@ -1,0 +1,7 @@
+{
+  "mode": "full",
+  "explicit_approval": true,
+  "scan_mode": "full",
+  "rate_profile": "gentle",
+  "high_risk_confirmed": true
+}

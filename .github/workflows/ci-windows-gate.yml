@@ -1,0 +1,72 @@
+name: CI Tier 2 - Windows Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "engine-go/**"
+      - ".github/workflows/ci-windows-gate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "engine-go/**"
+      - ".github/workflows/ci-windows-gate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go-windows:
+    name: Go Windows (CGO=0 release + PE check + checkptr=2 + CGO=1 -race)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: engine-go
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: engine-go/go.mod
+
+      - name: go vet (-unsafeptr)
+        run: go vet -unsafeptr ./...
+
+      - name: CGO_ENABLED=0 release build (clean, no checkptr flags)
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          New-Item -ItemType Directory -Force -Path "bin" | Out-Null
+          go build -o "bin\netpulse-engine.exe" .\cmd\netpulse-engine
+
+      - name: Verify release PE has no MinGW DLL imports
+        env:
+          NETPULSE_RELEASE_EXE: ${{ github.workspace }}\engine-go\bin\netpulse-engine.exe
+        run: go test -v -tags=pe_verify ./cmd/netpulse-engine -run TestReleaseBinaryHasNoMinGWImports
+
+      - name: CGO_ENABLED=0 checkptr=2 verification build (non-release)
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          New-Item -ItemType Directory -Force -Path "bin\verify" | Out-Null
+          go build -gcflags="all=-d=checkptr=2" -o "bin\verify\netpulse-engine-checkptr.exe" .\cmd\netpulse-engine
+
+      - name: Verify 64-bit MinGW-w64 and run CGO_ENABLED=1 -race
+        env:
+          CGO_ENABLED: "1"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          $arch = gcc -dumpmachine
+          Write-Host "gcc target: $arch"
+          if ($arch -notmatch '^x86_64') {
+            throw "Expected x86_64 MinGW-w64 compiler, got: $arch"
+          }
+          go test -v -race -gcflags="all=-d=checkptr=2" ./...

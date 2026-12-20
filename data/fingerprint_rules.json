@@ -1,0 +1,164 @@
+{
+  "rule_version": "v0",
+  "schema_alignment": "contracts/openapi.yaml#3.1.0",
+  "calibrated_confidence_policy": "always_null_until_phase3_labeled_evaluation",
+  "calibrated_confidence": null,
+  "allowed_source_layers_v1": ["lan"],
+  "camera_ports": {
+    "rtsp": [554, 8554],
+    "http_onvif": [80, 8080, 8000, 8899],
+    "vendor_proprietary": [37777, 34567]
+  },
+  "camera_protocol_evidence": {
+    "banner_match_headers_only": ["HTTP:Server", "HTTP:WWW-Authenticate", "RTSP:Server", "RTSP:WWW-Authenticate"],
+    "banner_match_note": "camera_banner matches are evaluated strictly against HTTP Server/WWW-Authenticate or RTSP headers, never arbitrary response bodies.",
+    "evidence_codes": [
+      "rtsp_200_or_401",
+      "onvif_probe_match",
+      "camera_banner"
+    ],
+    "camera_specific_banners": [
+      "Hikvision",
+      "DNVRS-Webs",
+      "App-webs/",
+      "Dahua",
+      "Reolink",
+      "AXIS",
+      "IPCam",
+      "ONVIF",
+      "XMeye"
+    ],
+    "excluded_generic_http_banners": [
+      "GoAhead-Webs",
+      "Boa",
+      "lighttpd",
+      "mini_httpd",
+      "micro_httpd",
+      "nginx",
+      "Apache"
+    ]
+  },
+  "camera_oui_match": {
+    "evidence_code": "camera_oui_match",
+    "vendors": [
+      "Hikvision",
+      "Dahua",
+      "Reolink",
+      "Axis",
+      "Ezviz",
+      "Wyze",
+      "Tapo",
+      "TP-Link Tapo",
+      "Amcrest",
+      "Hanwha",
+      "Uniview",
+      "Foscam"
+    ]
+  },
+  "camera_vendor_declared": {
+    "evidence_code": "camera_vendor_declared",
+    "mdns_service_types": [
+      "_axis-video._tcp.",
+      "_rtsp._tcp."
+    ],
+    "ssdp_fields": [
+      "manufacturer",
+      "modelName",
+      "modelDescription",
+      "deviceType"
+    ],
+    "onvif_scope_prefixes": [
+      "onvif://www.onvif.org/type/video_encoder",
+      "onvif://www.onvif.org/type/Network_Video_Transmitter",
+      "onvif://www.onvif.org/name/"
+    ],
+    "camera_keywords": [
+      "IPC-",
+      "IP Camera",
+      "Network Camera",
+      "NVR",
+      "DVR",
+      "Hikvision",
+      "Dahua",
+      "Reolink",
+      "Axis",
+      "Ezviz",
+      "Wyze",
+      "Tapo"
+    ]
+  },
+  "generic_iot_soc": {
+    "evidence_code": "generic_iot_soc",
+    "category": "generic_iot_soc",
+    "max_risk_level": "low",
+    "can_emit_camera_device_detected_alone": false,
+    "vendors": [
+      "Espressif",
+      "Tuya",
+      "Beken"
+    ]
+  },
+  "ssdp_udn_mac_policy": {
+    "reject_locally_administered_bit": true,
+    "reject_multicast_bit": true,
+    "reject_random_uuid_v4_node": true
+  },
+  "risk_thresholds": {
+    "high": {
+      "risk_level": "high",
+      "requires_any": [
+        "rtsp_200_or_401",
+        "onvif_probe_match",
+        "camera_banner"
+      ],
+      "min_verified_protocol_evidence": 1,
+      "emits_camera_device_detected_when_trust_unknown": true,
+      "event_severity": "warning",
+      "note": "Excluded generic HTTP banners (GoAhead-Webs, Boa, lighttpd) never count as camera_banner."
+    },
+    "medium": {
+      "risk_level": "medium",
+      "requires_one_of": [
+        "camera_oui_match",
+        "camera_vendor_declared"
+      ],
+      "requires_open_camera_port": [554, 8554, 37777, 34567],
+      "emits_camera_device_detected_when_trust_unknown": true,
+      "event_severity": "warning"
+    },
+    "low": {
+      "risk_level": "low",
+      "matches": [
+        "generic_iot_soc_only",
+        "hidden_ssid_only",
+        "open_camera_port_only",
+        "generic_http_banner_only"
+      ],
+      "emits_camera_device_detected_when_trust_unknown": false,
+      "event_severity": "info"
+    }
+  },
+  "alarm_policy": {
+    "always_list_in_user_audit": true,
+    "background_event_type": "camera_device_detected",
+    "allowed_trust_states_for_background_event": ["unknown"],
+    "suppressed_trust_states": ["known", "ignored"],
+    "null_device_id_mute_key": "source_layer+ip_or_ssid_or_ble_name"
+  },
+  "device_categories": [
+    "network_camera",
+    "generic_iot_soc",
+    "media_device",
+    "router_gateway",
+    "computer",
+    "phone",
+    "unknown"
+  ],
+  "non_camera_negative_classes": [
+    "media_device",
+    "router_gateway",
+    "generic_iot_soc",
+    "computer",
+    "phone"
+  ]
+}

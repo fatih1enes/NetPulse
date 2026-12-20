@@ -1,0 +1,61 @@
+{
+  "device_id": "11111111-1111-4111-8111-111111111111",
+  "merged_into": null,
+  "trust_state": "unknown",
+  "addresses": [
+    {
+      "ip": "192.0.2.25",
+      "family": "ipv4",
+      "scope": "on_link",
+      "mac": "AA:BB:CC:DD:EE:01",
+      "mac_source": "arp",
+      "is_primary": true
+    }
+  ],
+  "identity": {
+    "hostname": "cam-lab.local",
+    "vendor": null,
+    "mdns_name": "cam-lab._rtsp._tcp.local",
+    "ssdp_friendly_name": null,
+    "onvif_model": null,
+    "uuid_udn": "uuid:12345678-1234-4234-8234-1234567890ab"
+  },
+  "classification": {
+    "rule_version": "v0",
+    "category": "network_camera",
+    "heuristic_score": 0.72,
+    "calibrated_confidence": null,
+    "evidence": [
+      {
+        "code": "rtsp_port_open",
+        "layer": "lan",
+        "weight": 0.5,
+        "detail": "TCP 554 responded"
+      }
+    ]
+  },
+  "services": [
+    {
+      "protocol": "rtsp",
+      "service_type": "_rtsp._tcp",
+      "port": 554,
+      "name": "cam-lab"
+    }
+  ],
+  "open_ports": [
+    {
+      "port": 554,
+      "transport": "tcp",
+      "service_hint": "rtsp",
+      "banner": null
+    }
+  ],
+  "latest_measurement": {
+    "rtt_ms": 4.2,
+    "ttl": 64,
+    "measured_at": "2026-12-20T01:00:00Z"
+  },
+  "status": "online",
+  "first_seen_at": "2026-12-20T00:50:00Z",
+  "last_seen_at": "2026-12-20T01:00:00Z"
+}

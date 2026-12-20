@@ -1,0 +1,4 @@
+{
+  "rate_profile": "gentle",
+  "layers": ["mdns", "ssdp", "onvif", "port_probe", "http_rtsp_banner"]
+}

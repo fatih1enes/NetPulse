@@ -1,0 +1,1889 @@
+openapi: 3.1.0
+info:
+  title: NetPulse Local Engine API (v1.0 Contract)
+  version: 1.0.0
+  description: >
+    Single normative OpenAPI 3.1 contract for NetPulse v1.0.
+    All schemas are embedded. Nullable fields use JSON Schema 2020-12
+    `type: ["...", "null"]`; `nullable: true` is forbidden.
+    Every `const:` field explicitly declares `type:`.
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Engine liveness and active context summary
+      responses:
+        "200":
+          description: Engine is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /capabilities:
+    get:
+      operationId: getCapabilities
+      summary: Runtime platform and permission capabilities (v1.0)
+      responses:
+        "200":
+          description: Current capability report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capabilities"
+
+  /networks:
+    get:
+      operationId: listNetworks
+      summary: List known network profiles
+      responses:
+        "200":
+          description: Known network profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NetworkProfile"
+
+  /devices:
+    get:
+      operationId: listDevicesSnapshot
+      summary: Return full device inventory snapshot with snapshot_seq cursor
+      parameters:
+        - name: network_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DeviceStatus"
+      responses:
+        "200":
+          description: Device snapshot with required snapshot_seq
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceSnapshot"
+        "400":
+          description: Invalid filter parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /devices/{device_id}:
+    get:
+      operationId: getDevice
+      summary: Fetch a single device record (follows tombstone if merged)
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Device record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "404":
+          description: Device not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateDevice
+      summary: Partially update mutable device metadata (trust_state, custom_name, alerts_muted, proxy_arp_label)
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDeviceRequest"
+      responses:
+        "200":
+          description: Updated device record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          description: Invalid update request or UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Device not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /networks/{network_id}/approve-gateway-baseline:
+    post:
+      operationId: approveGatewayBaseline
+      summary: Approve a validated gateway MAC baseline for a network profile
+      parameters:
+        - name: network_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveGatewayBaselineRequest"
+      responses:
+        "200":
+          description: Updated network profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkProfile"
+        "400":
+          description: Invalid gateway MAC
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Network profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /storage/export:
+    post:
+      operationId: exportStorage
+      summary: Export stored NetPulse records directly as JSON (never accepts arbitrary file paths)
+      responses:
+        "200":
+          description: Direct JSON export bundle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageExportBundle"
+
+  /storage/purge-preview:
+    get:
+      operationId: previewPurgeStorage
+      summary: Preview expired records and backup files eligible for purge without deleting anything
+      parameters:
+        - name: standard_days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: random_mac_days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Read-only purge preview counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurgePreview"
+
+  /storage/purge:
+    post:
+      operationId: purgeStorage
+      summary: Purge expired records/backups (requires confirm=true) and report deleted vs retained items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurgeStorageRequest"
+      responses:
+        "200":
+          description: Explicit purge report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurgeReport"
+        "400":
+          description: Confirmation required or invalid policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /devices/merge:
+    post:
+      operationId: mergeDevices
+      summary: Merge source device into target device (irreversible root-flattened tombstone)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeDevicesRequest"
+      responses:
+        "200":
+          description: Surviving target device record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          description: Invalid merge request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Source or target device not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Merge conflict (e.g. already merged tombstone)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /scans:
+    post:
+      operationId: startScan
+      summary: Trigger a local LAN discovery scan (v1.0)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartScanRequest"
+      responses:
+        "202":
+          description: Scan job accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanJob"
+        "400":
+          description: Invalid scan request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflicting scan already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /scans/progress:
+    get:
+      operationId: getScanProgress
+      summary: Read-only progress snapshot for active or most recent LAN discovery scan
+      responses:
+        "200":
+          description: Current or last scan progress snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanProgress"
+
+  /scans/cancel:
+    post:
+      operationId: cancelScan
+      summary: Request graceful cancellation of the active background LAN discovery scan
+      responses:
+        "200":
+          description: Cancellation requested (or no active scan running)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanProgress"
+
+  /camera-audit:
+    get:
+      operationId: getCameraAudit
+      summary: Return v1.0 LAN-layer camera/IoT audit findings
+      parameters:
+        - name: network_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Camera audit report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CameraAuditReport"
+
+  /camera-audit/run:
+    post:
+      operationId: runCameraAudit
+      summary: Run SSRF-safe Layer-1 LAN camera audit (zero credential attempts; calibrated_confidence remains null)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunCameraAuditRequest"
+      responses:
+        "200":
+          description: Camera audit report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CameraAuditReport"
+        "400":
+          description: Invalid request or explicit approval required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/ping:
+    post:
+      operationId: runPingTool
+      summary: Execute cancellable ICMP/TCP ping with explicit jitter formula
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PingToolRequest"
+      responses:
+        "200":
+          description: Ping diagnostic report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PingToolReport"
+        "400":
+          description: Invalid target or options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/traceroute:
+    post:
+      operationId: runTracerouteTool
+      summary: Execute bounded hop-limited traceroute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TracerouteToolRequest"
+      responses:
+        "200":
+          description: Traceroute diagnostic report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TracerouteToolReport"
+        "400":
+          description: Invalid target or options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/dns:
+    post:
+      operationId: runDnsTool
+      summary: Benchmark DNS resolvers for speed/consistency and optional standalone DNSSEC DO=1 check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DnsToolRequest"
+      responses:
+        "200":
+          description: DNS diagnostic report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DnsToolReport"
+        "400":
+          description: Invalid domain or resolver list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/portscan:
+    post:
+      operationId: runPortScanTool
+      summary: Execute bounded local TCP port scan (refuses external targets without explicit_external_target)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortScanToolRequest"
+      responses:
+        "200":
+          description: Port scan diagnostic report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortScanToolReport"
+        "400":
+          description: Invalid target, ports, or external target denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/wol:
+    post:
+      operationId: runWolTool
+      summary: Send 102-byte Wake-on-LAN magic packet strictly to subnet directed broadcast (255.255.255.255 forbidden)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WolToolRequest"
+      responses:
+        "200":
+          description: WoL transmission report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WolToolReport"
+        "400":
+          description: Invalid MAC, prefix, or forbidden limited broadcast
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tools/progress:
+    get:
+      operationId: getActivityProgress
+      summary: Read-only live progress snapshot for the active or most recent diagnostic tool or camera audit run
+      responses:
+        "200":
+          description: Current or idle activity progress snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityProgress"
+
+  /tools/cancel:
+    post:
+      operationId: cancelActivity
+      summary: Request graceful cancellation of the active diagnostic tool or camera audit run
+      responses:
+        "200":
+          description: Cancellation requested (or safe no-op when no activity is running)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityProgress"
+
+  /events:
+    get:
+      operationId: listEvents
+      summary: Read event history after cursor (after_seq or Last-Event-ID)
+      parameters:
+        - name: after_seq
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ordered events with sequence greater than cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsPage"
+        "400":
+          description: Invalid cursor or limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "410":
+          description: Cursor gap — oldest retained seq exceeds cursor + 1; client must resync snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - engine_version
+        - current_network_id
+        - latest_seq
+      properties:
+        status:
+          type: string
+          enum: ["ok", "degraded"]
+        engine_version:
+          type: string
+        current_network_id:
+          type: ["string", "null"]
+        latest_seq:
+          type: integer
+          format: int64
+          minimum: 0
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - details
+      properties:
+        code:
+          type: string
+          enum:
+            - bad_request
+            - not_found
+            - conflict
+            - cursor_gap
+            - internal_error
+        message:
+          type: string
+        details:
+          type: ["object", "null"]
+          additionalProperties: true
+
+    AccessState:
+      type: string
+      enum: ["granted", "denied", "not_required"]
+
+    TrustState:
+      type: string
+      enum: ["unknown", "known", "ignored"]
+
+    DeviceStatus:
+      type: string
+      enum: ["online", "stale", "offline", "unknown"]
+
+    MacSource:
+      type: string
+      enum:
+        - arp
+        - ndp
+        - dhcp
+        - manual
+        - neighbor_table
+        - mdns_txt
+        - ssdp
+        - onvif
+        - pc_sync
+
+    DeviceAddress:
+      type: object
+      additionalProperties: false
+      required:
+        - ip
+        - family
+        - scope
+        - mac
+        - mac_source
+        - is_primary
+      properties:
+        ip:
+          type: string
+        family:
+          type: string
+          enum: ["ipv4", "ipv6"]
+        scope:
+          type: string
+          enum: ["on_link", "link_local", "ula", "global"]
+        mac:
+          type: ["string", "null"]
+        mac_source:
+          oneOf:
+            - $ref: "#/components/schemas/MacSource"
+            - type: "null"
+        is_primary:
+          type: boolean
+
+    DeviceIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - hostname
+        - vendor
+        - mdns_name
+        - ssdp_friendly_name
+        - onvif_model
+        - uuid_udn
+      properties:
+        hostname:
+          type: ["string", "null"]
+        vendor:
+          type: ["string", "null"]
+        mdns_name:
+          type: ["string", "null"]
+        ssdp_friendly_name:
+          type: ["string", "null"]
+        onvif_model:
+          type: ["string", "null"]
+        uuid_udn:
+          type: ["string", "null"]
+
+    EvidenceItem:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - layer
+        - weight
+        - detail
+      properties:
+        code:
+          type: string
+        layer:
+          type: string
+          const: "lan"
+        weight:
+          type: number
+          minimum: 0
+        detail:
+          type: string
+
+    DeviceClassification:
+      type: object
+      additionalProperties: false
+      required:
+        - rule_version
+        - category
+        - heuristic_score
+        - calibrated_confidence
+        - evidence
+      properties:
+        rule_version:
+          type: string
+        category:
+          type: string
+          enum: ["network_camera", "generic_iot_soc", "media_device", "router_gateway", "computer", "phone", "unknown"]
+        heuristic_score:
+          type: number
+          minimum: 0
+        calibrated_confidence:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvidenceItem"
+
+    DiscoveredService:
+      type: object
+      additionalProperties: false
+      required:
+        - protocol
+        - service_type
+        - port
+        - name
+      properties:
+        protocol:
+          type: string
+          enum: ["mdns", "ssdp", "onvif_ws_discovery", "rtsp", "http"]
+        service_type:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        name:
+          type: ["string", "null"]
+
+    OpenPort:
+      type: object
+      additionalProperties: false
+      required:
+        - port
+        - transport
+        - service_hint
+        - banner
+      properties:
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        transport:
+          type: string
+          enum: ["tcp", "udp"]
+        service_hint:
+          type: ["string", "null"]
+        banner:
+          type: ["string", "null"]
+
+    DeviceMeasurement:
+      type: object
+      additionalProperties: false
+      required:
+        - rtt_ms
+        - ttl
+        - measured_at
+      properties:
+        rtt_ms:
+          type: ["number", "null"]
+          minimum: 0
+        ttl:
+          type: ["integer", "null"]
+          minimum: 0
+          maximum: 255
+        measured_at:
+          type: string
+          format: date-time
+
+    Device:
+      type: object
+      additionalProperties: false
+      required:
+        - device_id
+        - merged_into
+        - trust_state
+        - addresses
+        - identity
+        - classification
+        - services
+        - open_ports
+        - latest_measurement
+        - status
+        - first_seen_at
+        - last_seen_at
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        merged_into:
+          type: ["string", "null"]
+          format: uuid
+        trust_state:
+          $ref: "#/components/schemas/TrustState"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceAddress"
+        identity:
+          $ref: "#/components/schemas/DeviceIdentity"
+        classification:
+          $ref: "#/components/schemas/DeviceClassification"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscoveredService"
+        open_ports:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenPort"
+        latest_measurement:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceMeasurement"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        custom_name:
+          type: ["string", "null"]
+        alerts_muted:
+          type: boolean
+        proxy_arp_label:
+          type: boolean
+
+    UpdateDeviceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        custom_name:
+          type: ["string", "null"]
+        trust_state:
+          $ref: "#/components/schemas/TrustState"
+        alerts_muted:
+          type: boolean
+        proxy_arp_label:
+          type: boolean
+
+    ApproveGatewayBaselineRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - approved_gateway_mac
+      properties:
+        approved_gateway_mac:
+          type: string
+
+    StorageExportBundle:
+      type: object
+      additionalProperties: false
+      required:
+        - exported_at
+        - schema_version
+        - network_profiles
+        - devices
+        - device_addresses
+        - events
+        - scan_runs
+        - camera_findings
+      properties:
+        exported_at:
+          type: string
+        schema_version:
+          type: integer
+        network_profiles:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        devices:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        device_addresses:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        scan_runs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        camera_findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    PurgeStorageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - confirm
+      properties:
+        confirm:
+          type: boolean
+          const: true
+        delete_backups:
+          type: boolean
+        standard_days:
+          type: integer
+          minimum: 1
+        random_mac_days:
+          type: integer
+          minimum: 1
+
+    PurgePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - standard_cutoff
+        - random_mac_cutoff
+        - expired_events
+        - expired_observations
+        - expired_scan_runs
+        - expired_camera_findings
+        - expired_random_devices
+        - expired_backup_files
+        - retained_backup_files
+        - retained_tables_note
+      properties:
+        standard_cutoff:
+          type: string
+        random_mac_cutoff:
+          type: string
+        expired_events:
+          type: integer
+          format: int64
+        expired_observations:
+          type: integer
+          format: int64
+        expired_scan_runs:
+          type: integer
+          format: int64
+        expired_camera_findings:
+          type: integer
+          format: int64
+        expired_random_devices:
+          type: integer
+          format: int64
+        expired_backup_files:
+          type: array
+          items:
+            type: string
+        retained_backup_files:
+          type: array
+          items:
+            type: string
+        retained_tables_note:
+          type: string
+
+    PurgeReport:
+      type: object
+      additionalProperties: false
+      required:
+        - executed_at
+        - standard_cutoff
+        - random_mac_cutoff
+        - deleted_events
+        - deleted_observations
+        - deleted_scan_runs
+        - deleted_camera_findings
+        - deleted_random_devices
+        - deleted_backup_files
+        - retained_backup_files
+        - retained_tables_note
+      properties:
+        executed_at:
+          type: string
+        standard_cutoff:
+          type: string
+        random_mac_cutoff:
+          type: string
+        deleted_events:
+          type: integer
+          format: int64
+        deleted_observations:
+          type: integer
+          format: int64
+        deleted_scan_runs:
+          type: integer
+          format: int64
+        deleted_camera_findings:
+          type: integer
+          format: int64
+        deleted_random_devices:
+          type: integer
+          format: int64
+        deleted_backup_files:
+          type: array
+          items:
+            type: string
+        retained_backup_files:
+          type: array
+          items:
+            type: string
+        retained_tables_note:
+          type: string
+
+    CameraAuditLayer:
+      type: string
+      enum: ["mdns", "ssdp", "onvif", "port_probe", "http_rtsp_banner"]
+
+    RunCameraAuditRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        network_id:
+          type: ["string", "null"]
+        explicit_approval:
+          type: boolean
+        rate_profile:
+          $ref: "#/components/schemas/ScanRateProfile"
+        layers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CameraAuditLayer"
+        target_ips:
+          type: array
+          items:
+            type: string
+
+    PingToolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+      properties:
+        target:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+          maximum: 50
+        timeout_ms:
+          type: integer
+          minimum: 100
+          maximum: 5000
+        interval_ms:
+          type: integer
+          minimum: 100
+          maximum: 5000
+        scope_id:
+          type: integer
+          minimum: 0
+
+    PingToolReport:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - sent
+        - received
+        - packet_loss_pct
+        - min_ms
+        - avg_ms
+        - max_ms
+        - p50_ms
+        - p95_ms
+        - jitter_ms
+        - jitter_formula
+        - rtts_ms
+        - notice
+      properties:
+        target:
+          type: string
+        sent:
+          type: integer
+        received:
+          type: integer
+        packet_loss_pct:
+          type: number
+        min_ms:
+          type: ["number", "null"]
+        avg_ms:
+          type: ["number", "null"]
+        max_ms:
+          type: ["number", "null"]
+        p50_ms:
+          type: ["number", "null"]
+        p95_ms:
+          type: ["number", "null"]
+        jitter_ms:
+          type: ["number", "null"]
+        jitter_formula:
+          type: string
+        rtts_ms:
+          type: array
+          items:
+            type: number
+        notice:
+          type: string
+
+    TracerouteToolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+      properties:
+        target:
+          type: string
+        max_hops:
+          type: integer
+          minimum: 1
+          maximum: 30
+        timeout_ms:
+          type: integer
+          minimum: 100
+          maximum: 5000
+
+    TracerouteHop:
+      type: object
+      additionalProperties: false
+      required:
+        - ttl
+        - responder
+        - rtt_ms
+        - timed_out
+        - reached_dest
+      properties:
+        ttl:
+          type: integer
+        responder:
+          type: ["string", "null"]
+        rtt_ms:
+          type: ["number", "null"]
+        timed_out:
+          type: boolean
+        reached_dest:
+          type: boolean
+
+    TracerouteToolReport:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - traceroute_mode
+        - reached
+        - hops
+        - control_plane_note
+      properties:
+        target:
+          type: string
+        traceroute_mode:
+          type: string
+          enum: ["icmp_ttl", "tcp_fallback", "unavailable"]
+        reached:
+          type: boolean
+        hops:
+          type: array
+          items:
+            $ref: "#/components/schemas/TracerouteHop"
+        control_plane_note:
+          type: string
+
+    DnsRecordType:
+      type: string
+      enum: ["A", "AAAA", "CNAME", "MX", "TXT", "NS"]
+
+    DnsToolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - domain
+        - resolvers
+      properties:
+        domain:
+          type: string
+        resolvers:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        record_type:
+          $ref: "#/components/schemas/DnsRecordType"
+        timeout_ms:
+          type: integer
+          minimum: 100
+          maximum: 5000
+        check_dnssec:
+          type: boolean
+        dnssec_valid_domain:
+          type: ["string", "null"]
+        dnssec_bogus_domain:
+          type: ["string", "null"]
+
+    DnsResolverResult:
+      type: object
+      additionalProperties: false
+      required:
+        - resolver
+        - rtt_ms
+        - answers
+        - rcode
+        - error
+      properties:
+        resolver:
+          type: string
+        rtt_ms:
+          type: number
+        answers:
+          type: array
+          items:
+            type: string
+        rcode:
+          type: string
+        error:
+          type: ["string", "null"]
+
+    DnssecResult:
+      type: object
+      additionalProperties: false
+      required:
+        - resolver
+        - valid_domain
+        - bogus_domain
+        - valid_ad_bit
+        - valid_rcode
+        - bogus_rcode
+        - status
+      properties:
+        resolver:
+          type: string
+        valid_domain:
+          type: string
+        bogus_domain:
+          type: string
+        valid_ad_bit:
+          type: boolean
+        valid_rcode:
+          type: string
+        bogus_rcode:
+          type: string
+        status:
+          type: string
+          enum: ["validating", "non_validating", "inconclusive", "error"]
+        error:
+          type: ["string", "null"]
+
+    DnsToolReport:
+      type: object
+      additionalProperties: false
+      required:
+        - domain
+        - consistent
+        - results
+      properties:
+        domain:
+          type: string
+        consistent:
+          type: boolean
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/DnsResolverResult"
+        dnssec:
+          oneOf:
+            - $ref: "#/components/schemas/DnssecResult"
+            - type: "null"
+
+    PortScanToolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - ports
+      properties:
+        target:
+          type: string
+        ports:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+            maximum: 65535
+        explicit_external_target:
+          type: boolean
+        high_risk_confirmed:
+          type: boolean
+        rate_profile:
+          $ref: "#/components/schemas/ScanRateProfile"
+        concurrency:
+          type: integer
+          minimum: 1
+          maximum: 32
+        timeout_ms:
+          type: integer
+          minimum: 50
+          maximum: 5000
+
+    PortScanPortResult:
+      type: object
+      additionalProperties: false
+      required:
+        - port
+        - state
+      properties:
+        port:
+          type: integer
+        state:
+          type: string
+          enum: ["open", "closed", "closed_or_filtered"]
+        detail:
+          type: ["string", "null"]
+
+    PortScanToolReport:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - results
+        - notice
+      properties:
+        target:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortScanPortResult"
+        notice:
+          type: string
+
+    WolToolRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target_mac
+        - interface_prefix
+      properties:
+        target_mac:
+          type: string
+        interface_prefix:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+
+    WolToolReport:
+      type: object
+      additionalProperties: false
+      required:
+        - target_mac
+        - directed_broadcast
+        - port
+        - bytes_sent
+      properties:
+        target_mac:
+          type: string
+        directed_broadcast:
+          type: string
+        port:
+          type: integer
+        bytes_sent:
+          type: integer
+
+    DeviceSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - snapshot_seq
+        - network_id
+        - generated_at
+        - devices
+      properties:
+        snapshot_seq:
+          type: integer
+          format: int64
+          minimum: 0
+        network_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+
+    MergeDevicesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - source_device_id
+        - target_device_id
+      properties:
+        source_device_id:
+          type: string
+          format: uuid
+        target_device_id:
+          type: string
+          format: uuid
+
+    ScanModeStrategy:
+      type: string
+      enum: ["passive_only", "own_24", "sample", "full", "custom_cidr"]
+
+    ScanRateProfile:
+      type: string
+      enum: ["gentle", "balanced", "fast_lan"]
+
+    ActivityKind:
+      type: string
+      enum: ["none", "ping", "traceroute", "dns", "portscan", "camera_audit"]
+
+    ActivityProgress:
+      type: object
+      additionalProperties: false
+      required:
+        - active
+        - kind
+        - stage
+        - completed
+        - total
+        - found
+        - elapsed_ms
+        - estimated_min_ms
+        - estimated_max_ms
+        - live_items
+        - cancelled
+        - message
+      properties:
+        active:
+          type: boolean
+        kind:
+          $ref: "#/components/schemas/ActivityKind"
+        stage:
+          type: string
+        completed:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        found:
+          type: integer
+          minimum: 0
+        elapsed_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        estimated_min_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        estimated_max_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        live_items:
+          type: array
+          items:
+            type: string
+        cancelled:
+          type: boolean
+        message:
+          type: ["string", "null"]
+
+    ScanProgress:
+      type: object
+      additionalProperties: false
+      required:
+        - active
+        - scan_id
+        - scan_mode
+        - rate_profile
+        - stage
+        - blocks_completed
+        - blocks_total
+        - hosts_processed
+        - hosts_total_estimate
+        - hosts_found
+        - elapsed_ms
+        - cancelled
+      properties:
+        active:
+          type: boolean
+        scan_id:
+          type: ["string", "null"]
+        scan_mode:
+          $ref: "#/components/schemas/ScanModeStrategy"
+        rate_profile:
+          $ref: "#/components/schemas/ScanRateProfile"
+        stage:
+          type: string
+          enum:
+            - idle
+            - stage_1_passive
+            - stage_2_own_24
+            - stage_3_remaining_blocks
+            - completed
+            - cancelled
+            - failed
+        blocks_completed:
+          type: integer
+          minimum: 0
+        blocks_total:
+          type: integer
+          minimum: 0
+        hosts_processed:
+          type: integer
+          minimum: 0
+        hosts_total_estimate:
+          type: integer
+          minimum: 0
+        hosts_found:
+          type: integer
+          minimum: 0
+        elapsed_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        cancelled:
+          type: boolean
+
+    StartScanRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+      properties:
+        network_id:
+          type: ["string", "null"]
+        mode:
+          type: string
+          enum: ["quick", "full"]
+        explicit_approval:
+          type: boolean
+        scan_mode:
+          $ref: "#/components/schemas/ScanModeStrategy"
+        rate_profile:
+          $ref: "#/components/schemas/ScanRateProfile"
+        target_cidr:
+          type: ["string", "null"]
+        explicit_external_target:
+          type: boolean
+        high_risk_confirmed:
+          type: boolean
+
+    ScanJob:
+      type: object
+      additionalProperties: false
+      required:
+        - scan_id
+        - network_id
+        - mode
+        - status
+        - started_at
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        network_id:
+          type: ["string", "null"]
+        mode:
+          type: string
+          enum: ["quick", "full"]
+        status:
+          type: string
+          enum: ["queued", "running", "completed", "cancelled", "failed"]
+        started_at:
+          type: string
+          format: date-time
+        progress:
+          oneOf:
+            - $ref: "#/components/schemas/ScanProgress"
+            - type: "null"
+
+    CameraAuditFinding:
+      type: object
+      additionalProperties: false
+      required:
+        - finding_id
+        - source_layer
+        - risk_level
+        - heuristic_score
+        - calibrated_confidence
+        - device_id
+        - ip
+        - mac
+        - mac_source
+        - ssid_or_ble_name
+        - rssi_dbm
+        - evidence
+        - client_isolation_detected
+        - observed_at
+      properties:
+        finding_id:
+          type: string
+          format: uuid
+        source_layer:
+          type: string
+          const: "lan"
+        risk_level:
+          type: string
+          enum: ["low", "medium", "high"]
+        heuristic_score:
+          type: number
+          minimum: 0
+        calibrated_confidence:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        ip:
+          type: string
+        mac:
+          type: ["string", "null"]
+        mac_source:
+          oneOf:
+            - $ref: "#/components/schemas/MacSource"
+            - type: "null"
+        ssid_or_ble_name:
+          type: ["string", "null"]
+        rssi_dbm:
+          type: ["integer", "null"]
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvidenceItem"
+        client_isolation_detected:
+          type: boolean
+        observed_at:
+          type: string
+          format: date-time
+        fingerprint_key:
+          type: ["string", "null"]
+        false_positive_watch_note:
+          type: ["string", "null"]
+
+    CameraAuditReport:
+      type: object
+      additionalProperties: false
+      required:
+        - snapshot_seq
+        - network_id
+        - client_isolation_detected
+        - findings
+        - evaluated_at
+      properties:
+        snapshot_seq:
+          type: integer
+          format: int64
+          minimum: 0
+        network_id:
+          type: string
+        client_isolation_detected:
+          type: boolean
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CameraAuditFinding"
+        evaluated_at:
+          type: string
+          format: date-time
+
+    EventType:
+      type: string
+      enum:
+        - device_joined
+        - device_left
+        - ip_changed
+        - new_unknown_device
+        - gateway_mac_changed
+        - mac_conflict
+        - camera_device_detected
+        - monitor_suspended
+        - network_reconnected
+        - resync_required
+
+    EventSeverity:
+      type: string
+      enum: ["info", "warning", "critical"]
+
+    EventEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+        - event_id
+        - seq
+        - dedup_key
+        - network_id
+        - device_id
+        - event_type
+        - severity
+        - summary
+        - details
+        - observed_at
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+          minimum: 1
+        dedup_key:
+          type: string
+        network_id:
+          type: string
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        event_type:
+          $ref: "#/components/schemas/EventType"
+        severity:
+          $ref: "#/components/schemas/EventSeverity"
+        summary:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        observed_at:
+          type: string
+          format: date-time
+
+    EventsPage:
+      type: object
+      additionalProperties: false
+      required:
+        - oldest_seq
+        - latest_seq
+        - events
+      properties:
+        oldest_seq:
+          type: integer
+          format: int64
+          minimum: 0
+        latest_seq:
+          type: integer
+          format: int64
+          minimum: 0
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventEnvelope"
+
+    CapabilityFlags:
+      type: object
+      additionalProperties: false
+      required:
+        - mac_discovery
+        - mdns
+        - ssdp
+        - onvif_discovery
+        - raw_arp
+        - passive_arp_monitor
+        - neighbor_table_monitor
+        - tcp_scan
+        - icmp_probe
+        - icmp_via_system_ping
+        - traceroute_mode
+        - wol_available
+        - wifi_connected_link_info
+        - wifi_nearby_channel_scan
+      properties:
+        mac_discovery:
+          type: boolean
+        mdns:
+          type: boolean
+        ssdp:
+          type: boolean
+        onvif_discovery:
+          type: boolean
+        raw_arp:
+          type: boolean
+        passive_arp_monitor:
+          type: boolean
+        neighbor_table_monitor:
+          type: boolean
+        tcp_scan:
+          type: boolean
+        icmp_probe:
+          type: boolean
+        icmp_via_system_ping:
+          type: boolean
+        traceroute_mode:
+          type: string
+          enum: ["icmp_ttl", "icmp", "udp", "system_tracert", "unavailable"]
+        wol_available:
+          type: boolean
+        wifi_connected_link_info:
+          type: boolean
+        wifi_nearby_channel_scan:
+          type: boolean
+
+    Capabilities:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - engine
+        - platform_version
+        - local_network_access
+        - wifi_ssid_access
+        - capabilities
+      properties:
+        schema_version:
+          type: string
+        engine:
+          type: string
+        platform_version:
+          type: string
+        local_network_access:
+          $ref: "#/components/schemas/AccessState"
+        wifi_ssid_access:
+          $ref: "#/components/schemas/AccessState"
+        capabilities:
+          $ref: "#/components/schemas/CapabilityFlags"
+
+    NetworkProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - network_id
+        - connection_type
+        - ssid_hmac
+        - identity_confidence
+        - interface_guid
+        - subnet
+        - gateway_ip
+        - gateway_ipv6
+        - approved_gateway_mac_baseline
+        - current_gateway_mac
+        - wifi_ssid_access
+        - first_seen_at
+        - last_seen_at
+      properties:
+        network_id:
+          type: string
+        connection_type:
+          type: string
+          enum: ["wifi", "ethernet", "unknown"]
+        ssid_hmac:
+          type: ["string", "null"]
+        identity_confidence:
+          type: string
+          enum: ["high", "low"]
+        interface_guid:
+          type: ["string", "null"]
+        subnet:
+          type: string
+        gateway_ip:
+          type: ["string", "null"]
+        gateway_ipv6:
+          type: ["string", "null"]
+        approved_gateway_mac_baseline:
+          type: ["string", "null"]
+        current_gateway_mac:
+          type: ["string", "null"]
+        wifi_ssid_access:
+          $ref: "#/components/schemas/AccessState"
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
