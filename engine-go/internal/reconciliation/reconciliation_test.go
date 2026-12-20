@@ -145,3 +145,63 @@ func TestIdentityHierarchyLAAConflictAndLowConfidenceNetwork(t *testing.T) {
 		t.Fatalf("expected distinct profile when UserConfirmedNewNetwork=true, got %+v err=%v", m3, err)
 	}
 }
+
+func TestVendorUpdatePreservesOrUpdatesNonLAAOnly(t *testing.T) {
+	ctx := context.Background()
+	st, err := storage.Open(ctx, filepath.Join(t.TempDir(), "vendor.db"), "")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	if _, err := st.Migrate(ctx, nil); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	mac := "00:11:22:33:44:55"
+	getVendor := func(devID string) *string {
+		var v *string
+		if qErr := st.Reader().QueryRowContext(ctx, "SELECT vendor FROM devices WHERE device_id = ?", devID).Scan(&v); qErr != nil {
+			t.Fatalf("query vendor: %v", qErr)
+		}
+		return v
+	}
+
+	// 1. Initial observation without vendor -> NULL.
+	o1, err := reconciliation.ReconcileObservation(ctx, st, reconciliation.Observation{
+		NetworkID: "n1", IP: "192.0.2.20", Family: "ipv4", Scope: "on_link", MAC: mac, MACSource: "arp",
+	}, now)
+	if err != nil || getVendor(o1.DeviceID) != nil {
+		t.Fatalf("expected initial nil vendor, got %v err=%v", getVendor(o1.DeviceID), err)
+	}
+
+	// 2. Next scan provides vendor -> populated.
+	if _, err := reconciliation.ReconcileObservation(ctx, st, reconciliation.Observation{
+		NetworkID: "n1", IP: "192.0.2.20", Family: "ipv4", Scope: "on_link", MAC: mac, MACSource: "arp", Vendor: "OldCorp",
+	}, now.Add(time.Minute)); err != nil {
+		t.Fatalf("update vendor 1: %v", err)
+	}
+	if v := getVendor(o1.DeviceID); v == nil || *v != "OldCorp" {
+		t.Fatalf("expected OldCorp, got %v", v)
+	}
+
+	// 3. Empty vendor on later scan -> preserves OldCorp.
+	if _, err := reconciliation.ReconcileObservation(ctx, st, reconciliation.Observation{
+		NetworkID: "n1", IP: "192.0.2.20", Family: "ipv4", Scope: "on_link", MAC: mac, MACSource: "arp", Vendor: "",
+	}, now.Add(2*time.Minute)); err != nil {
+		t.Fatalf("preserve vendor: %v", err)
+	}
+	if v := getVendor(o1.DeviceID); v == nil || *v != "OldCorp" {
+		t.Fatalf("expected preserved OldCorp, got %v", v)
+	}
+
+	// 4. Updated IEEE OUI DB yields a refined vendor -> updates to NewCorp.
+	if _, err := reconciliation.ReconcileObservation(ctx, st, reconciliation.Observation{
+		NetworkID: "n1", IP: "192.0.2.20", Family: "ipv4", Scope: "on_link", MAC: mac, MACSource: "arp", Vendor: "NewCorp",
+	}, now.Add(3*time.Minute)); err != nil {
+		t.Fatalf("update vendor 2: %v", err)
+	}
+	if v := getVendor(o1.DeviceID); v == nil || *v != "NewCorp" {
+		t.Fatalf("expected NewCorp, got %v", v)
+	}
+}

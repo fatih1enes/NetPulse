@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "dev.netpulse" "\0"
-            VALUE "FileDescription", "netpulse_app" "\0"
+            VALUE "FileDescription", "NetPulse" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "netpulse_app" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.netpulse. All rights reserved." "\0"
             VALUE "OriginalFilename", "netpulse_app.exe" "\0"
-            VALUE "ProductName", "netpulse_app" "\0"
+            VALUE "ProductName", "NetPulse" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

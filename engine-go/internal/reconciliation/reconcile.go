@@ -195,14 +195,14 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 			UPDATE devices
 			SET status = 'online', missed_scans = 0, last_seen_at = ?,
 			    hostname = COALESCE(?, hostname),
-			    vendor = COALESCE(?, vendor),
+			    vendor = CASE WHEN ? = 1 THEN NULL ELSE COALESCE(NULLIF(?, ''), vendor) END,
 			    mdns_name = COALESCE(?, mdns_name),
 			    ssdp_friendly_name = COALESCE(?, ssdp_friendly_name),
 			    onvif_model = COALESCE(?, onvif_model),
 			    ssdp_udn = COALESCE(?, ssdp_udn)
 			WHERE device_id = ?`,
 			nowStr,
-			nullIfEmpty(obs.Hostname), nullIfEmpty(vendor),
+			nullIfEmpty(obs.Hostname), boolToInt(isLAA), strings.TrimSpace(vendor),
 			nullIfEmpty(obs.MDNSName), nullIfEmpty(obs.SSDPFriendlyName),
 			nullIfEmpty(obs.ONVIFModel), nullIfEmpty(udn),
 			deviceID,
