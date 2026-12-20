@@ -20,6 +20,7 @@ import (
 	"netpulse/engine/internal/api"
 	"netpulse/engine/internal/api/generated"
 	"netpulse/engine/internal/discovery"
+	"netpulse/engine/internal/fingerprint"
 	"netpulse/engine/internal/monitor"
 	"netpulse/engine/internal/storage"
 )
@@ -691,5 +692,84 @@ func TestEvents410GoneAndSSEResyncRequiredZeroDup(t *testing.T) {
 	}
 	if gotSeqs[0] != 6 || gotSeqs[1] != 7 {
 		t.Fatalf("expected live seqs [6 7] with zero dup/loss, got %v", gotSeqs)
+	}
+}
+
+func TestScanPersistsOUIVendorFromOUIDB(t *testing.T) {
+	ouiPath := filepath.Join("..", "..", "..", "fixtures", "golden_networks", "ieee_test_subset.db")
+	ouiDB, err := fingerprint.OpenOUIDatabase(ouiPath)
+	if err != nil {
+		t.Fatalf("OpenOUIDatabase: %v", err)
+	}
+	defer func() { _ = ouiDB.Close() }()
+
+	ctx := context.Background()
+	st, err := storage.Open(ctx, filepath.Join(t.TempDir(), "test.db"), "")
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	if _, err := st.Migrate(ctx, nil); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	globalMAC := "00:12:34:AA:BB:CC"
+	laaMAC := "02:12:34:AA:BB:CC"
+	sc := &fakeScanner{
+		scanFn: func(_ context.Context, _ discovery.ScanOptions) (discovery.BasicScanReport, error) {
+			return discovery.BasicScanReport{
+				NoSyntheticDevices: true,
+				NetworkIdentity: discovery.NetworkIdentityInputs{
+					ConnectionType: "ethernet",
+					WifiSSIDAccess: "not_required",
+					Subnet:         strPtr("192.168.50.0/24"),
+					GatewayIP:      strPtr("192.168.50.1"),
+				},
+				Hosts: []discovery.DiscoveredHost{
+					{IP: "192.168.50.10", Family: "ipv4", Scope: "on_link", MAC: &globalMAC, MACSource: strPtr("arp"), Responded: true},
+					{IP: "192.168.50.11", Family: "ipv4", Scope: "on_link", MAC: &laaMAC, MACSource: strPtr("arp"), Responded: true},
+				},
+			}, nil
+		},
+	}
+
+	srv := api.NewServer(api.ServerConfig{
+		EngineVersion: "test",
+		Store:         st,
+		Scanner:       sc,
+		OUIDB:         ouiDB,
+	})
+	mux := srv.Handler()
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/scans", strings.NewReader(`{"mode":"quick"}`)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d %s", rec.Code, rec.Body.String())
+	}
+	waitScanDone(t, mux)
+
+	dRec := httptest.NewRecorder()
+	mux.ServeHTTP(dRec, httptest.NewRequest(http.MethodGet, "/devices", nil))
+	var snap generated.DeviceSnapshot
+	if err := json.Unmarshal(dRec.Body.Bytes(), &snap); err != nil {
+		t.Fatalf("decode devices: %v", err)
+	}
+	if len(snap.Devices) != 2 {
+		t.Fatalf("expected 2 devices, got %d", len(snap.Devices))
+	}
+	var gotGlobal, gotLAA *string
+	for _, d := range snap.Devices {
+		if len(d.Addresses) > 0 && d.Addresses[0].Ip == "192.168.50.10" {
+			gotGlobal = d.Identity.Vendor
+		}
+		if len(d.Addresses) > 0 && d.Addresses[0].Ip == "192.168.50.11" {
+			gotLAA = d.Identity.Vendor
+		}
+	}
+	if gotGlobal == nil || *gotGlobal != "TEST_SUBSET Hikvision Digital Technology" {
+		t.Fatalf("expected global MAC vendor populated from OUIDB, got %v", gotGlobal)
+	}
+	if gotLAA != nil {
+		t.Fatalf("expected nil vendor for LAA MAC, got %q", *gotLAA)
 	}
 }

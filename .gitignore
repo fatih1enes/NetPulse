@@ -10,6 +10,10 @@ engine-go/dist/
 *.out
 coverage.txt
 
+# Runtime-generated live IEEE OUI database (fetched via scripts/build_oui_db.py --fetch-live)
+data/ieee_prefixes.db
+*.db.tmp
+
 # Go local workspace
 go.work
 go.work.sum

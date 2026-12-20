@@ -50,6 +50,20 @@ $hash = (Get-FileHash $outExe -Algorithm SHA256).Hash
 Write-Host "Installed: $outExe"
 Write-Host "SHA256:    $hash"
 
+$srcOuiDb = Join-Path $repoRoot "data\ieee_prefixes.db"
+if (Test-Path $srcOuiDb) {
+    $dstOuiDb = Join-Path $TargetDir "ieee_prefixes.db"
+    $tmpOuiDb = Join-Path $TargetDir "ieee_prefixes.db.tmp"
+    Copy-Item -Path $srcOuiDb -Destination $tmpOuiDb -Force
+    Move-Item -Path $tmpOuiDb -Destination $dstOuiDb -Force
+    $ouiHash = (Get-FileHash $dstOuiDb -Algorithm SHA256).Hash
+    Write-Host "Installed: $dstOuiDb"
+    Write-Host "OUI SHA256: $ouiHash"
+}
+else {
+    Write-Host "Note: data\ieee_prefixes.db not found; skipping OUI DB copy (run scripts\build_oui_db.py --fetch-live)."
+}
+
 if ($Launch) {
     $appExe = Join-Path $TargetDir "netpulse_app.exe"
     if (-not (Test-Path $appExe)) {

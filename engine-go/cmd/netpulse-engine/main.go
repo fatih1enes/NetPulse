@@ -51,6 +51,32 @@ func runConcurrentCheck() int {
 	return count
 }
 
+func resolveOUIDBPath() string {
+	if envPath := os.Getenv("NETPULSE_OUI_DB"); envPath != "" {
+		if st, err := os.Stat(envPath); err == nil && !st.IsDir() {
+			return envPath
+		}
+	}
+	var candidates []string
+	if exe, err := os.Executable(); err == nil {
+		exeDir := filepath.Dir(exe)
+		candidates = append(candidates,
+			filepath.Join(exeDir, "ieee_prefixes.db"),
+			filepath.Join(exeDir, "data", "ieee_prefixes.db"),
+		)
+	}
+	candidates = append(candidates,
+		filepath.Join("data", "ieee_prefixes.db"),
+		filepath.Join("..", "data", "ieee_prefixes.db"),
+	)
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
 func defaultDBPath() string {
 	if base := os.Getenv("LOCALAPPDATA"); base != "" {
 		return filepath.Join(base, "NetPulse", "netpulse.db")
@@ -113,12 +139,28 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 	defer func() { _ = store.Close() }()
 
 	mon := monitor.New(store)
+	var ouiDB *fingerprint.OUIDatabase
+	if ouiPath := resolveOUIDBPath(); ouiPath != "" {
+		opened, oErr := fingerprint.OpenOUIDatabase(ouiPath)
+		if oErr != nil {
+			logger.Warn("failed to open OUI database; vendor lookup disabled", "event", "oui_db_error", "error_code", "oui_open_failed", "err", oErr.Error())
+		} else {
+			ouiDB = opened
+			defer func() { _ = ouiDB.Close() }()
+			meta := ouiDB.Metadata()
+			logger.Info("loaded OUI database", "event", "oui_db_loaded", "error_code", "", "source", meta.Source, "mal_rows", meta.MALRows, "mam_rows", meta.MAMRows, "mas_rows", meta.MASRows)
+		}
+	} else {
+		logger.Info("no runtime OUI database found; vendor lookup disabled", "event", "oui_db_missing", "error_code", "")
+	}
+
 	apiServer := api.NewServer(api.ServerConfig{
 		EngineVersion: engineVersion,
 		Store:         store,
 		Monitor:       mon,
 		Scanner:       api.DiscoveryScanner{},
 		ToolsRunner:   api.DefaultToolsRunner{},
+		OUIDB:         ouiDB,
 	})
 
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")

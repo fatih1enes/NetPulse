@@ -16,6 +16,7 @@ import (
 
 	"netpulse/engine/internal/api/generated"
 	"netpulse/engine/internal/discovery"
+	"netpulse/engine/internal/fingerprint"
 	"netpulse/engine/internal/monitor"
 	"netpulse/engine/internal/reconciliation"
 	"netpulse/engine/internal/storage"
@@ -71,6 +72,7 @@ type ServerConfig struct {
 	Scanner       Scanner
 	ToolsRunner   ToolsRunner
 	RulesPath     string
+	OUIDB         *fingerprint.OUIDatabase
 	Now           func() time.Time
 }
 
@@ -81,6 +83,7 @@ type Server struct {
 	monitor       *monitor.Engine
 	scanner       Scanner
 	tools         ToolsRunner
+	ouiDB         *fingerprint.OUIDatabase
 	nowFn         func() time.Time
 
 	scanMu       sync.Mutex
@@ -120,6 +123,7 @@ func NewServer(cfg ServerConfig) *Server {
 		monitor:       mon,
 		scanner:       sc,
 		tools:         tr,
+		ouiDB:         cfg.OUIDB,
 		nowFn:         nowFn,
 		subscribers:   make(map[chan generated.EventEnvelope]struct{}),
 		activity:      newActivityTracker(),
@@ -828,13 +832,21 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 	seen := make(map[string]bool, len(report.Hosts))
 	for _, h := range report.Hosts {
 		macSrc := sanitizeMacSource(derefStr(h.MACSource))
+		macStr := derefStr(h.MAC)
+		vendor := ""
+		if s.ouiDB != nil && macStr != "" {
+			if v, ok := s.ouiDB.Lookup(macStr); ok {
+				vendor = v
+			}
+		}
 		outcome, err := reconciliation.ReconcileObservation(ctx, s.store, reconciliation.Observation{
 			NetworkID: netID,
 			IP:        h.IP,
 			Family:    nonEmptyOrDefault(h.Family, "ipv4"),
 			Scope:     nonEmptyOrDefault(h.Scope, "on_link"),
-			MAC:       derefStr(h.MAC),
+			MAC:       macStr,
 			MACSource: macSrc,
+			Vendor:    vendor,
 		}, now)
 		if err != nil {
 			return "", err
