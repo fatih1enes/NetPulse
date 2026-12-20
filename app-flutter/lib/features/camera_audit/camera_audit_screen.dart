@@ -8,6 +8,7 @@ import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.dart';
+import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/live_activity_card.dart';
@@ -110,9 +111,22 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
     final report = state.cameraAudit;
     final findings = report?.findings ?? const [];
     final scheme = Theme.of(context).colorScheme;
+    final pool = state.activeNetwork != null
+        ? state.activeNetworkDevices
+        : state.activeDevices;
+    final targetCount = pool
+        .where((d) =>
+            d.status == DeviceStatus.online || d.status == DeviceStatus.stale)
+        .length
+        .clamp(0, 64);
     final estimatedText = estimateCameraAuditDurationText(
       layerCount: _selectedLayers.length,
       rateProfile: _rateProfile,
+      targetCount: targetCount,
+      hasBannerLayer: _selectedLayers.contains(CameraAuditLayer.httpRtspBanner),
+      hasMulticastLayers: _selectedLayers.contains(CameraAuditLayer.mdns) ||
+          _selectedLayers.contains(CameraAuditLayer.ssdp) ||
+          _selectedLayers.contains(CameraAuditLayer.onvif),
     );
 
     return ListView(
@@ -126,10 +140,9 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
               ),
             ),
             if (_running)
-              OutlinedButton.icon(
-                onPressed: _stopAudit,
-                icon: const Icon(Icons.stop_circle_outlined),
-                label: const Text('Durdur'),
+              const OutlinedButton(
+                onPressed: null,
+                child: Text('Çalışıyor...'),
               )
             else
               FilledButton.icon(

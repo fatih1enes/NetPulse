@@ -591,11 +591,6 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     ? '—'
                                     : _pingRep!.jitterMs!.toStringAsFixed(2),
                               ),
-                              InfoRow(
-                                label: 'Gecikme sapması (jitter)',
-                                value:
-                                    'Ardışık başarılı yanıtlar arasındaki ortalama fark (${_pingRep!.jitterFormula})',
-                              ),
                               InfoRow(label: 'Not', value: _pingRep!.notice),
                             ],
                           ),

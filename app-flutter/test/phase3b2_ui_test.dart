@@ -569,12 +569,13 @@ void main() {
     await tester.pumpWidget(_wrap('/diagnostics', ctrl));
     await tester.pumpAndSettle();
 
-    // 1. Ping
+    // 1. Ping (Jitter rounded to 2 decimals; no verbose jitter_formula row)
     await tester.tap(find.text('Ping Başlat'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('mean(|RTT_i - RTT_{i-1}|)'), findsOneWidget);
+    expect(find.text('Jitter (ms)'), findsOneWidget);
     expect(find.text('1.67'), findsOneWidget);
     expect(find.textContaining('1.6666666'), findsNothing);
+    expect(find.text('Gecikme sapması (jitter)'), findsNothing);
     expect(find.textContaining('Ping yanıtı yok ≠ cihaz kapalı'), findsWidgets);
 
     // 2. Traceroute
@@ -1014,6 +1015,12 @@ void main() {
 
     expect(formatElapsedDurationTr(40), '<0.1 sn');
     expect(formatElapsedDurationTr(1250), '1.3 sn');
+    final est64 = estimateCameraAuditDurationText(
+      layerCount: 5,
+      rateProfile: ScanRateProfile.gentle,
+      targetCount: 64,
+    );
+    expect(est64, '~4.3 sn–30 sn');
 
     final t = DateTime.utc(2026, 12, 20, 9);
     // 1. Single new_unknown_device with details + 4 consecutive ones grouped

@@ -80,15 +80,32 @@ String estimatePortScanDurationText({
 String estimateCameraAuditDurationText({
   required int layerCount,
   required ScanRateProfile rateProfile,
+  int targetCount = 0,
+  bool hasBannerLayer = true,
+  bool hasMulticastLayers = true,
 }) {
-  final l = layerCount.clamp(1, 5);
-  final perLayer = switch (rateProfile) {
-    ScanRateProfile.gentle => 1200,
-    ScanRateProfile.balanced => 700,
-    ScanRateProfile.fastLan => 400,
+  final targets = targetCount.clamp(0, 64);
+  if (targets == 0) {
+    final l = layerCount.clamp(1, 5);
+    return formatDurationRangeTr(l * 200, l * 600);
+  }
+  final workers = switch (rateProfile) {
+    ScanRateProfile.gentle => 6,
+    ScanRateProfile.balanced => 10,
+    ScanRateProfile.fastLan => 18,
   };
-  final minMs = (l * perLayer * 0.5).round().clamp(500, 30000);
-  final maxMs = (l * perLayer * 2.0).round() + 1000;
+  final perPortMs = switch (rateProfile) {
+    ScanRateProfile.gentle => 450,
+    ScanRateProfile.balanced => 400,
+    ScanRateProfile.fastLan => 350,
+  };
+  final portsPerTarget = hasBannerLayer ? 6 : 0;
+  final multicastMs = hasMulticastLayers ? 500 : 0;
+  final minMs = (multicastMs + ((targets * portsPerTarget * 60) / workers).round())
+      .clamp(500, 120000);
+  final maxMs =
+      (multicastMs + ((targets * portsPerTarget * perPortMs) / workers).round() + 1000)
+          .clamp(minMs + 1000, 180000);
   return formatDurationRangeTr(minMs, maxMs);
 }
 
