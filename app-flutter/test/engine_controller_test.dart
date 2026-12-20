@@ -588,6 +588,162 @@ void main() {
       expect(err.message, contains('yanıt vermedi'));
     }
   });
+
+  test('EngineController reconnects on unexpected SSE onDone and preserves events across runCameraAudit', () async {
+    const token = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var sseAttempts = 0;
+    var auditDone = false;
+    final liveControllers = <StreamController<String>>[];
+
+    server.listen((req) async {
+      final path = req.uri.path;
+      if (path == '/health') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'status': 'ok',
+          'engine_version': '1.0.0-mock',
+          'current_network_id': 'net_reconn',
+          'latest_seq': auditDone ? 2 : 1,
+        }));
+        await req.response.close();
+        return;
+      }
+      if (path == '/capabilities') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'schema_version': '1.0.0',
+          'engine': 'mock',
+          'platform_version': '10.0.26300',
+          'local_network_access': 'not_required',
+          'wifi_ssid_access': 'granted',
+          'capabilities': {
+            'mac_discovery': true,
+            'mdns': true,
+            'ssdp': true,
+            'onvif_discovery': true,
+            'raw_arp': false,
+            'passive_arp_monitor': false,
+            'neighbor_table_monitor': true,
+            'tcp_scan': true,
+            'icmp_probe': true,
+            'icmp_via_system_ping': false,
+            'traceroute_mode': 'icmp_ttl',
+            'wol_available': true,
+            'wifi_connected_link_info': true,
+            'wifi_nearby_channel_scan': false,
+          },
+        }));
+        await req.response.close();
+        return;
+      }
+      if (path == '/networks') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write('[]');
+        await req.response.close();
+        return;
+      }
+      if (path == '/devices') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'snapshot_seq': auditDone ? 2 : 1,
+          'network_id': 'net_reconn',
+          'generated_at': '2026-12-20T08:00:00Z',
+          'devices': <Object?>[],
+        }));
+        await req.response.close();
+        return;
+      }
+      if (path == '/camera-audit') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'snapshot_seq': 1,
+          'network_id': 'net_reconn',
+          'client_isolation_detected': false,
+          'findings': <Object?>[],
+          'evaluated_at': '2026-12-20T08:00:00Z',
+        }));
+        await req.response.close();
+        return;
+      }
+      if (path == '/camera-audit/run') {
+        auditDone = true;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'snapshot_seq': 2,
+          'network_id': 'net_reconn',
+          'client_isolation_detected': false,
+          'findings': <Object?>[],
+          'evaluated_at': '2026-12-20T08:00:05Z',
+        }));
+        await req.response.close();
+        return;
+      }
+      if (path == '/events') {
+        final accept = req.headers.value('Accept') ?? '';
+        if (!accept.toLowerCase().contains('text/event-stream')) {
+          final afterSeq = int.tryParse(req.uri.queryParameters['after_seq'] ?? '0') ?? 0;
+          final all = [
+            _makeEventJson(1, 'device_joined', netId: 'net_reconn'),
+            if (auditDone)
+              _makeEventJson(2, 'camera_device_detected', netId: 'net_reconn'),
+          ].where((e) => (e['seq']! as int) > afterSeq).toList();
+          req.response.headers.contentType = ContentType.json;
+          req.response.write(jsonEncode({
+            'oldest_seq': 1,
+            'latest_seq': auditDone ? 2 : 1,
+            'events': all,
+          }));
+          await req.response.close();
+          return;
+        }
+        sseAttempts++;
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.set('Content-Type', 'text/event-stream');
+        req.response.bufferOutput = false;
+        if (sseAttempts == 1) {
+          // Close stream immediately without error to verify onDone backoff reconnect.
+          await req.response.flush();
+          await req.response.close();
+          return;
+        }
+        await req.response.flush();
+        final sc = StreamController<String>();
+        liveControllers.add(sc);
+        await sc.stream.drain<void>();
+        await req.response.close();
+        return;
+      }
+      req.response.statusCode = HttpStatus.notFound;
+      await req.response.close();
+    });
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final controller = container.read(engineControllerProvider.notifier);
+    controller.resyncBackoff = const Duration(milliseconds: 10);
+
+    await controller.connectWithClient(EngineClient(port: server.port, bearerToken: token));
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (sseAttempts < 2 && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+    }
+    expect(sseAttempts, greaterThanOrEqualTo(2));
+    expect(container.read(engineControllerProvider).resyncCount, greaterThanOrEqualTo(1));
+
+    // runCameraAudit must fetch seq=2 via /events instead of jumping snapshotSeq past it.
+    await controller.runCameraAudit();
+    final st = container.read(engineControllerProvider);
+    expect(st.events.map((e) => e.seq).toList(), [1, 2]);
+    expect(st.snapshotSeq, 2);
+
+    for (final sc in liveControllers) {
+      await sc.close();
+    }
+    await controller.stop();
+  });
 }
 
 class _FastTimeoutFactory extends LoopbackHttpClientFactory {
@@ -600,12 +756,14 @@ class _FastTimeoutFactory extends LoopbackHttpClientFactory {
     required String bearerToken,
     String scheme = 'http',
     Duration receiveTimeout = const Duration(seconds: 15),
+    ValidateStatus? validateStatus,
   }) {
     return super.createDio(
       port: port,
       bearerToken: bearerToken,
       scheme: scheme,
       receiveTimeout: timeout,
+      validateStatus: validateStatus,
     );
   }
 }

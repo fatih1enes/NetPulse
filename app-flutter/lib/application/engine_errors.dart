@@ -1,3 +1,4 @@
+import 'package:netpulse_app/core/sidecar_manager.dart';
 import 'package:netpulse_app/generated/default_client/models/error_response.dart';
 
 /// Base error for typed NetPulse loopback engine failures.
@@ -80,6 +81,9 @@ class EngineApiException extends EngineException {
 /// Maps any engine/network error into a clear, actionable Turkish message
 /// without leaking raw Dart class names or raw Dio English text (`RequestOptions.receiveTimeout`).
 String formatUserFriendlyEngineError(Object error) {
+  if (error is SidecarAlreadyRunningException) {
+    return error.message;
+  }
   if (error is ScanApprovalRequiredException) {
     return 'Bu ağ /24 sınırından büyük olduğu için tarama öncesi açık onay gerekiyor. Tarama ayarlarından mod ve hız profili seçip onaylayarak tekrar deneyin.';
   }

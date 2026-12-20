@@ -25,7 +25,7 @@ import (
 	"netpulse/engine/internal/storage"
 )
 
-const engineVersion = "1.0.0"
+var engineVersion = "1.0.0"
 
 // EngineInfo returns minimal runtime metadata without fabricating network state.
 func EngineInfo() string {
@@ -77,17 +77,17 @@ func resolveOUIDBPath() string {
 	return ""
 }
 
-func defaultDBPath() string {
+func defaultDBPath() (string, bool) {
 	if base := os.Getenv("LOCALAPPDATA"); base != "" {
-		return filepath.Join(base, "NetPulse", "netpulse.db")
+		return filepath.Join(base, "NetPulse", "netpulse.db"), false
 	}
 	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
-		return filepath.Join(xdg, "netpulse", "netpulse.db")
+		return filepath.Join(xdg, "netpulse", "netpulse.db"), false
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".local", "share", "netpulse", "netpulse.db")
+		return filepath.Join(home, ".local", "share", "netpulse", "netpulse.db"), false
 	}
-	return filepath.Join(os.TempDir(), "netpulse", "netpulse.db")
+	return filepath.Join(os.TempDir(), "netpulse", "netpulse.db"), true
 }
 
 func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
@@ -101,15 +101,21 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 	logger := sidecar.NewJSONLogger(stderr, "engine", req.Token)
 	dbPath := req.DBPath
 	if dbPath == "" {
-		dbPath = defaultDBPath()
+		var usedTemp bool
+		dbPath, usedTemp = defaultDBPath()
+		if usedTemp {
+			logger.Warn("user data directory environment variables unavailable; falling back to temporary directory for database",
+				"event", "db_temp_fallback", "error_code", "temp_db_fallback")
+		}
 	}
 
-	jobGuard, err := sidecar.NewKillOnCloseJob()
-	if err != nil {
-		logger.Error("job object initialization failed", "event", "job_init_error", "error_code", "job_error", "err", err.Error())
+	// Ensure the DB directory exists before creating the single-instance lock file.
+	// Note: orphan shutdown is guaranteed by parent stdin EOF monitoring below
+	// (self-assigning a Windows Job Object inside the child does not terminate on parent crash).
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		logger.Error("failed to create database directory", "event", "db_dir_error", "error_code", "db_dir_failed", "err", err.Error())
 		return 1
 	}
-	defer func() { _ = jobGuard.Close() }()
 
 	lock, err := sidecar.AcquireInstanceLock(dbPath)
 	if err != nil {
@@ -122,7 +128,7 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	defer func() { _ = lock.Release() }()
 
-	initCtx, initCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	initCtx, initCancel := context.WithTimeout(context.Background(), 45*time.Second)
 	store, err := storage.Open(initCtx, dbPath, "")
 	if err != nil {
 		initCancel()

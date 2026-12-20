@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netpulse_app/core/json_logger.dart';
 import 'package:netpulse_app/core/loopback_http_client.dart';
@@ -99,6 +100,50 @@ void main() {
     );
   });
 
+  test('LoopbackHttpClientFactory throws DioException on 400/409/410 by default and supports validateStatus override', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((req) {
+      final code = int.tryParse(req.uri.path.replaceAll('/', '')) ?? 200;
+      req.response.statusCode = code;
+      req.response.headers.contentType = ContentType.json;
+      req.response.write('{"code":"err","message":"status $code"}');
+      req.response.close();
+    });
+
+    final factory = LoopbackHttpClientFactory();
+    final strictDio = factory.createDio(port: server.port, bearerToken: 'tok');
+    for (final status in [400, 409, 410]) {
+      await expectLater(
+        () => strictDio.get<Map<String, Object?>>('/$status'),
+        throwsA(
+          isA<DioException>()
+              .having((e) => e.response?.statusCode, 'statusCode', status),
+        ),
+      );
+    }
+
+    // Explicit override allows inspecting raw 401/403 status codes in security tests.
+    final rawDio = factory.createDio(
+      port: server.port,
+      bearerToken: 'tok',
+      validateStatus: (s) => s != null && s < 500,
+    );
+    final resp403 = await rawDio.get<Map<String, Object?>>('/403');
+    expect(resp403.statusCode, 403);
+  });
+
+  test('SidecarManager early exit with empty stdout reports clear error instead of Bad state: No element', () async {
+    final mgr = SidecarManager(executablePath: Platform.resolvedExecutable);
+    try {
+      await mgr.start(readyTimeout: const Duration(seconds: 5));
+      fail('expected early exit error');
+    } catch (err) {
+      expect(err.toString(), isNot(contains('No element')));
+      expect(err.toString(), contains('çıkış kodu'));
+    }
+  });
+
   test('Real netpulse-engine sidecar handshake, security rejections, and single-instance lock', () async {
     final exe = Platform.environment['NETPULSE_ENGINE_EXE'];
     if (exe == null || exe.trim().isEmpty) {
@@ -128,11 +173,13 @@ void main() {
     expect(okResp.statusCode, 200);
     expect(okResp.data?['status'], 'ok');
 
-    // Reject query-string token
-    final qResp = await dio.get<Map<String, Object?>>(
-      '/health?token=${mgr1.sessionToken!}',
+    // Reject query-string token (default Dio throws DioException with 400)
+    await expectLater(
+      () => dio.get<Map<String, Object?>>('/health?token=${mgr1.sessionToken!}'),
+      throwsA(
+        isA<DioException>().having((e) => e.response?.statusCode, 'statusCode', 400),
+      ),
     );
-    expect(qResp.statusCode, 400);
 
     // Reject localhost Host, Origin, and Sec-Fetch-Site via raw HttpClient (DIRECT)
     for (final testCase in [
@@ -155,11 +202,14 @@ void main() {
       expect(resp.statusCode, testCase['expected']);
     }
 
-    // Second sidecar with same DB path MUST fail with lock error (exit code 3).
+    // Second sidecar with same DB path MUST fail with SidecarAlreadyRunningException (exit code 3).
     final mgr2 = SidecarManager(executablePath: exe);
     await expectLater(
       () => mgr2.start(dbPath: dbPath),
-      throwsA(anything),
+      throwsA(
+        isA<SidecarAlreadyRunningException>()
+            .having((e) => e.message, 'message', contains('NetPulse zaten çalışıyor')),
+      ),
     );
 
     final exitCode = await mgr1.stop();

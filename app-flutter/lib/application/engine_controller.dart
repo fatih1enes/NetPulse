@@ -173,7 +173,7 @@ class EngineController extends Notifier<EngineState> {
   EngineClient? _client;
   StreamSubscription<EventEnvelope>? _sseSub;
   CancelToken? _scanCancelToken;
-  Timer? _progressTimer;
+  bool _scanCancelRequested = false;
   final Set<int> _seenSeqs = <int>{};
   bool _resyncInFlight = false;
   int _consecutiveResyncs = 0;
@@ -360,7 +360,7 @@ class EngineController extends Notifier<EngineState> {
   void _openStreamAfter(EngineClient client, int afterSeq) {
     _sseSub = client.openEventStream(afterSeq: afterSeq).listen(
       (env) {
-        if (_stopping) {
+        if (_stopping || !ref.mounted) {
           return;
         }
         if (_codec.requiresResync(env)) {
@@ -382,7 +382,7 @@ class EngineController extends Notifier<EngineState> {
         );
       },
       onError: (Object err) {
-        if (_stopping) {
+        if (_stopping || !ref.mounted) {
           return;
         }
         if (err is EngineCursorGapException) {
@@ -394,11 +394,77 @@ class EngineController extends Notifier<EngineState> {
           lastError: err,
         );
       },
+      onDone: () {
+        if (_stopping || _resyncInFlight || !ref.mounted) {
+          return;
+        }
+        unawaited(_triggerResync('SSE stream closed unexpectedly'));
+      },
     );
   }
 
+  /// Fetches any persisted events newer than [state.lastEventSeq] before advancing
+  /// [state.snapshotSeq] so REST refreshes never skip unseen events on the SSE filter.
+  Future<({List<EventEnvelope> events, int latestSeq})> _refreshEventsDelta(
+    EngineClient client,
+  ) async {
+    const pageLimit = 500;
+    const maxPages = 10;
+    final mergedBySeq = <int, EventEnvelope>{
+      for (final ev in state.events) ev.seq: ev,
+    };
+    var cursor = state.lastEventSeq;
+    var gapRecovered = false;
+    var maxSeq = state.lastEventSeq;
+
+    for (var pageIdx = 0; pageIdx < maxPages; pageIdx++) {
+      if (_stopping) {
+        break;
+      }
+      try {
+        final page = await client.listEvents(afterSeq: cursor, limit: pageLimit);
+        if (page.latestSeq > maxSeq) {
+          maxSeq = page.latestSeq;
+        }
+        if (page.events.isEmpty) {
+          break;
+        }
+        var lastInPage = cursor;
+        for (final ev in page.events) {
+          mergedBySeq[ev.seq] = ev;
+          _seenSeqs.add(ev.seq);
+          if (ev.seq > lastInPage) {
+            lastInPage = ev.seq;
+          }
+          if (ev.seq > maxSeq) {
+            maxSeq = ev.seq;
+          }
+        }
+        if (lastInPage <= cursor ||
+            lastInPage >= page.latestSeq ||
+            page.events.length < pageLimit) {
+          break;
+        }
+        cursor = lastInPage;
+      } on EngineCursorGapException catch (err) {
+        final oldest = err.oldestSeq;
+        if (!gapRecovered && oldest != null && oldest > 1) {
+          gapRecovered = true;
+          cursor = oldest - 1;
+          continue;
+        }
+        break;
+      } catch (_) {
+        break;
+      }
+    }
+    final sorted = mergedBySeq.values.toList()
+      ..sort((a, b) => a.seq.compareTo(b.seq));
+    return (events: sorted, latestSeq: maxSeq);
+  }
+
   Future<void> _triggerResync(String reason) async {
-    if (_stopping || _resyncInFlight) {
+    if (_stopping || _resyncInFlight || !ref.mounted) {
       return;
     }
     if (_consecutiveResyncs >= maxConsecutiveResyncs) {
@@ -414,12 +480,12 @@ class EngineController extends Notifier<EngineState> {
     _consecutiveResyncs++;
     try {
       await Future<void>.delayed(resyncBackoff * _consecutiveResyncs);
-      if (_stopping) {
+      if (_stopping || !ref.mounted) {
         return;
       }
       await _performSnapshotAndOpenStream(isResync: true);
     } catch (err) {
-      if (!_stopping) {
+      if (!_stopping && ref.mounted) {
         state = state.copyWith(
           connectionState: EngineConnectionState.error,
           lastError: err,
@@ -442,29 +508,16 @@ class EngineController extends Notifier<EngineState> {
     bool explicitExternalTarget = false,
     bool highRiskConfirmed = false,
   }) async {
-    final client = _client;
-    if (client == null) {
-      throw const EngineApiException('Motor bağlı değil.');
-    }
+    final client = _requireClient();
     final cancelToken = CancelToken();
     _scanCancelToken = cancelToken;
+    _scanCancelRequested = false;
     state = state.copyWith(
       isScanning: true,
       clearScanProgress: true,
       clearError: true,
       clearScanNote: true,
     );
-    _progressTimer?.cancel();
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 400), (_) {
-      if (_stopping || !ref.mounted) return;
-      unawaited(
-        client.getScanProgress().then((p) {
-          if (!_stopping && ref.mounted && state.isScanning) {
-            state = state.copyWith(scanProgress: p);
-          }
-        }).catchError((_) {}),
-      );
-    });
 
     try {
       final job = await client.startScan(
@@ -478,14 +531,28 @@ class EngineController extends Notifier<EngineState> {
         highRiskConfirmed: highRiskConfirmed,
         cancelToken: cancelToken,
       );
+      if (_scanCancelToken == cancelToken) {
+        _scanCancelToken = null;
+      }
       ScanProgress? finalProgress = job.progress;
       if (ref.mounted && job.progress != null) {
         state = state.copyWith(scanProgress: job.progress);
       }
 
-      // If engine accepted the scan asynchronously (202 running), poll progress until finished.
+      // Single 300ms progress polling loop: if cancelled mid-run, keep waiting
+      // until the engine reports !prog.active (capped at 10s after cancel request).
+      var scanWasCancelled = _scanCancelRequested;
+      DateTime? cancelWaitDeadline;
       if (job.status == ScanJobStatus.running) {
-        while (!_stopping && ref.mounted && !cancelToken.isCancelled) {
+        while (!_stopping && ref.mounted) {
+          if (_scanCancelRequested) {
+            scanWasCancelled = true;
+            cancelWaitDeadline ??=
+                DateTime.now().add(const Duration(seconds: 10));
+            if (DateTime.now().isAfter(cancelWaitDeadline)) {
+              break;
+            }
+          }
           await Future<void>.delayed(const Duration(milliseconds: 300));
           if (_stopping || !ref.mounted) break;
           final prog = await client.getScanProgress();
@@ -495,7 +562,7 @@ class EngineController extends Notifier<EngineState> {
           }
           if (!prog.active) {
             if (prog.cancelled) {
-              throw const ScanCancelledException();
+              scanWasCancelled = true;
             }
             break;
           }
@@ -506,16 +573,29 @@ class EngineController extends Notifier<EngineState> {
       final snapshot = await client.listDevicesSnapshot();
       final networks = await client.listNetworks();
       final audit = await client.getCameraAudit();
+      final delta = await _refreshEventsDelta(client);
       if (ref.mounted) {
+        final safeSnapshotSeq = delta.latestSeq >= snapshot.snapshotSeq
+            ? snapshot.snapshotSeq
+            : state.snapshotSeq;
         state = state.copyWith(
           health: health,
           devices: snapshot.devices,
           networks: networks,
           cameraAudit: audit,
-          snapshotSeq: snapshot.snapshotSeq,
+          events: delta.events,
+          lastEventSeq: delta.latestSeq > state.lastEventSeq
+              ? delta.latestSeq
+              : state.lastEventSeq,
+          snapshotSeq: safeSnapshotSeq > state.snapshotSeq
+              ? safeSnapshotSeq
+              : state.snapshotSeq,
           scanNote: _isolationNote(finalProgress),
           clearScanNote: _isolationNote(finalProgress) == null,
         );
+      }
+      if (scanWasCancelled) {
+        throw const ScanCancelledException();
       }
     } on ScanApprovalRequiredException catch (err) {
       if (ref.mounted) state = state.copyWith(lastError: err);
@@ -536,11 +616,10 @@ class EngineController extends Notifier<EngineState> {
       if (ref.mounted) state = state.copyWith(lastError: err);
       rethrow;
     } finally {
-      _progressTimer?.cancel();
-      _progressTimer = null;
       if (_scanCancelToken == cancelToken) {
         _scanCancelToken = null;
       }
+      _scanCancelRequested = false;
       if (!_stopping && ref.mounted) {
         state = state.copyWith(isScanning: false);
       }
@@ -573,11 +652,21 @@ class EngineController extends Notifier<EngineState> {
     );
     final snapshot = await client.listDevicesSnapshot();
     final audit = await client.getCameraAudit();
+    final delta = await _refreshEventsDelta(client);
     if (ref.mounted) {
+      final safeSnapshotSeq = delta.latestSeq >= snapshot.snapshotSeq
+          ? snapshot.snapshotSeq
+          : state.snapshotSeq;
       state = state.copyWith(
         devices: snapshot.devices,
         cameraAudit: audit,
-        snapshotSeq: snapshot.snapshotSeq,
+        events: delta.events,
+        lastEventSeq: delta.latestSeq > state.lastEventSeq
+            ? delta.latestSeq
+            : state.lastEventSeq,
+        snapshotSeq: safeSnapshotSeq > state.snapshotSeq
+            ? safeSnapshotSeq
+            : state.snapshotSeq,
         clearError: true,
       );
     }
@@ -683,11 +772,19 @@ class EngineController extends Notifier<EngineState> {
       targetIps: targetIps,
       cancelToken: cancelToken,
     );
+    final delta = await _refreshEventsDelta(client);
     if (ref.mounted) {
+      final safeSnapshotSeq = delta.latestSeq >= rep.snapshotSeq
+          ? rep.snapshotSeq
+          : state.snapshotSeq;
       state = state.copyWith(
         cameraAudit: rep,
-        snapshotSeq: rep.snapshotSeq > state.snapshotSeq
-            ? rep.snapshotSeq
+        events: delta.events,
+        lastEventSeq: delta.latestSeq > state.lastEventSeq
+            ? delta.latestSeq
+            : state.lastEventSeq,
+        snapshotSeq: safeSnapshotSeq > state.snapshotSeq
+            ? safeSnapshotSeq
             : state.snapshotSeq,
         clearError: true,
       );
@@ -788,12 +885,13 @@ class EngineController extends Notifier<EngineState> {
   EngineClient _requireClient() {
     final client = _client;
     if (client == null) {
-      throw const EngineApiException('Motor bağlı değil');
+      throw const EngineApiException('Motor bağlı değil.');
     }
     return client;
   }
 
   void cancelScan() {
+    _scanCancelRequested = true;
     _scanCancelToken?.cancel('Cancelled by user');
     final client = _client;
     if (client != null) {
@@ -806,27 +904,35 @@ class EngineController extends Notifier<EngineState> {
     required String sourceDeviceId,
     required String targetDeviceId,
   }) async {
-    final client = _client;
-    if (client == null) {
-      throw const EngineApiException('Engine is not connected');
-    }
+    final client = _requireClient();
     final surviving = await client.mergeDevices(
       sourceDeviceId: sourceDeviceId,
       targetDeviceId: targetDeviceId,
     );
     final snapshot = await client.listDevicesSnapshot();
-    state = state.copyWith(
-      devices: snapshot.devices,
-      snapshotSeq: snapshot.snapshotSeq,
-      clearError: true,
-    );
+    final delta = await _refreshEventsDelta(client);
+    if (ref.mounted) {
+      final safeSnapshotSeq = delta.latestSeq >= snapshot.snapshotSeq
+          ? snapshot.snapshotSeq
+          : state.snapshotSeq;
+      state = state.copyWith(
+        devices: snapshot.devices,
+        events: delta.events,
+        lastEventSeq: delta.latestSeq > state.lastEventSeq
+            ? delta.latestSeq
+            : state.lastEventSeq,
+        snapshotSeq: safeSnapshotSeq > state.snapshotSeq
+            ? safeSnapshotSeq
+            : state.snapshotSeq,
+        clearError: true,
+      );
+    }
     return surviving;
   }
 
   Future<int> _cleanupResources() async {
     _stopping = true;
-    _progressTimer?.cancel();
-    _progressTimer = null;
+    _scanCancelRequested = false;
     _scanCancelToken?.cancel('Engine stopping');
     _scanCancelToken = null;
 

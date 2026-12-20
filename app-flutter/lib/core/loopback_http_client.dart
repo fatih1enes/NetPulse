@@ -35,11 +35,14 @@ class LoopbackHttpClientFactory {
 
   /// Creates a standalone [Dio] instance targeting `http://127.0.0.1:<port>`
   /// (or `https://` when v1.1a TLS is enabled) with strict Bearer header auth.
+  /// Defaults to rejecting non-2xx responses as [DioException]; tests checking raw
+  /// 401/403 responses may pass an explicit [validateStatus] override.
   Dio createDio({
     required int port,
     required String bearerToken,
     String scheme = 'http',
     Duration receiveTimeout = const Duration(seconds: 15),
+    ValidateStatus? validateStatus,
   }) {
     final dio = Dio(
       BaseOptions(
@@ -50,7 +53,8 @@ class LoopbackHttpClientFactory {
           'Authorization': 'Bearer $bearerToken',
           'Accept': 'application/json',
         },
-        validateStatus: (status) => status != null && status < 500,
+        validateStatus: validateStatus ??
+            (status) => status != null && status >= 200 && status < 300,
       ),
     );
     dio.httpClientAdapter = IOHttpClientAdapter(

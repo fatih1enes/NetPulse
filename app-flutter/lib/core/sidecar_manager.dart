@@ -3,6 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+/// Thrown when a second NetPulse instance attempts to start while another holds the lock.
+class SidecarAlreadyRunningException implements Exception {
+  const SidecarAlreadyRunningException([
+    this.message = 'NetPulse zaten çalışıyor. Açık olan diğer pencereyi kapatıp tekrar deneyin.',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Parsed ready payload emitted as the sole line on the sidecar's stdout.
 class SidecarReadyInfo {
   const SidecarReadyInfo({
@@ -67,24 +79,33 @@ class SidecarManager {
 
   Future<SidecarReadyInfo> start({
     String? dbPath,
-    Duration readyTimeout = const Duration(seconds: 5),
+    Duration readyTimeout = const Duration(seconds: 25),
   }) async {
     if (_process != null) {
-      throw StateError('Sidecar is already running');
+      throw StateError('Motor zaten çalışıyor.');
     }
     final token = generateBearerToken();
+    final appDir = File(executablePath).parent.path;
     final proc = await Process.start(
       executablePath,
       const <String>['--sidecar'],
+      workingDirectory: appDir.isNotEmpty ? appDir : null,
       runInShell: false,
     );
     _process = proc;
     _sessionToken = token;
 
+    String? lastStderrLine;
     _stderrSub = proc.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen((line) => onStderrLine?.call(line));
+        .listen((line) {
+      final trimmed = line.trim();
+      if (trimmed.isNotEmpty) {
+        lastStderrLine = trimmed;
+      }
+      onStderrLine?.call(line);
+    });
 
     final handshake = jsonEncode(<String, Object?>{
       'token': token,
@@ -97,8 +118,21 @@ class SidecarManager {
       final firstLine = await proc.stdout
           .transform(utf8.decoder)
           .transform(const LineSplitter())
-          .first
+          .cast<String?>()
+          .firstWhere((_) => true, orElse: () => null)
           .timeout(readyTimeout);
+
+      if (firstLine == null) {
+        final exitCode = await stop();
+        if (exitCode == 3 || (lastStderrLine?.contains('already_running') ?? false)) {
+          throw const SidecarAlreadyRunningException();
+        }
+        final detail = lastStderrLine != null ? ' — $lastStderrLine' : '';
+        throw StateError(
+          'Motor hazır sinyali vermeden kapandı (çıkış kodu: $exitCode)$detail',
+        );
+      }
+
       final ready = parseReadyLine(firstLine);
       _readyInfo = ready;
       return ready;
@@ -111,24 +145,35 @@ class SidecarManager {
   Future<int> stop({Duration gracePeriod = const Duration(seconds: 3)}) async {
     final proc = _process;
     if (proc == null) {
+      await _stderrSub?.cancel();
+      _stderrSub = null;
+      _readyInfo = null;
       return 0;
     }
     _process = null;
+    var exitCode = -1;
     try {
-      await proc.stdin.close();
-    } catch (_) {
-      // Process may already have terminated.
+      try {
+        await proc.stdin.close();
+      } catch (_) {
+        // Process may already have terminated.
+      }
+      try {
+        exitCode = await proc.exitCode.timeout(gracePeriod);
+      } on TimeoutException {
+        proc.kill(ProcessSignal.sigterm);
+        try {
+          exitCode = await proc.exitCode.timeout(const Duration(seconds: 2));
+        } on TimeoutException {
+          proc.kill(ProcessSignal.sigkill);
+          exitCode = -1;
+        }
+      }
+    } finally {
+      await _stderrSub?.cancel();
+      _stderrSub = null;
+      _readyInfo = null;
     }
-    int exitCode;
-    try {
-      exitCode = await proc.exitCode.timeout(gracePeriod);
-    } on TimeoutException {
-      proc.kill(ProcessSignal.sigterm);
-      exitCode = await proc.exitCode.timeout(const Duration(seconds: 2));
-    }
-    await _stderrSub?.cancel();
-    _stderrSub = null;
-    _readyInfo = null;
     return exitCode;
   }
 }

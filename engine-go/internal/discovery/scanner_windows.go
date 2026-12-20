@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/netip"
 	"sort"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -280,7 +281,7 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 				rtt, ok, _ := win.ICMPEchoV4(ip, plan.RateConfig.ICMPTimeout)
 				tcpOK := false
 				if !ok && ctx.Err() == nil {
-					tcpOK = probeCommonTCP(ip, plan.RateConfig.TCPTimeout)
+					tcpOK = probeCommonTCP(ctx, ip, plan.RateConfig.TCPTimeout)
 				}
 				prMu.Lock()
 				probeResults[ip.String()] = probeResult{icmpOK: ok, rttMs: rtt, tcpOK: tcpOK}
@@ -550,9 +551,13 @@ func pickPrimaryAdapter(active []AdapterInfo) *AdapterInfo {
 	return nil
 }
 
-func probeCommonTCP(ip netip.Addr, timeout time.Duration) bool {
+func probeCommonTCP(ctx context.Context, ip netip.Addr, timeout time.Duration) bool {
+	dialer := net.Dialer{Timeout: timeout}
 	for _, port := range []int{80, 443, 554} {
-		conn, err := net.DialTimeout("tcp4", fmt.Sprintf("%s:%d", ip.String(), port), timeout)
+		if ctx.Err() != nil {
+			return false
+		}
+		conn, err := dialer.DialContext(ctx, "tcp4", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 		if err == nil {
 			_ = conn.Close()
 			return true

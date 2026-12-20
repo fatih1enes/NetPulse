@@ -786,3 +786,142 @@ func TestScanPersistsOUIVendorFromOUIDB(t *testing.T) {
 		t.Fatalf("expected nil vendor for LAA MAC, got %q", *gotLAA)
 	}
 }
+
+func TestCancelScanDuringPreValidationClosesRaceWindow(t *testing.T) {
+	inValidate := make(chan struct{})
+	releaseValidate := make(chan struct{})
+	var sawCancelledCtx bool
+
+	sc := &fakeScanner{
+		validateFn: func(_ context.Context, _ discovery.ScanOptions) error {
+			close(inValidate)
+			<-releaseValidate
+			return nil
+		},
+		scanFn: func(ctx context.Context, _ discovery.ScanOptions) (discovery.BasicScanReport, error) {
+			sawCancelledCtx = ctx.Err() != nil
+			if ctx.Err() != nil {
+				return discovery.BasicScanReport{Cancelled: true, NoSyntheticDevices: true}, ctx.Err()
+			}
+			return discovery.BasicScanReport{NoSyntheticDevices: true}, nil
+		},
+	}
+
+	st, _, srv := newTestAPIServer(t, sc)
+	mux := srv.Handler()
+
+	startDone := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/scans", strings.NewReader(`{"mode":"quick"}`)))
+		startDone <- rec.Code
+	}()
+
+	// Fire POST /scans/cancel WHILE handleStartScan is between s.scanning=true and s.scanCancel=cancel.
+	<-inValidate
+	cancelRec := httptest.NewRecorder()
+	mux.ServeHTTP(cancelRec, httptest.NewRequest(http.MethodPost, "/scans/cancel", nil))
+	if cancelRec.Code != http.StatusOK {
+		t.Fatalf("cancel status=%d body=%s", cancelRec.Code, cancelRec.Body.String())
+	}
+	close(releaseValidate)
+
+	code := <-startDone
+	if code != http.StatusAccepted {
+		t.Fatalf("expected 202 from startScan, got %d", code)
+	}
+	waitScanDone(t, mux)
+
+	if !sawCancelledCtx {
+		t.Fatal("expected pending cancel to propagate to scanCtx before background execution")
+	}
+	var status string
+	if err := st.Reader().QueryRowContext(context.Background(), "SELECT status FROM scan_runs ORDER BY started_at DESC LIMIT 1").Scan(&status); err != nil {
+		t.Fatalf("query scan_runs status: %v", err)
+	}
+	if status != "cancelled" {
+		t.Fatalf("expected scan_runs.status='cancelled', got %q", status)
+	}
+}
+
+func TestSSEBacklogOver500AndOverflowEmitResyncAndClose(t *testing.T) {
+	st, mon, srv := newTestAPIServer(t, &fakeScanner{})
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	// Seed 505 events -> GET /events SSE with after_seq=0 must flush 500, emit resync_required (seq > 505), and close.
+	for i := 1; i <= 505; i++ {
+		_, _, err := mon.AppendEvent(ctx, monitor.EventInput{
+			NetworkID:  "net_sse",
+			DedupKey:   fmt.Sprintf("k-%d", i),
+			EventType:  generated.DeviceJoined,
+			Severity:   generated.Info,
+			Summary:    "ev",
+			ObservedAt: now,
+		})
+		if err != nil {
+			t.Fatalf("seed event %d: %v", i, err)
+		}
+	}
+
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/events?after_seq=0", nil)
+	req.Header.Set("Accept", "text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("SSE backlog request: %v", err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		t.Fatalf("read SSE backlog body: %v", err)
+	}
+	if !strings.Contains(string(body), "event: resync_required\n") {
+		t.Fatalf("expected resync_required frame when backlog > 500, got tail: %s", string(body[max(0, len(body)-400):]))
+	}
+	if strings.Contains(string(body), "id: 1\nevent: resync_required\n") {
+		t.Fatal("resync_required synthetic seq must never collide with seq=1")
+	}
+
+	// Overflow test: connect at latest_seq=505, do not read immediately, publish 200 live events (>128 buffer),
+	// and verify stream emits resync_required and closes!
+	_ = st // keep reference clear
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/events?after_seq=505", nil)
+	req2.Header.Set("Accept", "text/event-stream")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatalf("SSE overflow request: %v", err)
+	}
+	// Give subscriber time to register before bursting >128 events.
+	time.Sleep(40 * time.Millisecond)
+	for i := 506; i <= 706; i++ {
+		srv.PublishEvent(generated.EventEnvelope{
+			EventId:    uuid.New(),
+			Seq:        int64(i),
+			DedupKey:   fmt.Sprintf("burst-%d", i),
+			NetworkId:  "net_sse",
+			EventType:  generated.DeviceJoined,
+			Severity:   generated.Info,
+			Summary:    "burst",
+			Details:    map[string]any{},
+			ObservedAt: now,
+		})
+	}
+	doneRead := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(resp2.Body)
+		_ = resp2.Body.Close()
+		doneRead <- string(b)
+	}()
+	select {
+	case out := <-doneRead:
+		if !strings.Contains(out, "event: resync_required\n") {
+			t.Fatalf("expected resync_required on subscriber queue overflow, got len=%d", len(out))
+		}
+	case <-time.After(3 * time.Second):
+		_ = resp2.Body.Close()
+		t.Fatal("expected SSE stream to emit resync_required and close on overflow")
+	}
+}

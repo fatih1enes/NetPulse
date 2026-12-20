@@ -102,17 +102,23 @@ type Server struct {
 	logger        *slog.Logger
 	nowFn         func() time.Time
 
-	scanMu       sync.Mutex
-	scanning     bool
-	scanCancel   context.CancelFunc
-	lastProgress generated.ScanProgress
+	scanMu            sync.Mutex
+	scanning          bool
+	scanCancelPending bool
+	scanCancel        context.CancelFunc
+	lastProgress      generated.ScanProgress
 	// scanStartedAt is the wall-clock start of the running scan (live elapsed_ms).
 	scanStartedAt time.Time
 	activity      *activityTracker
 	subMu         sync.Mutex
-	subscribers map[chan generated.EventEnvelope]struct{}
+	subscribers   map[*sseSubscriber]struct{}
 
 	sseHeartbeat time.Duration
+}
+
+type sseSubscriber struct {
+	ch       chan generated.EventEnvelope
+	overflow chan struct{}
 }
 
 // NewServer creates a wired v1.0 API Server.
@@ -146,7 +152,7 @@ func NewServer(cfg ServerConfig) *Server {
 		ouiDB:         cfg.OUIDB,
 		logger:        logger,
 		nowFn:         nowFn,
-		subscribers:   make(map[chan generated.EventEnvelope]struct{}),
+		subscribers:   make(map[*sseSubscriber]struct{}),
 		activity:      newActivityTracker(),
 		sseHeartbeat:  15 * time.Second,
 		lastProgress: generated.ScanProgress{
@@ -189,30 +195,51 @@ func (s *Server) Handler() *http.ServeMux {
 }
 
 // PublishEvent broadcasts a persisted event to active SSE subscribers.
+// If a slow subscriber's buffer overflows, it is signaled to emit resync_required and disconnect.
 func (s *Server) PublishEvent(ev generated.EventEnvelope) {
 	s.subMu.Lock()
 	defer s.subMu.Unlock()
-	for ch := range s.subscribers {
+	for sub := range s.subscribers {
 		select {
-		case ch <- ev:
+		case sub.ch <- ev:
 		default:
+			select {
+			case sub.overflow <- struct{}{}:
+			default:
+			}
 		}
 	}
 }
 
-func (s *Server) subscribe() chan generated.EventEnvelope {
-	ch := make(chan generated.EventEnvelope, 128)
+func (s *Server) subscribe() *sseSubscriber {
+	sub := &sseSubscriber{
+		ch:       make(chan generated.EventEnvelope, 128),
+		overflow: make(chan struct{}, 1),
+	}
 	s.subMu.Lock()
-	s.subscribers[ch] = struct{}{}
+	s.subscribers[sub] = struct{}{}
 	s.subMu.Unlock()
-	return ch
+	return sub
 }
 
-func (s *Server) unsubscribe(ch chan generated.EventEnvelope) {
+func (s *Server) unsubscribe(sub *sseSubscriber) {
 	s.subMu.Lock()
-	delete(s.subscribers, ch)
+	delete(s.subscribers, sub)
 	s.subMu.Unlock()
-	close(ch)
+	close(sub.ch)
+}
+
+// syntheticResyncSeq produces a valid (>= 1) synthetic sequence number for resync_required
+// frames that never collides with real seq = 1 or any already-known event sequence.
+func syntheticResyncSeq(cursor, latestSeq int64) int64 {
+	seq := latestSeq + 1
+	if seq <= cursor {
+		seq = cursor + 1
+	}
+	if seq <= 1 {
+		seq = 2
+	}
+	return seq
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -535,8 +562,12 @@ func (s *Server) setScanProgress(p generated.ScanProgress) {
 func (s *Server) handleCancelScan(w http.ResponseWriter, _ *http.Request) {
 	s.scanMu.Lock()
 	cancel := s.scanCancel
+	if s.scanning && cancel == nil {
+		// Cancel arrived in the startup window before scanCancel was assigned.
+		s.scanCancelPending = true
+	}
 	snap := s.lastProgress
-	if cancel != nil {
+	if s.scanning {
 		snap.Cancelled = true
 		snap.Stage = generated.ScanProgressStageCancelled
 		s.lastProgress = snap
@@ -615,6 +646,8 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.scanning = true
+	s.scanCancelPending = false
+	s.scanCancel = nil
 	s.scanMu.Unlock()
 
 	releaseLock := true
@@ -622,6 +655,7 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 		if releaseLock {
 			s.scanMu.Lock()
 			s.scanning = false
+			s.scanCancelPending = false
 			s.scanCancel = nil
 			s.lastProgress.Active = false
 			s.scanMu.Unlock()
@@ -717,10 +751,19 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 		Stage:       generated.ScanProgressStageStage1Passive,
 	}
 	s.scanMu.Lock()
+	alreadyCancelled := s.scanCancelPending
+	s.scanCancelPending = false
 	s.scanCancel = cancel
 	s.scanStartedAt = time.Now()
+	if alreadyCancelled {
+		initProg.Cancelled = true
+		initProg.Stage = generated.ScanProgressStageCancelled
+	}
 	s.lastProgress = initProg
 	s.scanMu.Unlock()
+	if alreadyCancelled {
+		cancel()
+	}
 
 	// Hand off lock ownership to the background goroutine and return 202 immediately!
 	releaseLock = false
@@ -1213,8 +1256,8 @@ func (s *Server) handleEventsSSE(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Subscribe BEFORE reading backlog so concurrent events are never missed.
-	ch := s.subscribe()
-	defer s.unsubscribe(ch)
+	sub := s.subscribe()
+	defer s.unsubscribe(sub)
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -1222,20 +1265,22 @@ func (s *Server) handleEventsSSE(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
 
-	oldestSeq, latestSeq, backlog, err := s.monitor.ListEventsSince(r.Context(), cursor, 500)
+	sendResyncAndClose := func(reqCursor, oldest, latest int64) {
+		netID := s.latestNetworkID(r.Context())
+		if netID == "" {
+			netID = "unknown"
+		}
+		resyncSeq := syntheticResyncSeq(reqCursor, latest)
+		if env, envErr := NewResyncRequiredEvent(netID, resyncSeq, reqCursor, oldest, latest, s.nowFn().UTC()); envErr == nil {
+			_ = WriteSSEEvent(w, env)
+		}
+	}
+
+	const sseBacklogLimit = 500
+	oldestSeq, latestSeq, backlog, err := s.monitor.ListEventsSince(r.Context(), cursor, sseBacklogLimit)
 	if err != nil {
 		if errors.Is(err, monitor.ErrCursorGap) {
-			netID := s.latestNetworkID(r.Context())
-			if netID == "" {
-				netID = "unknown"
-			}
-			resyncSeq := latestSeq
-			if resyncSeq < 1 {
-				resyncSeq = 1
-			}
-			if env, envErr := NewResyncRequiredEvent(netID, resyncSeq, cursor, oldestSeq, latestSeq, s.nowFn().UTC()); envErr == nil {
-				_ = WriteSSEEvent(w, env)
-			}
+			sendResyncAndClose(cursor, oldestSeq, latestSeq)
 			return
 		}
 		return
@@ -1252,14 +1297,34 @@ func (s *Server) handleEventsSSE(w http.ResponseWriter, r *http.Request) {
 		lastSeq = ev.Seq
 	}
 
+	// If backlog hit the 500 cap and additional persisted events still remain unseen,
+	// emit resync_required and close so the client reloads cleanly without skipping events.
+	if len(backlog) >= sseBacklogLimit && lastSeq < latestSeq {
+		sendResyncAndClose(lastSeq, oldestSeq, latestSeq)
+		return
+	}
+
 	ticker := time.NewTicker(s.sseHeartbeat)
 	defer ticker.Stop()
 
 	for {
 		select {
+		case <-sub.overflow:
+			var curOldest, curLatest int64
+			_ = s.store.Reader().QueryRowContext(r.Context(), "SELECT COALESCE(MIN(seq), 0), COALESCE(MAX(seq), 0) FROM events").Scan(&curOldest, &curLatest)
+			sendResyncAndClose(lastSeq, curOldest, curLatest)
+			return
+		default:
+		}
+		select {
 		case <-r.Context().Done():
 			return
-		case ev, open := <-ch:
+		case <-sub.overflow:
+			var curOldest, curLatest int64
+			_ = s.store.Reader().QueryRowContext(r.Context(), "SELECT COALESCE(MIN(seq), 0), COALESCE(MAX(seq), 0) FROM events").Scan(&curOldest, &curLatest)
+			sendResyncAndClose(lastSeq, curOldest, curLatest)
+			return
+		case ev, open := <-sub.ch:
 			if !open {
 				return
 			}
