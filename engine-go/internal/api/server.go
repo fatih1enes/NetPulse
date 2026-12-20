@@ -830,6 +830,14 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 	}
 
 	seen := make(map[string]bool, len(report.Hosts))
+	type newDevInfo struct {
+		deviceID   string
+		ip         string
+		mac        string
+		vendor     string
+		randomized bool
+	}
+	var newUnknowns []newDevInfo
 	for _, h := range report.Hosts {
 		macSrc := sanitizeMacSource(derefStr(h.MACSource))
 		macStr := derefStr(h.MAC)
@@ -854,9 +862,17 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 		seen[outcome.DeviceID] = true
 
 		if outcome.IsNewDevice {
-			if ev, ok, err := s.monitor.EmitNewUnknownDevice(ctx, netID, outcome.DeviceID, "unknown", outcome.IsRandomizedMAC, false, now); err == nil && ok {
-				s.PublishEvent(ev)
+			vOut := vendor
+			if outcome.IsRandomizedMAC {
+				vOut = ""
 			}
+			newUnknowns = append(newUnknowns, newDevInfo{
+				deviceID:   outcome.DeviceID,
+				ip:         h.IP,
+				mac:        macStr,
+				vendor:     vOut,
+				randomized: outcome.IsRandomizedMAC,
+			})
 		}
 		if outcome.IPChanged {
 			d := outcome.DeviceID
@@ -875,6 +891,28 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 		}
 		if outcome.MACConflict {
 			if ev, ok, err := s.monitor.EmitMACConflict(ctx, netID, outcome.DeviceID, outcome.ConflictIP, derefStr(h.MAC), "", false, false, now); err == nil && ok {
+				s.PublishEvent(ev)
+			}
+		}
+	}
+
+	// Bulk-discovery guard: if >5 new unknown devices appear in a single scan (e.g. initial /22 sweep),
+	// emit one summary info event instead of flooding the Event Center with dozens of warning rows.
+	if len(newUnknowns) > 5 {
+		if ev, ok, err := s.monitor.AppendEvent(ctx, monitor.EventInput{
+			NetworkID:  netID,
+			DedupKey:   fmt.Sprintf("%s:bulk_new_devices:%s", netID, scanID),
+			EventType:  generated.DeviceJoined,
+			Severity:   generated.Info,
+			Summary:    fmt.Sprintf("Initial or bulk discovery found %d new devices", len(newUnknowns)),
+			Details:    map[string]any{"bulk_initial_discovery": true, "new_device_count": len(newUnknowns)},
+			ObservedAt: now,
+		}); err == nil && ok {
+			s.PublishEvent(ev)
+		}
+	} else {
+		for _, nd := range newUnknowns {
+			if ev, ok, err := s.monitor.EmitNewUnknownDeviceDetails(ctx, netID, nd.deviceID, "unknown", nd.ip, nd.mac, nd.vendor, nd.randomized, false, now); err == nil && ok {
 				s.PublishEvent(ev)
 			}
 		}

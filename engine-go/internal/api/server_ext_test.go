@@ -412,3 +412,80 @@ func TestPhase3b1ToolsEndpoints(t *testing.T) {
 		t.Fatalf("expected valid directed broadcast WoL, got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCameraAuditUsesStoredDevicesAndBulkDiscoverySummaryEvent(t *testing.T) {
+	hosts := make([]discovery.DiscoveredHost, 0, 8)
+	for i := 10; i < 18; i++ {
+		mac := fmt.Sprintf("00:11:22:33:44:%02X", i)
+		hosts = append(hosts, discovery.DiscoveredHost{
+			IP:        fmt.Sprintf("192.168.55.%d", i),
+			Family:    "ipv4",
+			Scope:     "on_link",
+			MAC:       &mac,
+			MACSource: strPtr("arp"),
+			Responded: true,
+		})
+	}
+	sc := &fakeScanner{
+		scanFn: func(_ context.Context, _ discovery.ScanOptions) (discovery.BasicScanReport, error) {
+			return discovery.BasicScanReport{
+				NoSyntheticDevices: true,
+				NetworkIdentity: discovery.NetworkIdentityInputs{
+					ConnectionType: "ethernet",
+					WifiSSIDAccess: "not_required",
+					Subnet:         strPtr("192.168.55.0/24"),
+					GatewayIP:      strPtr("192.168.55.1"),
+				},
+				Hosts: hosts,
+			}, nil
+		},
+	}
+	var gotAuditTargets int
+	tr := fakeToolsRunner{
+		auditFn: func(_ context.Context, targets []camera_audit.Target, opts camera_audit.Options) (camera_audit.AuditReport, error) {
+			gotAuditTargets = len(targets)
+			return camera_audit.AuditReport{
+				RuleVersion:             "v0",
+				ClientIsolationDetected: opts.ObservedOtherDevices == 0 && len(targets) == 0,
+				Findings:                []camera_audit.Finding{},
+			}, nil
+		},
+	}
+	_, _, srv := newExtTestServer(t, tr, sc)
+	mux := srv.Handler()
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/scans", strings.NewReader(`{"mode":"quick"}`)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d %s", rec.Code, rec.Body.String())
+	}
+	waitScanDone(t, mux)
+
+	// >5 new unknown devices => 1 summary device_joined info event (not 8 warning rows).
+	evRec := httptest.NewRecorder()
+	mux.ServeHTTP(evRec, httptest.NewRequest(http.MethodGet, "/events?after_seq=0", nil))
+	var page generated.EventsPage
+	if err := json.Unmarshal(evRec.Body.Bytes(), &page); err != nil {
+		t.Fatalf("decode events: %v", err)
+	}
+	if len(page.Events) != 1 || page.Events[0].EventType != generated.DeviceJoined || page.Events[0].Severity != generated.Info {
+		t.Fatalf("expected single info summary event on bulk discovery, got %+v", page.Events)
+	}
+
+	// POST /camera-audit/run with omitted target_ips loads the 8 stored devices & reports ClientIsolationDetected=false.
+	camRec := httptest.NewRecorder()
+	mux.ServeHTTP(camRec, httptest.NewRequest(http.MethodPost, "/camera-audit/run", strings.NewReader(`{}`)))
+	if camRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d %s", camRec.Code, camRec.Body.String())
+	}
+	var camRep generated.CameraAuditReport
+	if err := json.Unmarshal(camRec.Body.Bytes(), &camRep); err != nil {
+		t.Fatalf("decode camera report: %v", err)
+	}
+	if gotAuditTargets != 8 {
+		t.Fatalf("expected 8 stored devices passed to camera_audit, got %d", gotAuditTargets)
+	}
+	if camRep.ClientIsolationDetected {
+		t.Fatalf("expected ClientIsolationDetected=false with 8 devices on network")
+	}
+}

@@ -571,6 +571,54 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	storedNetDeviceCount := 0
+	_ = s.store.Reader().QueryRowContext(r.Context(),
+		"SELECT COUNT(*) FROM devices WHERE merged_into IS NULL AND network_id = ?",
+		netID,
+	).Scan(&storedNetDeviceCount)
+
+	// When target_ips is omitted, audit up to 64 active/known IPv4 hosts from the current network
+	// instead of running 0 targets in 0 ms and falsely flagging client isolation.
+	if len(targets) == 0 && storedNetDeviceCount > 0 {
+		tRows, tErr := s.store.Reader().QueryContext(r.Context(), `
+			SELECT d.device_id, da.ip, d.primary_mac, da.mac_source, d.vendor, d.trust_state
+			FROM devices d
+			JOIN device_addresses da ON da.device_id = d.device_id AND da.family = 'ipv4'
+			WHERE d.merged_into IS NULL AND d.network_id = ? AND d.status IN ('online', 'stale')
+			ORDER BY da.is_primary DESC, d.last_seen_at DESC
+			LIMIT 64`, netID)
+		if tErr == nil {
+			seenIP := map[string]bool{}
+			for tRows.Next() {
+				var devID, ipStr, trustState string
+				var macNull, macSrcNull, vendorNull sql.NullString
+				if tRows.Scan(&devID, &ipStr, &macNull, &macSrcNull, &vendorNull, &trustState) != nil {
+					continue
+				}
+				if seenIP[ipStr] {
+					continue
+				}
+				addr, pErr := netip.ParseAddr(strings.TrimSpace(ipStr))
+				if pErr != nil || !addr.Is4() {
+					continue
+				}
+				seenIP[ipStr] = true
+				devIDCopy := devID
+				targets = append(targets, camera_audit.Target{
+					DeviceID:   &devIDCopy,
+					IP:         addr,
+					MAC:        nullStrPtr(macNull),
+					MACSource:  nullStrPtr(macSrcNull),
+					Vendor:     vendorNull.String,
+					TrustState: trustState,
+					RTSPPorts:  []int{554, 8554},
+					HTTPPorts:  []int{80, 8080, 8000, 8899},
+				})
+			}
+			_ = tRows.Close()
+		}
+	}
+
 	auditTimeout := 1500 * time.Millisecond
 	interDelay := 10 * time.Millisecond
 	if req.RateProfile != nil {
@@ -594,6 +642,10 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	allowedPrefixes := s.storedOnLinkPrefixes(r.Context(), netID)
+	observedDevices := len(targets)
+	if storedNetDeviceCount > observedDevices {
+		observedDevices = storedNetDeviceCount
+	}
 	opts := camera_audit.Options{
 		SSRFPolicy: discovery.SSRFPolicy{
 			AllowedOnLinkPrefixes: allowedPrefixes,
@@ -603,7 +655,7 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		InterTargetDelay:     interDelay,
 		Layers:               layers,
 		MutedFingerprintKeys: muted,
-		ObservedOtherDevices: len(targets),
+		ObservedOtherDevices: observedDevices,
 	}
 
 	totalSteps := len(targets)

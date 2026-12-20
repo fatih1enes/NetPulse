@@ -343,11 +343,27 @@ func (e *Engine) EmitMACConflict(ctx context.Context, networkID, deviceID, ip, m
 // EmitNewUnknownDevice emits new_unknown_device ONLY for trust_state == "unknown",
 // tagging randomized MACs so UI can group/mute them separately.
 func (e *Engine) EmitNewUnknownDevice(ctx context.Context, networkID, deviceID, trustState string, isRandomizedMAC, muteRandomized bool, now time.Time) (generated.EventEnvelope, bool, error) {
+	return e.EmitNewUnknownDeviceDetails(ctx, networkID, deviceID, trustState, "", "", "", isRandomizedMAC, muteRandomized, now)
+}
+
+// EmitNewUnknownDeviceDetails emits new_unknown_device with optional IP/MAC/vendor
+// metadata in Details so the Event Center can distinguish devices cleanly.
+func (e *Engine) EmitNewUnknownDeviceDetails(ctx context.Context, networkID, deviceID, trustState, ip, mac, vendor string, isRandomizedMAC, muteRandomized bool, now time.Time) (generated.EventEnvelope, bool, error) {
 	if trustState != "unknown" {
 		return generated.EventEnvelope{}, false, nil
 	}
 	if isRandomizedMAC && muteRandomized {
 		return generated.EventEnvelope{}, false, nil
+	}
+	details := map[string]any{"randomized_mac": isRandomizedMAC}
+	if ip != "" {
+		details["ip"] = ip
+	}
+	if mac != "" {
+		details["mac"] = mac
+	}
+	if vendor != "" {
+		details["vendor"] = vendor
 	}
 	d := deviceID
 	return e.AppendEvent(ctx, EventInput{
@@ -357,7 +373,7 @@ func (e *Engine) EmitNewUnknownDevice(ctx context.Context, networkID, deviceID, 
 		EventType:  generated.NewUnknownDevice,
 		Severity:   generated.Warning,
 		Summary:    "New unknown device observed on LAN",
-		Details:    map[string]any{"randomized_mac": isRandomizedMAC},
+		Details:    details,
 		ObservedAt: now,
 	})
 }
