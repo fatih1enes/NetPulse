@@ -8,10 +8,10 @@ Yerel öncelikli (local-first) LAN cihaz keşfi, ağ teşhisi ve Katman 1 kamera
 > `ci-android-gate.yml` (Android derleme kapısı) sonraki Android geliştirme aşaması, `oui-refresh.yml` (IEEE OUI veritabanı güncellemesi) ise haftalık / elle tetiklenen bakım akışı kapsamındadır.
 
 ## Ne Yapar?
-- **Kademeli ve güvenli LAN keşfi:** IPv4/IPv6 komşu tablosu (`GetIpNetTable2` / `SendARP`), mDNS, saf Go SSDP/UPnP ve WS-Discovery/ONVIF ile cihaz envanteri oluşturur. `/24` üstü ağlarda açık onay ister; `passive_only`, `own_24`, `sample`, `full` ve `custom_cidr` modları ile hız profilleri (`gentle`, `balanced`, `fast_lan`) sunar.
-- **Ağ teşhis merkezi:** Canlı ilerleme ve iptal destekli Ping, Traceroute (`icmp_ttl`), DNS & DNSSEC (`DO=1` + negatif `SERVFAIL` testi), oran limitli TCP port tarama ve yalnızca alt ağ yönlendirilmiş yayın kullanan Wake-on-LAN araçları.
-- **Katman 1 (LAN) kamera denetimi:** Yalnızca HTTP/RTSP yanıt başlıkları, protokol eşleşmeleri ve IEEE 36/28/24-bit önek kurallarıyla sezgisel risk değerlendirmesi yapar.
-- **Yerel olay akışı ve gizlilik araçları:** Monoton `seq` + `snapshot_seq` destekli SSE olay akışı, saklama süresi önizlemesi, tek çağrılık JSON dışa aktarma ve temizleme.
+- **Kademeli ve güvenli LAN keşfi:** IPv4/IPv6 komşu tablosu (`GetIpNetTable2` / `SendARP`), ICMP/TCP yoklamaları ve IEEE 36/28/24-bit OUI eşleştirmesi ile cihaz envanteri oluşturur. `/24` üstü ağlarda açık onay, `/20+` veya `fast_lan` taramalarında ikinci risk onayı ister; `passive_only`, `own_24`, `sample`, `full` (üst sınır `/16`) ve `custom_cidr` modları ile hız profilleri (`gentle`, `balanced`, `fast_lan`) sunar.
+- **Ağ teşhis merkezi:** Canlı ilerleme ve iptal destekli Ping, Traceroute (`icmp_ttl`), DNS & DNSSEC (`DO=1` + negatif `SERVFAIL` testi), aktif yerel arayüz önekleriyle sınırlı TCP port tarama ve yalnızca alt ağ yönlendirilmiş yayın kullanan Wake-on-LAN araçları.
+- **Katman 1 (LAN) kamera denetimi (`v1.0.0` kapsamı):** `v1.0.0` masaüstü sidecar sürümünde aktif olarak yalnızca **`http_rtsp_banner`** (HTTP/RTSP yanıt başlıkları — gövde okunmaz, parola denenmez) katmanı ve IEEE OUI / kural motoru değerlendirmesi çalıştırılır; `mdns`, `ssdp`, `onvif` ve `port_probe` katmanlarının sidecar kamera denetimine bağlanması `v1.1` kapsamındadır.
+- **Yerel olay akışı ve gizlilik araçları:** Monoton `seq` + `snapshot_seq` destekli SSE olay akışı, saklama süresi önizlemesi, tek çağrılık JSON dışa aktarma ve WAL truncate temizleme.
 
 ## Ne Yapmaz / Bilinen Sınırlar
 - **Harici RF/SDR donanımı yoktur:** ESP32, nRF24, CC1101, HackRF veya harici dongle kullanılmaz.
@@ -22,32 +22,53 @@ Yerel öncelikli (local-first) LAN cihaz keşfi, ağ teşhisi ve Katman 1 kamera
 - **Ağ güvenliği kırmızı çizgileri:** `255.255.255.255` sınırlı WoL yayını ve `ff02::1` / IPv6 `/64` kör süpürme yasaktır. Yalnızca sahibi olduğunuz veya tarama izniniz bulunan ağlarda kullanın.
 
 ## Mimari Özet
-- **Go Yerel Motoru (`engine-go/`):** `CGO_ENABLED=0` ile derlenen tekil masaüstü sidecar ikilisi (`127.0.0.1:0` loopback, `stdin` üzerinden oturumluk Bearer token, `Origin`/`Sec-Fetch-*` ve query-string token reddi, Windows Job Object + tekil örnek kilidi).
+- **Go Yerel Motoru (`engine-go/`):** `CGO_ENABLED=0` ile derlenen tekil masaüstü sidecar ikilisi (`127.0.0.1:0` loopback, `stdin` üzerinden oturumluk Bearer token, `Origin`/`Sec-Fetch-*` ve query-string token reddi, tekil örnek kilidi ve ebeveyn kapandığında **`stdin` EOF** ile temiz kapanış).
 - **Tek Kaynak Sözleşme (`contracts/openapi.yaml`):** OpenAPI 3.1 (gömülü şemalar, `type: ["...", "null"]`), `oapi-codegen` (Go) ve `swagger_parser` (Dart/Dio) ile deterministik kod üretimi.
 - **Flutter Masaüstü Arayüzü (`app-flutter/`):** `flutter_riverpod` durum yönetimi, `go_router` gezinmesi, bölüm başına kapalı tekil `SectionGuide` ve canlı araç ilerleme kartı (`LiveActivityCard`).
-- **SQLite Depolama:** `modernc.org/sqlite` üzerinde tek yazıcı + `query_only` okuyucu havuzu, WAL modu ve ileri migrasyon öncesi Online Backup API.
+- **SQLite Depolama:** `modernc.org/sqlite` üzerinde tek yazıcı + `query_only` okuyucu havuzu, WAL modu, `DELETE` modunda Online Backup API yedekleri ve kurulum başına rastgele 32 bayt `ssid_hmac` anahtarı.
 
-## Çalıştırma, Paketleme ve Geliştirme
+## Kurulum, Paketleme ve Geliştirme
 
 ### Gereksinimler (Windows Masaüstü)
 - **İşletim sistemi:** Windows 10 22H2+ (x64) (Windows 11 tam destekli).
-- **Sürüm ve imza durumu:** Taşınabilir paket şu an **imzasızdır** (ilk çalıştırmada Windows SmartScreen uyarısı gösterebilir) ve henüz açık kaynak lisans dosyası (`LICENSE`) eklenmemiştir.
+- **Çalışma zamanı kütüphanesi:** `netpulse_app.exe` ikilisi `MSVCP140.dll`, `VCRUNTIME140.dll` ve `VCRUNTIME140_1.dll` kütüphanelerini kullanır. Çoğu Windows sisteminde kurulu gelir; eksik DLL uyarısı alırsanız Microsoft'un resmi **Microsoft Visual C++ 2015–2022 Redistributable (x64)** paketini kurun.
+- **İmza ve SmartScreen durumu:** Taşınabilir paket şu an **imzasızdır** ve henüz açık kaynak lisans dosyası (`LICENSE`) eklenmemiştir. İndirilen `.zip` dosyasını açmadan önce sağ tıklayıp **Özellikler → Engellemeyi kaldır (Unblock)** seçeneğini işaretleyebilir veya ilk açılışta Windows SmartScreen ekranında **Ek bilgi → Yine de çalıştır** adımını kullanabilirsiniz.
 
-### Taşınabilir Release Paketi (`.zip`) Oluşturma ve Doğrulama
-`netpulse_app.exe`, `netpulse-engine.exe` ve canlı `ieee_prefixes.db` aynı taşınabilir klasörde yer alır:
+### İndirme ve Taşınabilir Paketi Çalıştırma
+1. Yayınlandığında taşınabilir `.zip` ve `.sha256` dosyalarını [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) sayfasından indirin (veya aşağıda anlatıldığı gibi kaynaktan üretin).
+2. Dosya bütünlüğünü doğrulayın:
 
 ```powershell
+# Windows PowerShell doğrulaması
+$expected = (Get-Content .\NetPulse-v1.0.0-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
+$actual = (Get-FileHash .\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actual -eq $expected) { "SHA256 OK" } else { throw "SHA256 UYUŞMADI" }
+```
+
+```bash
+# Linux / macOS / Git Bash (POSIX) doğrulaması
+sha256sum -c NetPulse-v1.0.0-windows-x64.zip.sha256
+```
+
+3. `.zip` arşivini açın, **oluşan `NetPulse-v1.0.0-windows-x64\` klasörünün içine girin** ve `netpulse_app.exe` dosyasını çalıştırın (`netpulse-engine.exe` ve `ieee_prefixes.db` aynı klasörde durmalıdır).
+
+### Yerel Veri Konumu ve Kaldırma
+- Uygulama yerel SQLite veritabanını ve migrasyon yedeklerini **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db` ve `backups\`) altında saklar (uygulama klasörüne yazmaz).
+- Kaldırmak için: açık NetPulse penceresini kapatın, taşınabilir `NetPulse-v1.0.0-windows-x64\` klasörünü silin ve yerel geçmişi de temizlemek istiyorsanız PowerShell'de şu komutu çalıştırın:
+
+```powershell
+Remove-Item -Path "$env:LOCALAPPDATA\NetPulse" -Recurse -Force
+```
+
+### Kaynaktan Taşınabilir Release Paketi (`.zip`) Oluşturma
+Canlı `data\ieee_prefixes.db` dosyası depo boyutunu korumak için git'te tutulmaz. Paketleme betiğini çalıştırmadan önce resmi IEEE CSV kayıtlarından OUI veritabanını üretin:
+
+```powershell
+python scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows_release.ps1
 ```
 
-Çıktı olarak `dist\NetPulse-v1.0.0-windows-x64.zip` ve `dist\NetPulse-v1.0.0-windows-x64.zip.sha256` üretilir. Paketi açmadan önce bütünlük doğrulaması için:
-
-```powershell
-Get-FileHash .\dist\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256
-Get-Content .\dist\NetPulse-v1.0.0-windows-x64.zip.sha256
-```
-
-İndirilen/açılan klasörde doğrudan `netpulse_app.exe` çalıştırılabilir.
+Çıktı olarak `dist\NetPulse-v1.0.0-windows-x64.zip` ve LF satır sonlu `dist\NetPulse-v1.0.0-windows-x64.zip.sha256` üretilir; betik ayrıca paketi Türkçe karakter ve boşluk içeren geçici bir yola açarak `--sidecar` + `ieee_live` OUI duman testini çalıştırır.
 
 ### Geliştirici Hızlı Başlatma (`Debug\`)
 Depo kökündeki başlatıcı `Debug\` ikilileri mevcutsa doğrudan ayrık başlatır; eksikse veya `--rebuild` verilirse derleyip çalıştırır:

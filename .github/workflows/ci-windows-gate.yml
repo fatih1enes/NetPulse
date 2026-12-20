@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - "engine-go/**"
+      - "app-flutter/**"
+      - "contracts/**"
+      - "scripts/package_windows_release.ps1"
       - ".github/workflows/ci-windows-gate.yml"
   push:
     branches: [main]
     paths:
       - "engine-go/**"
+      - "app-flutter/**"
+      - "contracts/**"
+      - "scripts/package_windows_release.ps1"
       - ".github/workflows/ci-windows-gate.yml"
   workflow_dispatch:
 
@@ -18,7 +24,7 @@ permissions:
 
 jobs:
   go-windows:
-    name: Go Windows (CGO=0 release + PE check + checkptr=2 + CGO=1 -race)
+    name: Go Windows (CGO=0 release/test + PE check + checkptr=2 + CGO=1 -race)
     runs-on: windows-latest
     defaults:
       run:
@@ -30,7 +36,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.5"
-          cache-dependency-path: engine-go/go.mod
+          cache-dependency-path: engine-go/go.sum
 
       - name: go vet (-unsafeptr)
         run: go vet -unsafeptr ./...
@@ -42,12 +48,19 @@ jobs:
           GOARCH: amd64
         run: |
           New-Item -ItemType Directory -Force -Path "bin" | Out-Null
-          go build -o "bin\netpulse-engine.exe" .\cmd\netpulse-engine
+          go build -trimpath -o "bin\netpulse-engine.exe" .\cmd\netpulse-engine
 
       - name: Verify release PE has no MinGW DLL imports
         env:
           NETPULSE_RELEASE_EXE: ${{ github.workspace }}\engine-go\bin\netpulse-engine.exe
         run: go test -v -tags=pe_verify ./cmd/netpulse-engine -run TestReleaseBinaryHasNoMinGWImports
+
+      - name: CGO_ENABLED=0 full Go test suite
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: go test -count=1 ./...
 
       - name: CGO_ENABLED=0 checkptr=2 verification build (non-release)
         env:
@@ -70,3 +83,31 @@ jobs:
             throw "Expected x86_64 MinGW-w64 compiler, got: $arch"
           }
           go test -v -race -gcflags="all=-d=checkptr=2" ./...
+
+  flutter-windows:
+    name: Flutter Windows (analyze, test, release build)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app-flutter
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
+
+      - name: flutter build windows --release
+        run: flutter build windows --release --build-name=1.0.0

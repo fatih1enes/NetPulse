@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Version = "1.0.0",
     [switch]$SkipSmokeTest
@@ -18,7 +18,7 @@ $shaPath = Join-Path $distRoot "$pkgName.zip.sha256"
 
 $ouiSource = Join-Path $repoRoot "data\ieee_prefixes.db"
 if (-not (Test-Path $ouiSource)) {
-    throw "Missing live IEEE OUI database at '$ouiSource'. Run '.venv\Scripts\python.exe scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db' first (never package ieee_test_subset.db)."
+    throw "Missing live IEEE OUI database at '$ouiSource'. Run 'python scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db' (or '.venv\Scripts\python.exe scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db') first; never package ieee_test_subset.db."
 }
 
 New-Item -ItemType Directory -Path $distRoot -Force | Out-Null
@@ -27,15 +27,19 @@ if (Test-Path $stageDir) {
 }
 New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
-# 1. Build clean CGO_ENABLED=0 Go sidecar and verify PE imports.
+# 1. Build clean CGO_ENABLED=0 Windows amd64 Go sidecar with version ldflag and verify PE imports.
 $engineOut = Join-Path $stageDir "netpulse-engine.exe"
-Write-Host "[1/4] Building CGO_ENABLED=0 netpulse-engine.exe..."
+Write-Host "[1/4] Building CGO_ENABLED=0 GOOS=windows GOARCH=amd64 netpulse-engine.exe (v$Version)..."
 Push-Location $engineDir
 $prevCgo = $env:CGO_ENABLED
+$prevGoos = $env:GOOS
+$prevGoarch = $env:GOARCH
 $prevRel = $env:NETPULSE_RELEASE_EXE
 try {
     $env:CGO_ENABLED = "0"
-    go build -trimpath -o $engineOut ./cmd/netpulse-engine
+    $env:GOOS = "windows"
+    $env:GOARCH = "amd64"
+    go build -trimpath -ldflags "-X main.engineVersion=$Version" -o $engineOut ./cmd/netpulse-engine
     if ($LASTEXITCODE -ne 0) {
         throw "go build failed with exit code $LASTEXITCODE"
     }
@@ -46,7 +50,9 @@ try {
     }
 }
 finally {
-    $env:CGO_ENABLED = $prevCgo
+    if ($null -eq $prevCgo) { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue } else { $env:CGO_ENABLED = $prevCgo }
+    if ($null -eq $prevGoos) { Remove-Item Env:GOOS -ErrorAction SilentlyContinue } else { $env:GOOS = $prevGoos }
+    if ($null -eq $prevGoarch) { Remove-Item Env:GOARCH -ErrorAction SilentlyContinue } else { $env:GOARCH = $prevGoarch }
     if ($null -eq $prevRel) { Remove-Item Env:NETPULSE_RELEASE_EXE -ErrorAction SilentlyContinue } else { $env:NETPULSE_RELEASE_EXE = $prevRel }
     Pop-Location
 }
@@ -76,13 +82,13 @@ Copy-Item -Path $ouiSource -Destination (Join-Path $stageDir "ieee_prefixes.db")
 Copy-Item -Path (Join-Path $repoRoot "README.md") -Destination (Join-Path $stageDir "README.md") -Force
 Copy-Item -Path (Join-Path $repoRoot "THIRD_PARTY_NOTICES.md") -Destination (Join-Path $stageDir "THIRD_PARTY_NOTICES.md") -Force
 
-# 4. Create ZIP + SHA256 checksum.
-Write-Host "[4/4] Creating ZIP archive and SHA256 checksum..."
+# 4. Create ZIP + POSIX-compatible LF SHA256 checksum file.
+Write-Host "[4/4] Creating ZIP archive and LF SHA256 checksum..."
 if (Test-Path $zipPath) { Remove-Item -Path $zipPath -Force }
 Compress-Archive -Path $stageDir -DestinationPath $zipPath -CompressionLevel Optimal -Force
 
 $zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-"$zipHash  $pkgName.zip" | Set-Content -Path $shaPath -Encoding ASCII
+[System.IO.File]::WriteAllText($shaPath, "$zipHash  $pkgName.zip`n", [System.Text.Encoding]::ASCII)
 
 $zipSize = (Get-Item $zipPath).Length
 Write-Host "PACKAGE_ZIP=$zipPath"
@@ -91,8 +97,8 @@ Write-Host "PACKAGE_SHA256=$zipHash"
 Write-Host "PACKAGE_SHA256_FILE=$shaPath"
 
 if (-not $SkipSmokeTest) {
-    Write-Host "[Smoke] Extracting ZIP into temp directory and verifying --sidecar + oui_db_loaded..."
-    $smokeDir = Join-Path $env:TEMP ("netpulse_pkg_smoke_" + [guid]::NewGuid().ToString("N"))
+    Write-Host "[Smoke] Extracting ZIP into Turkish+space temp directory and verifying --sidecar + oui_db_loaded..."
+    $smokeDir = Join-Path $env:TEMP ("NetPulse Türkçe Test " + [guid]::NewGuid().ToString("N"))
     try {
         Expand-Archive -Path $zipPath -DestinationPath $smokeDir -Force
         $extractedPkg = Join-Path $smokeDir $pkgName
@@ -103,6 +109,7 @@ if (-not $SkipSmokeTest) {
         }
         $token = ("a" * 64)
         $handshake = (@{ token = $token; db_path = $smokeDb } | ConvertTo-Json -Compress)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $extractedEngine
@@ -112,15 +119,29 @@ if (-not $SkipSmokeTest) {
         $psi.RedirectStandardInput = $true
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = $utf8NoBom
+        $psi.StandardErrorEncoding = $utf8NoBom
+
         $proc = [System.Diagnostics.Process]::Start($psi)
-        $proc.StandardInput.WriteLine($handshake)
-        $readyLine = $proc.StandardOutput.ReadLine()
-        $proc.StandardInput.Close()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        $stdinWriter = New-Object System.IO.StreamWriter($proc.StandardInput.BaseStream, $utf8NoBom)
+        $stdinWriter.AutoFlush = $true
+        $stdinWriter.WriteLine($handshake)
+
+        $readyTask = $proc.StandardOutput.ReadLineAsync()
+        if (-not $readyTask.Wait(15000)) {
+            $proc.Kill()
+            throw "Timed out waiting 15s for extracted sidecar ready line"
+        }
+        $readyLine = $readyTask.Result
+
+        $stdinWriter.Dispose()
         if (-not $proc.WaitForExit(10000)) {
             $proc.Kill()
             throw "Extracted sidecar did not exit cleanly within 10s"
         }
-        $stderrOut = $proc.StandardError.ReadToEnd()
+        [void]$stderrTask.Wait(5000)
+        $stderrOut = $stderrTask.Result
         if ($proc.ExitCode -ne 0) {
             throw "Extracted sidecar exited with code $($proc.ExitCode): $stderrOut"
         }
@@ -130,6 +151,7 @@ if (-not $SkipSmokeTest) {
         if ($stderrOut -notmatch '"event":"oui_db_loaded"' -or $stderrOut -notmatch '"source":"ieee_live"') {
             throw "Extracted sidecar did not load ieee_live OUI DB: $stderrOut"
         }
+        Write-Host "SMOKE_PATH_KIND=Turkish+space"
         Write-Host "SMOKE_READY=$readyLine"
         Write-Host "SMOKE_OUI_OK=ieee_live"
     }
