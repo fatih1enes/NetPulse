@@ -1,6 +1,9 @@
 # Binaries & build outputs
 engine-go/bin/
 engine-go/dist/
+dist/
+*.zip
+*.sha256
 *.exe
 *.exe~
 *.dll

@@ -27,9 +27,29 @@ Yerel öncelikli (local-first) LAN cihaz keşfi, ağ teşhisi ve Katman 1 kamera
 - **Flutter Masaüstü Arayüzü (`app-flutter/`):** `flutter_riverpod` durum yönetimi, `go_router` gezinmesi, bölüm başına kapalı tekil `SectionGuide` ve canlı araç ilerleme kartı (`LiveActivityCard`).
 - **SQLite Depolama:** `modernc.org/sqlite` üzerinde tek yazıcı + `query_only` okuyucu havuzu, WAL modu ve ileri migrasyon öncesi Online Backup API.
 
-## Çalıştırma ve Geliştirme
+## Çalıştırma, Paketleme ve Geliştirme
 
-### Windows Masaüstü (Hızlı Başlatma)
+### Gereksinimler (Windows Masaüstü)
+- **İşletim sistemi:** Windows 10 22H2+ (x64) (Windows 11 tam destekli).
+- **Sürüm ve imza durumu:** Taşınabilir paket şu an **imzasızdır** (ilk çalıştırmada Windows SmartScreen uyarısı gösterebilir) ve henüz açık kaynak lisans dosyası (`LICENSE`) eklenmemiştir.
+
+### Taşınabilir Release Paketi (`.zip`) Oluşturma ve Doğrulama
+`netpulse_app.exe`, `netpulse-engine.exe` ve canlı `ieee_prefixes.db` aynı taşınabilir klasörde yer alır:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows_release.ps1
+```
+
+Çıktı olarak `dist\NetPulse-v1.0.0-windows-x64.zip` ve `dist\NetPulse-v1.0.0-windows-x64.zip.sha256` üretilir. Paketi açmadan önce bütünlük doğrulaması için:
+
+```powershell
+Get-FileHash .\dist\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256
+Get-Content .\dist\NetPulse-v1.0.0-windows-x64.zip.sha256
+```
+
+İndirilen/açılan klasörde doğrudan `netpulse_app.exe` çalıştırılabilir.
+
+### Geliştirici Hızlı Başlatma (`Debug\`)
 Depo kökündeki başlatıcı `Debug\` ikilileri mevcutsa doğrudan ayrık başlatır; eksikse veya `--rebuild` verilirse derleyip çalıştırır:
 
 ```powershell
@@ -60,7 +80,13 @@ $env:CGO_ENABLED="1"; go test -race -count=1 ./...
 cd ..\app-flutter
 flutter analyze
 flutter test
+
+# Bilinen bir /24 ağda duman testi (isteğe bağlı saha doğrulaması)
+cd ..
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke_test.ps1
 ```
+
+> **Not:** Gerçek etiketli kamera değerlendirme seti (`fixtures/labeled_devices/`) tamamlanana kadar `calibrated_confidence` değeri her zaman `null` kalır ve yüzde (`%`) kesinlik skoru gösterilmez.
 
 ## Dokümantasyon
 - [Ürün ve UX İlkeleri](docs/UX_PRINCIPLES.md)
