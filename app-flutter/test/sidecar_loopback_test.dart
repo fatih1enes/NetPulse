@@ -134,13 +134,50 @@ void main() {
   });
 
   test('SidecarManager early exit with empty stdout reports clear error instead of Bad state: No element', () async {
-    final mgr = SidecarManager(executablePath: Platform.resolvedExecutable);
+    String earlyExitExe;
+    String? alreadyRunningExe;
+    Directory? tmpDir;
+
+    if (Platform.isWindows) {
+      earlyExitExe = Platform.resolvedExecutable;
+    } else {
+      tmpDir = await Directory.systemTemp.createTemp('netpulse_sidecar_stub_');
+      addTearDown(() => tmpDir!.delete(recursive: true));
+
+      final failScript = File('${tmpDir.path}/exit_fail.sh');
+      await failScript.writeAsString(
+        '#!/bin/sh\necho \'{"event":"fatal","error_code":"startup_error"}\' >&2\nexit 7\n',
+      );
+      Process.runSync('chmod', ['+x', failScript.path]);
+      earlyExitExe = failScript.path;
+
+      final dupScript = File('${tmpDir.path}/exit_already_running.sh');
+      await dupScript.writeAsString(
+        '#!/bin/sh\necho \'{"event":"lock_error","error_code":"already_running"}\' >&2\nexit 3\n',
+      );
+      Process.runSync('chmod', ['+x', dupScript.path]);
+      alreadyRunningExe = dupScript.path;
+    }
+
+    final mgr = SidecarManager(executablePath: earlyExitExe);
     try {
       await mgr.start(readyTimeout: const Duration(seconds: 5));
       fail('expected early exit error');
     } catch (err) {
       expect(err.toString(), isNot(contains('No element')));
+      expect(err.toString(), isNot(contains('Broken pipe')));
       expect(err.toString(), contains('çıkış kodu'));
+    }
+
+    if (alreadyRunningExe != null) {
+      final dupMgr = SidecarManager(executablePath: alreadyRunningExe);
+      await expectLater(
+        () => dupMgr.start(readyTimeout: const Duration(seconds: 5)),
+        throwsA(
+          isA<SidecarAlreadyRunningException>()
+              .having((e) => e.message, 'message', contains('NetPulse zaten çalışıyor')),
+        ),
+      );
     }
   });
 

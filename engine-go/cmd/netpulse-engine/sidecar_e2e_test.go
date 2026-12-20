@@ -168,7 +168,10 @@ func TestSidecarEndToEndRealBinary(t *testing.T) {
 		t.Fatalf("/events status=%d body=%s", resp.StatusCode, string(body))
 	}
 
-	// POST /camera-audit/run MUST work from outside-repo cwd (embedded fingerprint_rules.json).
+	// POST /camera-audit/run from outside-repo cwd MUST either:
+	// - succeed with 200 and a valid CameraAuditReport (proving embedded fingerprint_rules.json works outside repo cwd), OR
+	// - fail closed with 400 ErrorResponse (reason: "no_on_link_scope") on virtual-only CI runners (e.g. Hyper-V VM)
+	//   where no physical on-link RFC1918/link-local IPv4 adapter exists (NEVER 500 file-not-found).
 	camReq, _ := http.NewRequest(http.MethodPost, baseURL+"/camera-audit/run", strings.NewReader(`{}`))
 	camReq.Header.Set("Authorization", "Bearer "+token)
 	camReq.Header.Set("Content-Type", "application/json")
@@ -178,7 +181,36 @@ func TestSidecarEndToEndRealBinary(t *testing.T) {
 	}
 	camBody, _ := io.ReadAll(camResp.Body)
 	_ = camResp.Body.Close()
-	if camResp.StatusCode != http.StatusOK {
+	switch camResp.StatusCode {
+	case http.StatusOK:
+		var camRep generated.CameraAuditReport
+		if err := json.Unmarshal(camBody, &camRep); err != nil {
+			t.Fatalf("decode POST /camera-audit/run 200 report: %v body=%s", err, string(camBody))
+		}
+		if camRep.Findings == nil {
+			t.Fatalf("expected non-nil findings slice in camera audit report: %+v", camRep)
+		}
+		for _, f := range camRep.Findings {
+			if f.CalibratedConfidence != nil {
+				t.Fatalf("calibrated_confidence must remain null, got %v", *f.CalibratedConfidence)
+			}
+		}
+	case http.StatusBadRequest:
+		var errRep generated.ErrorResponse
+		if err := json.Unmarshal(camBody, &errRep); err != nil {
+			t.Fatalf("decode POST /camera-audit/run 400 ErrorResponse: %v body=%s", err, string(camBody))
+		}
+		reason := ""
+		if errRep.Details != nil {
+			if v, ok := (*errRep.Details)["reason"].(string); ok {
+				reason = v
+			}
+		}
+		if errRep.Code != generated.BadRequest || reason != "no_on_link_scope" {
+			t.Fatalf("expected fail-closed 400 no_on_link_scope when no active on-link IPv4 interface exists, got status=400 body=%s", string(camBody))
+		}
+		t.Logf("POST /camera-audit/run failed closed as expected with 400 no_on_link_scope (no active non-virtual IPv4 on-link interface on runner)")
+	default:
 		t.Fatalf("POST /camera-audit/run from outside-repo cwd status=%d body=%s", camResp.StatusCode, string(camBody))
 	}
 

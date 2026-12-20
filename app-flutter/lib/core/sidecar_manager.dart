@@ -111,10 +111,18 @@ class SidecarManager {
       'token': token,
       'db_path': ?dbPath,
     });
-    proc.stdin.writeln(handshake);
-    await proc.stdin.flush();
+    // Prevent unhandled async Broken pipe errors on POSIX if the child exits
+    // before consuming stdin (e.g. instant exit code 3 already_running).
+    unawaited(proc.stdin.done.catchError((Object _) {}));
 
     try {
+      try {
+        proc.stdin.writeln(handshake);
+        await proc.stdin.flush();
+      } catch (_) {
+        // Child may have exited before reading stdin; inspect stdout/exitCode below.
+      }
+
       final firstLine = await proc.stdout
           .transform(utf8.decoder)
           .transform(const LineSplitter())
