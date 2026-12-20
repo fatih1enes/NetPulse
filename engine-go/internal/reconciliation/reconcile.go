@@ -20,6 +20,10 @@ var (
 	ErrSelfMerge = errors.New("cannot merge a device into itself")
 	// ErrDeviceNotFound is returned when source or target UUID does not exist.
 	ErrDeviceNotFound = errors.New("device not found")
+	// ErrAlreadyMerged is returned when attempting to merge a source device that was already merged.
+	ErrAlreadyMerged = errors.New("source device is already merged")
+	// ErrCrossNetworkMerge is returned when attempting to merge devices from different networks.
+	ErrCrossNetworkMerge = errors.New("cannot merge devices from different networks")
 
 	macCleanRe = regexp.MustCompile(`[^0-9A-Fa-f]`)
 )
@@ -98,6 +102,7 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 
 	// Strong identity 1: conflict-checked global unicast MAC.
 	var deviceID string
+	var matchedExistingGlobalMAC bool
 	if normMAC != "" && !isLAA {
 		var existingID string
 		err := tx.QueryRowContext(ctx,
@@ -109,33 +114,60 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 		if err == nil {
 			deviceID = existingID
 			outcome.MatchedBy = "global_mac"
+			matchedExistingGlobalMAC = true
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return outcome, err
+		}
+	}
+
+	// Strong identity 1b: stable per-SSID locally administered MAC within the same network_id.
+	// Prevents allocating duplicate UUIDs on every scan while preserving vendor=NULL and 7-day purge TTL.
+	if deviceID == "" && normMAC != "" && isLAA {
+		var existingID string
+		err := tx.QueryRowContext(ctx,
+			`SELECT device_id FROM devices
+			 WHERE network_id = ? AND primary_mac = ? AND mac_is_laa = 1 AND merged_into IS NULL
+			 LIMIT 1`,
+			obs.NetworkID, normMAC,
+		).Scan(&existingID)
+		if err == nil {
+			deviceID = existingID
+			outcome.MatchedBy = "laa_mac"
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return outcome, err
 		}
 	}
 
 	// Strong identity 2: conflict-checked SSDP UDN (if not already matched).
+	var upgradePrimaryToGlobal bool
 	if deviceID == "" && udn != "" {
 		var existingID string
 		var existingMAC sql.NullString
+		var existingLAA int
 		err := tx.QueryRowContext(ctx,
-			`SELECT device_id, primary_mac FROM devices
+			`SELECT device_id, primary_mac, mac_is_laa FROM devices
 			 WHERE network_id = ? AND ssdp_udn = ? AND merged_into IS NULL
 			 LIMIT 1`,
 			obs.NetworkID, udn,
-		).Scan(&existingID, &existingMAC)
+		).Scan(&existingID, &existingMAC, &existingLAA)
 		if err == nil {
-			if existingMAC.Valid && normMAC != "" && !isLAA && !strings.EqualFold(existingMAC.String, normMAC) {
-				// Conflicting global MAC claims same UDN -> treat as conflict, do not silently overwrite.
+			existingIsGlobal := existingMAC.Valid && existingMAC.String != "" && existingLAA == 0
+			if existingIsGlobal && normMAC != "" && !strings.EqualFold(existingMAC.String, normMAC) {
+				// Existing global-MAC device vs different MAC (global or LAA) claiming same UDN:
+				// treat as conflict and allocate a separate UUID without wiping existing vendor.
 				outcome.MACConflict = true
 			} else {
 				deviceID = existingID
 				outcome.MatchedBy = "ssdp_udn"
+				if normMAC != "" && !isLAA && !existingIsGlobal {
+					upgradePrimaryToGlobal = true
+				}
 			}
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return outcome, err
 		}
 	}
+	_ = matchedExistingGlobalMAC
 
 	// Detect IP collision with a DIFFERENT global MAC (same IP != same device).
 	if obs.IP != "" && normMAC != "" && !isLAA {
@@ -194,6 +226,8 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 		_, err = tx.ExecContext(ctx, `
 			UPDATE devices
 			SET status = 'online', missed_scans = 0, last_seen_at = ?,
+			    primary_mac = CASE WHEN ? = 1 THEN ? ELSE primary_mac END,
+			    mac_is_laa = CASE WHEN ? = 1 THEN 0 ELSE mac_is_laa END,
 			    hostname = COALESCE(?, hostname),
 			    vendor = CASE WHEN ? = 1 THEN NULL ELSE COALESCE(NULLIF(?, ''), vendor) END,
 			    mdns_name = COALESCE(?, mdns_name),
@@ -202,6 +236,8 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 			    ssdp_udn = COALESCE(?, ssdp_udn)
 			WHERE device_id = ?`,
 			nowStr,
+			boolToInt(upgradePrimaryToGlobal), nullIfEmpty(normMAC),
+			boolToInt(upgradePrimaryToGlobal),
 			nullIfEmpty(obs.Hostname), boolToInt(isLAA), strings.TrimSpace(vendor),
 			nullIfEmpty(obs.MDNSName), nullIfEmpty(obs.SSDPFriendlyName),
 			nullIfEmpty(obs.ONVIFModel), nullIfEmpty(udn),
@@ -264,20 +300,36 @@ func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID str
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Verify source exists.
-	var srcMerged sql.NullString
-	if err := tx.QueryRowContext(ctx, "SELECT merged_into FROM devices WHERE device_id = ?", sourceID).Scan(&srcMerged); err != nil {
+	// Verify source exists, is not already merged, and read metadata for carry-over.
+	var (
+		srcMerged     sql.NullString
+		srcNetworkID  string
+		srcCustomName sql.NullString
+		srcTrustState string
+		srcAlertsMute int
+	)
+	if err := tx.QueryRowContext(ctx,
+		"SELECT merged_into, network_id, custom_name, trust_state, alerts_muted FROM devices WHERE device_id = ?",
+		sourceID,
+	).Scan(&srcMerged, &srcNetworkID, &srcCustomName, &srcTrustState, &srcAlertsMute); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", fmt.Errorf("%w: source=%s", ErrDeviceNotFound, sourceID)
 		}
 		return "", err
 	}
+	if srcMerged.Valid && srcMerged.String != "" {
+		return "", fmt.Errorf("%w: source=%s merged_into=%s", ErrAlreadyMerged, sourceID, srcMerged.String)
+	}
 
 	// Verify target exists and resolve to root UUID if target itself was merged.
 	rootTargetID := targetID
+	var tgtNetworkID string
 	for depth := 0; depth < 16; depth++ {
 		var tgtMerged sql.NullString
-		if err := tx.QueryRowContext(ctx, "SELECT merged_into FROM devices WHERE device_id = ?", rootTargetID).Scan(&tgtMerged); err != nil {
+		if err := tx.QueryRowContext(ctx,
+			"SELECT merged_into, network_id FROM devices WHERE device_id = ?",
+			rootTargetID,
+		).Scan(&tgtMerged, &tgtNetworkID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return "", fmt.Errorf("%w: target=%s", ErrDeviceNotFound, rootTargetID)
 			}
@@ -290,6 +342,21 @@ func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID str
 	}
 	if rootTargetID == sourceID {
 		return "", ErrSelfMerge
+	}
+	if srcNetworkID != tgtNetworkID {
+		return "", fmt.Errorf("%w: source_net=%s target_net=%s", ErrCrossNetworkMerge, srcNetworkID, tgtNetworkID)
+	}
+
+	// Carry over custom_name, trust_state (when target is unknown), and alerts_muted to root target.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE devices
+		SET custom_name = COALESCE(NULLIF(custom_name, ''), ?),
+		    trust_state = CASE WHEN trust_state = 'unknown' AND ? IN ('known', 'ignored') THEN ? ELSE trust_state END,
+		    alerts_muted = CASE WHEN alerts_muted = 1 OR ? = 1 THEN 1 ELSE 0 END
+		WHERE device_id = ?`,
+		srcCustomName, srcTrustState, srcTrustState, srcAlertsMute, rootTargetID,
+	); err != nil {
+		return "", err
 	}
 
 	// Move addresses and observations from source (and any children pointing to source) to root target.
@@ -304,8 +371,32 @@ func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID str
 	if _, err := tx.ExecContext(ctx, "DELETE FROM device_addresses WHERE device_id = ?", sourceID); err != nil {
 		return "", err
 	}
+	// Ensure root target keeps at least one is_primary = 1 address if it holds any addresses.
+	var primaryCnt int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM device_addresses WHERE device_id = ? AND is_primary = 1",
+		rootTargetID,
+	).Scan(&primaryCnt); err == nil && primaryCnt == 0 {
+		_, _ = tx.ExecContext(ctx, `
+			UPDATE device_addresses SET is_primary = 1
+			WHERE id = (
+				SELECT id FROM device_addresses WHERE device_id = ? ORDER BY last_seen_at DESC, id DESC LIMIT 1
+			)`, rootTargetID)
+	}
 	if _, err := tx.ExecContext(ctx,
 		"UPDATE device_observations SET device_id = ? WHERE device_id = ?",
+		rootTargetID, sourceID,
+	); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE events SET device_id = ? WHERE device_id = ?",
+		rootTargetID, sourceID,
+	); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE camera_findings SET device_id = ? WHERE device_id = ?",
 		rootTargetID, sourceID,
 	); err != nil {
 		return "", err

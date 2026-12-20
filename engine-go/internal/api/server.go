@@ -465,8 +465,10 @@ func (s *Server) handleMergeDevices(w http.ResponseWriter, r *http.Request) {
 	rootID, err := reconciliation.MergeDevices(r.Context(), s.store, req.SourceDeviceId.String(), req.TargetDeviceId.String())
 	if err != nil {
 		switch {
-		case errors.Is(err, reconciliation.ErrSelfMerge):
+		case errors.Is(err, reconciliation.ErrSelfMerge), errors.Is(err, reconciliation.ErrCrossNetworkMerge):
 			writeAPIError(w, http.StatusBadRequest, generated.BadRequest, err.Error(), nil)
+		case errors.Is(err, reconciliation.ErrAlreadyMerged):
+			writeAPIError(w, http.StatusConflict, generated.Conflict, err.Error(), nil)
 		case errors.Is(err, reconciliation.ErrDeviceNotFound):
 			writeAPIError(w, http.StatusNotFound, generated.NotFound, err.Error(), nil)
 		default:
