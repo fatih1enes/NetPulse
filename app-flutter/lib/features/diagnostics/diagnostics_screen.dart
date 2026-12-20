@@ -251,6 +251,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   CancelToken? _cancelToken;
   Timer? _pollTimer;
   String? _statusMsg;
+  String? _statusKind;
   String? _error;
 
   @override
@@ -331,6 +332,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       _activity = null;
       _cancelToken = token;
       _statusMsg = null;
+      _statusKind = null;
       _error = null;
     });
     if (kind != null && kind != 'wol') {
@@ -349,14 +351,19 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     try {
       await action(token);
       if (mounted) {
-        final sec = (DateTime.now().difference(started).inMilliseconds / 1000.0)
-            .toStringAsFixed(1);
-        setState(() => _statusMsg = 'Tamamlandı ($sec sn).');
+        final elapsedMs = DateTime.now().difference(started).inMilliseconds;
+        setState(() {
+          _statusKind = kind;
+          _statusMsg = 'Tamamlandı (${formatElapsedDurationTr(elapsedMs)}).';
+        });
       }
     } catch (err) {
       if (mounted) {
         if (token.isCancelled) {
-          setState(() => _statusMsg = 'Kullanıcı tarafından durduruldu.');
+          setState(() {
+            _statusKind = kind;
+            _statusMsg = 'Kullanıcı tarafından durduruldu.';
+          });
         } else {
           setState(() => _error = formatUserFriendlyEngineError(err));
         }
@@ -442,11 +449,6 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(_error!, style: TextStyle(color: scheme.error)),
-            ),
-          if (_statusMsg != null && !_running)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
             ),
           if (_running && _activeKind != null && _activeKind != 'wol')
             Padding(
@@ -553,6 +555,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: const Text('Ping Başlat'),
                       ),
                     ),
+                    if (!_running && _statusKind == 'ping' && _statusMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
+                    ],
                     if (_pingRep != null) ...[
                       const SizedBox(height: 12),
                       Card(
@@ -586,8 +592,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     : _pingRep!.jitterMs!.toStringAsFixed(2),
                               ),
                               InfoRow(
-                                label: 'jitter_formula',
-                                value: _pingRep!.jitterFormula,
+                                label: 'Gecikme sapması (jitter)',
+                                value:
+                                    'Ardışık başarılı yanıtlar arasındaki ortalama fark (${_pingRep!.jitterFormula})',
                               ),
                               InfoRow(label: 'Not', value: _pingRep!.notice),
                             ],
@@ -671,6 +678,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: const Text('Traceroute Başlat'),
                       ),
                     ),
+                    if (!_running && _statusKind == 'traceroute' && _statusMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
+                    ],
                     if (_trRep != null) ...[
                       const SizedBox(height: 12),
                       Card(
@@ -800,6 +811,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: const Text('DNS Testi Çalıştır'),
                       ),
                     ),
+                    if (!_running && _statusKind == 'dns' && _statusMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
+                    ],
                     if (_dnsRep != null) ...[
                       const SizedBox(height: 12),
                       Card(
@@ -861,7 +876,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _psTarget,
-                      onChanged: (_) => _psEdited = true,
+                      onChanged: (_) => setState(() {
+                        _psEdited = true;
+                        _psExternal = false;
+                      }),
                       decoration: InputDecoration(
                         labelText: 'Hedef IP',
                         hintText: activeGateway ?? 'Ör. yerel ağ hedef IP adresi',
@@ -989,6 +1007,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: const Text('Port Taraması Başlat'),
                       ),
                     ),
+                    if (!_running && _statusKind == 'portscan' && _statusMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
+                    ],
                     if (_psRep != null) ...[
                       const SizedBox(height: 12),
                       Card(
@@ -1157,6 +1179,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: const Text('WoL Magic Packet Gönder'),
                       ),
                     ),
+                    if (!_running && _statusKind == 'wol' && _statusMsg != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_statusMsg!, style: Theme.of(context).textTheme.bodySmall),
+                    ],
                     if (_wolRep != null) ...[
                       const SizedBox(height: 12),
                       Card(

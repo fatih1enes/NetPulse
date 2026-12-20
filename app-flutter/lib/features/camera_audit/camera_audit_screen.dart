@@ -72,9 +72,10 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         cancelToken: token,
       );
       if (mounted) {
-        final sec = (DateTime.now().difference(started).inMilliseconds / 1000.0)
-            .toStringAsFixed(1);
-        setState(() => _statusMsg = 'Tamamlandı ($sec sn).');
+        final elapsedMs = DateTime.now().difference(started).inMilliseconds;
+        setState(
+          () => _statusMsg = 'Tamamlandı (${formatElapsedDurationTr(elapsedMs)}).',
+        );
       }
     } catch (err) {
       if (mounted) {
@@ -284,10 +285,12 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
           const SizedBox(height: 8),
           Card(
             color: scheme.tertiaryContainer,
-            child: const Padding(
-              padding: EdgeInsets.all(14),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
               child: Text(
-                'İstemci izolasyonu tespit edildi. Aynı Wi-Fi ağındaki cihazlar gizlenebilir: 0 cihaz bulundu ≠ ağ boş.',
+                state.activeNetworkDevices.length > 1
+                    ? 'Çoklu yayın (mDNS/SSDP) yanıtı sınırlı olabilir; ağda cihazlar görünüyor ancak yayın keşfi kısıtlı olabilir (0 bulgu ≠ ağ boş).'
+                    : 'İstemci izolasyonu tespit edildi. Aynı Wi-Fi ağındaki cihazlar gizlenebilir: 0 cihaz bulundu ≠ ağ boş.',
               ),
             ),
           ),

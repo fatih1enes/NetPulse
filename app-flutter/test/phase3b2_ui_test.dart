@@ -10,6 +10,7 @@ import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/diagnostics/diagnostics_screen.dart';
 import 'package:netpulse_app/features/events/events_screen.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/shared/widgets/live_activity_card.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding_risk_level.dart';
@@ -1003,5 +1004,130 @@ void main() {
     expect(find.text('[#1] Yeni bilinmeyen cihaz görüldü'), findsOneWidget);
     expect(find.textContaining('New unknown device'), findsNothing);
     expect(find.textContaining('new_unknown_device'), findsOneWidget);
+  });
+
+  testWidgets('Events shows IP/Vendor/LAA details, groups bulk new_unknown_device, and CameraAudit avoids false isolation on multi-device network',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    expect(formatElapsedDurationTr(40), '<0.1 sn');
+    expect(formatElapsedDurationTr(1250), '1.3 sn');
+
+    final t = DateTime.utc(2026, 12, 20, 9);
+    // 1. Single new_unknown_device with details + 4 consecutive ones grouped
+    final events = <EventEnvelope>[
+      EventEnvelope(
+        eventId: '10000000-0000-4000-8000-000000000001',
+        seq: 1,
+        dedupKey: 'k1',
+        networkId: 'net_1',
+        deviceId: null,
+        eventType: EventType.newUnknownDevice,
+        severity: EventSeverity.warning,
+        summary: 'New unknown device observed on LAN',
+        details: const {'ip': '192.168.10.20', 'vendor': 'ExampleCorp', 'randomized_mac': false},
+        observedAt: t,
+      ),
+      EventEnvelope(
+        eventId: '10000000-0000-4000-8000-000000000002',
+        seq: 2,
+        dedupKey: 'k2',
+        networkId: 'net_1',
+        deviceId: null,
+        eventType: EventType.newUnknownDevice,
+        severity: EventSeverity.warning,
+        summary: 'New unknown device observed on LAN',
+        details: const {'ip': '192.168.10.21', 'randomized_mac': true},
+        observedAt: t,
+      ),
+      EventEnvelope(
+        eventId: '10000000-0000-4000-8000-000000000003',
+        seq: 3,
+        dedupKey: 'k3',
+        networkId: 'net_1',
+        deviceId: null,
+        eventType: EventType.newUnknownDevice,
+        severity: EventSeverity.warning,
+        summary: 'New unknown device observed on LAN',
+        details: const {'ip': '192.168.10.22', 'vendor': 'AcmeNet', 'randomized_mac': false},
+        observedAt: t,
+      ),
+    ];
+    await tester.pumpWidget(_wrap('/events', _FullFakeController(_baseState().copyWith(events: events))));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Yeni bilinmeyen cihaz görüldü (3 cihaz)'), findsOneWidget);
+    await tester.tap(find.textContaining('Yeni bilinmeyen cihaz görüldü (3 cihaz)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('192.168.10.20 · ExampleCorp'), findsOneWidget);
+    expect(find.textContaining('192.168.10.21 · Rastgele/LAA MAC'), findsOneWidget);
+
+    // 2. CameraAudit with >1 devices on active network does not show false isolation banner
+    final base = _baseState();
+    final net = NetworkProfile(
+      networkId: 'net_uni',
+      connectionType: NetworkProfileConnectionType.wifi,
+      ssidHmac: 'h',
+      identityConfidence: NetworkProfileIdentityConfidence.high,
+      interfaceGuid: '{g}',
+      subnet: '10.20.0.0/22',
+      gatewayIp: '10.20.0.1',
+      gatewayIpv6: null,
+      approvedGatewayMacBaseline: null,
+      currentGatewayMac: null,
+      wifiSsidAccess: AccessState.granted,
+      firstSeenAt: t,
+      lastSeenAt: t,
+    );
+    Device mkDev(String id, String ip) => Device(
+          deviceId: id,
+          mergedInto: null,
+          trustState: TrustState.unknown,
+          addresses: [
+            DeviceAddress(
+              ip: ip,
+              family: DeviceAddressFamily.ipv4,
+              scope: DeviceAddressScope.onLink,
+              mac: null,
+              macSource: null,
+              isPrimary: true,
+            ),
+          ],
+          identity: base.devices.first.identity,
+          classification: base.devices.first.classification,
+          services: const [],
+          openPorts: const [],
+          latestMeasurement: null,
+          status: DeviceStatus.online,
+          firstSeenAt: t,
+          lastSeenAt: t,
+        );
+    final camCtrl = _FullFakeController(
+      base.copyWith(
+        health: const HealthStatus(
+          status: HealthStatusStatus.ok,
+          engineVersion: '0.2.0',
+          currentNetworkId: 'net_uni',
+          latestSeq: 1,
+        ),
+        networks: [net],
+        devices: [
+          mkDev('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '10.20.0.1'),
+          mkDev('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '10.20.0.2'),
+        ],
+        cameraAudit: CameraAuditReport(
+          snapshotSeq: 1,
+          networkId: 'net_uni',
+          clientIsolationDetected: true,
+          findings: const [],
+          evaluatedAt: t,
+        ),
+      ),
+    );
+    await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _wrap('/camera-audit', camCtrl)));
+    await tester.pumpAndSettle();
+    expect(find.text('İstemci izolasyonu tespit edildi.'), findsNothing);
+    expect(find.textContaining('Çoklu yayın (mDNS/SSDP) yanıtı sınırlı olabilir'), findsOneWidget);
   });
 }

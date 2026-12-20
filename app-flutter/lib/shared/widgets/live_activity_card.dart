@@ -2,6 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 
+String formatElapsedDurationTr(int ms) {
+  if (ms < 100) return '<0.1 sn';
+  return '${(ms / 1000.0).toStringAsFixed(1)} sn';
+}
+
 String formatDurationRangeTr(int minMs, int maxMs) {
   final lo = (minMs / 1000.0).clamp(0.5, 36000.0);
   final hi = (maxMs / 1000.0).clamp(lo, 72000.0);
@@ -130,7 +135,7 @@ class LiveActivityCard extends StatelessWidget {
     final total = p?.total ?? 0;
     final completed = p?.completed ?? 0;
     final ratio = total > 0 ? (completed / total).clamp(0.0, 1.0).toDouble() : null;
-    final elapsedSec = ((p?.elapsedMs ?? 0) / 1000.0).toStringAsFixed(1);
+    final elapsedSec = formatElapsedDurationTr(p?.elapsedMs ?? 0);
     final stageText = p != null ? _activityStageLabelTr(p.stage) : fallbackStage;
     final items = p?.liveItems ?? const <String>[];
     final shownItems = items.length > 5 ? items.sublist(items.length - 5) : items;
@@ -166,7 +171,7 @@ class LiveActivityCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               '${total > 0 ? '$completed/$total · ' : ''}'
-              'Geçen: $elapsedSec sn · Tahmini: $estimatedLabel'
+              'Geçen: $elapsedSec · Tahmini: $estimatedLabel'
               '${p != null && p.found > 0 ? ' · Bulunan: ${p.found}' : ''}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
