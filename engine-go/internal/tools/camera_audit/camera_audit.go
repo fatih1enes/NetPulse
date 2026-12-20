@@ -10,6 +10,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"netpulse/engine/internal/discovery"
@@ -69,6 +71,7 @@ type Options struct {
 	SSRFPolicy           discovery.SSRFPolicy
 	Timeout              time.Duration
 	InterTargetDelay     time.Duration
+	Concurrency          int      // Bounded target worker pool (default 6, capped at 24)
 	Layers               []string // Optional subset: mdns, ssdp, onvif, port_probe, http_rtsp_banner; empty=all
 	MutedFingerprintKeys map[string]bool
 	ObservedOtherDevices int // Used to flag client_isolation_detected when 0 on LAN.
@@ -128,136 +131,205 @@ func AuditTargets(ctx context.Context, engine *fingerprint.RuleEngine, targets [
 			opts.OnProgress("preparing", 0, totalSteps, 0, fmt.Sprintf("%d hedef, katmanlar: %s", len(targets), strings.Join(activeLayers, ", ")))
 		}
 	}
+
+	if len(targets) == 0 {
+		return rep, ctx.Err()
+	}
+
+	workers := opts.Concurrency
+	if workers <= 0 {
+		workers = 6
+	}
+	if workers > 24 {
+		workers = 24
+	}
+	if workers > len(targets) {
+		workers = len(targets)
+	}
+
+	enableBanner := layerEnabled(opts.Layers, "http_rtsp_banner")
+	enableMDNS := layerEnabled(opts.Layers, "mdns")
+	enableSSDP := layerEnabled(opts.Layers, "ssdp")
+	enableONVIF := layerEnabled(opts.Layers, "onvif")
+	enablePortProbe := layerEnabled(opts.Layers, "port_probe")
+
+	findings := make([]Finding, len(targets))
+	completedFlags := make([]bool, len(targets))
+
+	var mu sync.Mutex
+	completed := 0
 	candidates := 0
+	var lastEmitNs atomic.Int64
+
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+
 	for idx, t := range targets {
-		if err := ctx.Err(); err != nil {
-			return rep, err
+		if ctx.Err() != nil {
+			break
 		}
 		if idx > 0 && opts.InterTargetDelay > 0 {
 			timer := time.NewTimer(opts.InterTargetDelay)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
-				return rep, ctx.Err()
+				break
 			case <-timer.C:
 			}
+			if ctx.Err() != nil {
+				break
+			}
 		}
-		openPorts := make([]int, 0)
-		if layerEnabled(opts.Layers, "port_probe") {
-			openPorts = append(openPorts, t.ExtraOpenPorts...)
-		}
-		var headers fingerprint.HeaderSet
-		var rtspStatus *int
 
-		enableBanner := layerEnabled(opts.Layers, "http_rtsp_banner")
-		enableMDNS := layerEnabled(opts.Layers, "mdns")
-		enableSSDP := layerEnabled(opts.Layers, "ssdp")
-		enableONVIF := layerEnabled(opts.Layers, "onvif")
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, target Target) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if ctx.Err() != nil {
+				return
+			}
 
-		// Probe RTSP OPTIONS strictly without credentials or brute-force attempts.
-		if enableBanner {
-			for _, port := range t.RTSPPorts {
-				if ctx.Err() != nil {
-					return rep, ctx.Err()
-				}
-				urlStr := fmt.Sprintf("http://%s:%d/", t.IP.String(), port)
-				if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
-					continue
-				}
-				st, srvHdr, authHdr, ok := probeRTSPOptions(ctx, t.IP, port, timeout)
-				if ok {
-					openPorts = append(openPorts, port)
-					stCopy := st
-					rtspStatus = &stCopy
-					if headers.RTSPServer == "" {
-						headers.RTSPServer = srvHdr
+			openPorts := make([]int, 0)
+			if enablePortProbe {
+				openPorts = append(openPorts, target.ExtraOpenPorts...)
+			}
+			var headers fingerprint.HeaderSet
+			var rtspStatus *int
+
+			// Probe RTSP OPTIONS strictly without credentials or brute-force attempts.
+			if enableBanner {
+				for _, port := range target.RTSPPorts {
+					if ctx.Err() != nil {
+						return
 					}
-					if headers.RTSPWWWAuthenticate == "" {
-						headers.RTSPWWWAuthenticate = authHdr
+					urlStr := fmt.Sprintf("http://%s:%d/", target.IP.String(), port)
+					if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
+						continue
+					}
+					st, srvHdr, authHdr, ok := probeRTSPOptions(ctx, target.IP, port, timeout)
+					if ok {
+						openPorts = append(openPorts, port)
+						stCopy := st
+						rtspStatus = &stCopy
+						if headers.RTSPServer == "" {
+							headers.RTSPServer = srvHdr
+						}
+						if headers.RTSPWWWAuthenticate == "" {
+							headers.RTSPWWWAuthenticate = authHdr
+						}
+					}
+				}
+
+				// Probe HTTP HEAD/GET headers ONLY (response body is intentionally discarded).
+				for _, port := range target.HTTPPorts {
+					if ctx.Err() != nil {
+						return
+					}
+					urlStr := fmt.Sprintf("http://%s:%d/", target.IP.String(), port)
+					if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
+						continue
+					}
+					srvHdr, authHdr, ok := probeHTTPHeadersOnly(ctx, opts.SSRFPolicy, urlStr, timeout)
+					if ok {
+						openPorts = append(openPorts, port)
+						if headers.HTTPServer == "" {
+							headers.HTTPServer = srvHdr
+						}
+						if headers.HTTPWWWAuthenticate == "" {
+							headers.HTTPWWWAuthenticate = authHdr
+						}
 					}
 				}
 			}
 
-			// Probe HTTP HEAD/GET headers ONLY (response body is intentionally discarded).
-			for _, port := range t.HTTPPorts {
-				if ctx.Err() != nil {
-					return rep, ctx.Err()
-				}
-				urlStr := fmt.Sprintf("http://%s:%d/", t.IP.String(), port)
-				if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
-					continue
-				}
-				srvHdr, authHdr, ok := probeHTTPHeadersOnly(ctx, opts.SSRFPolicy, urlStr, timeout)
-				if ok {
-					openPorts = append(openPorts, port)
-					if headers.HTTPServer == "" {
-						headers.HTTPServer = srvHdr
-					}
-					if headers.HTTPWWWAuthenticate == "" {
-						headers.HTTPWWWAuthenticate = authHdr
-					}
-				}
+			if ctx.Err() != nil {
+				return
 			}
-		}
 
-		var mdnsSvcs []string
-		if enableMDNS {
-			mdnsSvcs = t.MDNSServices
-		}
-		var ssdpText string
-		if enableSSDP {
-			ssdpText = t.SSDPDeclaredText
-		}
-		var onvifMatch bool
-		var onvifScopes []string
-		if enableONVIF {
-			onvifMatch = t.ONVIFProbeMatch
-			onvifScopes = t.ONVIFScopes
-		}
+			var mdnsSvcs []string
+			if enableMDNS {
+				mdnsSvcs = target.MDNSServices
+			}
+			var ssdpText string
+			if enableSSDP {
+				ssdpText = target.SSDPDeclaredText
+			}
+			var onvifMatch bool
+			var onvifScopes []string
+			if enableONVIF {
+				onvifMatch = target.ONVIFProbeMatch
+				onvifScopes = target.ONVIFScopes
+			}
 
-		eval := engine.Evaluate(fingerprint.EvaluationInput{
-			Vendor:          t.Vendor,
-			TrustState:      t.TrustState,
-			OpenPorts:       openPorts,
-			ONVIFProbeMatch: onvifMatch,
-			RTSPStatus:      rtspStatus,
-			Headers:         headers,
-			MDNSServices:    mdnsSvcs,
-			SSDPText:        ssdpText,
-			ONVIFScopes:     onvifScopes,
-		})
+			eval := engine.Evaluate(fingerprint.EvaluationInput{
+				Vendor:          target.Vendor,
+				TrustState:      target.TrustState,
+				OpenPorts:       openPorts,
+				ONVIFProbeMatch: onvifMatch,
+				RTSPStatus:      rtspStatus,
+				Headers:         headers,
+				MDNSServices:    mdnsSvcs,
+				SSDPText:        ssdpText,
+				ONVIFScopes:     onvifScopes,
+			})
 
-		fpKey := FingerprintKey("lan", t.IP.String())
-		emits := eval.EmitsCameraEvent
-		suppressed := false
-		if t.DeviceID == nil && opts.MutedFingerprintKeys != nil && opts.MutedFingerprintKeys[fpKey] {
-			emits = false
-			suppressed = true
-		}
+			fpKey := FingerprintKey("lan", target.IP.String())
+			emits := eval.EmitsCameraEvent
+			suppressed := false
+			if target.DeviceID == nil && opts.MutedFingerprintKeys != nil && opts.MutedFingerprintKeys[fpKey] {
+				emits = false
+				suppressed = true
+			}
 
-		if eval.RiskLevel == "medium" || eval.RiskLevel == "high" {
-			candidates++
+			findings[i] = Finding{
+				SourceLayer:             "lan",
+				RiskLevel:               eval.RiskLevel,
+				Category:                eval.Category,
+				HeuristicScore:          eval.HeuristicScore,
+				CalibratedConfidence:    nil, // Always nil until real labeled set passes
+				DeviceID:                target.DeviceID,
+				FingerprintKey:          fpKey,
+				IP:                      target.IP.String(),
+				MAC:                     target.MAC,
+				MACSource:               target.MACSource,
+				Evidence:                eval.Evidence,
+				EmitsCameraEvent:        emits,
+				SuppressedByMuteKey:     suppressed,
+				ClientIsolationDetected: clientIsolation,
+				FalsePositiveWatchNote:  eval.FalsePositiveWatchNote,
+			}
+
+			mu.Lock()
+			completedFlags[i] = true
+			completed++
+			isCandidate := eval.RiskLevel == "medium" || eval.RiskLevel == "high"
+			if isCandidate {
+				candidates++
+			}
+			cDone, cTotal, cFound := completed, totalSteps, candidates
+			nowNs := time.Now().UnixNano()
+			shouldEmit := opts.OnProgress != nil && (isCandidate || cDone == cTotal || nowNs-lastEmitNs.Load() >= int64(100*time.Millisecond))
+			if shouldEmit {
+				lastEmitNs.Store(nowNs)
+			}
+			mu.Unlock()
+
+			if shouldEmit {
+				opts.OnProgress("auditing", cDone, cTotal, cFound, fmt.Sprintf("%s: risk=%s", target.IP.String(), eval.RiskLevel))
+			}
+		}(idx, t)
+	}
+
+	wg.Wait()
+
+	for i, done := range completedFlags {
+		if done {
+			rep.Findings = append(rep.Findings, findings[i])
 		}
-		if opts.OnProgress != nil {
-			opts.OnProgress("auditing", idx+1, totalSteps, candidates, fmt.Sprintf("%s: risk=%s", t.IP.String(), eval.RiskLevel))
-		}
-		rep.Findings = append(rep.Findings, Finding{
-			SourceLayer:             "lan",
-			RiskLevel:               eval.RiskLevel,
-			Category:                eval.Category,
-			HeuristicScore:          eval.HeuristicScore,
-			CalibratedConfidence:    nil, // Always nil until real labeled set passes
-			DeviceID:                t.DeviceID,
-			FingerprintKey:          fpKey,
-			IP:                      t.IP.String(),
-			MAC:                     t.MAC,
-			MACSource:               t.MACSource,
-			Evidence:                eval.Evidence,
-			EmitsCameraEvent:        emits,
-			SuppressedByMuteKey:     suppressed,
-			ClientIsolationDetected: clientIsolation,
-			FalsePositiveWatchNote:  eval.FalsePositiveWatchNote,
-		})
+	}
+	if err := ctx.Err(); err != nil {
+		return rep, err
 	}
 	return rep, nil
 }

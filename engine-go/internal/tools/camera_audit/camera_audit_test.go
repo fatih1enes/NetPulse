@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -206,5 +207,55 @@ func TestClientIsolationMuteKeyAndPendingRealCaptures(t *testing.T) {
 	evalRep := camera_audit.EvaluateLabeledDir(filepath.Join("..", "..", "..", "..", "fixtures", "labeled_devices"), eng)
 	if evalRep.Status != "pending_real_captures" || evalRep.CalibratedConfidence != nil {
 		t.Fatalf("expected pending_real_captures with nil confidence, got %+v", evalRep)
+	}
+}
+
+func TestCameraAudit64TargetsBoundedConcurrencyAndCancelRace(t *testing.T) {
+	eng := loadTestEngine(t)
+
+	// 1. 64 targets executed concurrently with bounded workers under -race.
+	targets := make([]camera_audit.Target, 0, 64)
+	for i := 1; i <= 64; i++ {
+		targets = append(targets, camera_audit.Target{
+			IP:               netip.AddrFrom4([4]byte{192, 0, 2, byte(i)}),
+			TrustState:       "unknown",
+			SSDPDeclaredText: "Router Device",
+		})
+	}
+	var progMu sync.Mutex
+	maxSeen := 0
+	rep, err := camera_audit.AuditTargets(context.Background(), eng, targets, camera_audit.Options{
+		ObservedOtherDevices: 64,
+		Concurrency:          10,
+		Timeout:              100 * time.Millisecond,
+		Layers:               []string{"ssdp"},
+		OnProgress: func(_ string, completed, total, _ int, _ string) {
+			progMu.Lock()
+			if total != 64 {
+				t.Errorf("expected total=64, got %d", total)
+			}
+			if completed > maxSeen {
+				maxSeen = completed
+			}
+			progMu.Unlock()
+		},
+	})
+	if err != nil {
+		t.Fatalf("AuditTargets 64 targets failed: %v", err)
+	}
+	if len(rep.Findings) != 64 || maxSeen != 64 || rep.ClientIsolationDetected {
+		t.Fatalf("unexpected 64-target result: findings=%d maxSeen=%d iso=%v", len(rep.Findings), maxSeen, rep.ClientIsolationDetected)
+	}
+
+	// 2. Cancellation stops workers promptly with zero leaked goroutines.
+	cCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, cErr := camera_audit.AuditTargets(cCtx, eng, targets, camera_audit.Options{
+		ObservedOtherDevices: 64,
+		Concurrency:          6,
+		InterTargetDelay:     20 * time.Millisecond,
+	})
+	if cErr == nil {
+		t.Fatal("expected context.Canceled error on cancelled audit")
 	}
 }

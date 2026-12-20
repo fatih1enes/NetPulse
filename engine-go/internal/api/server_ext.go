@@ -619,16 +619,19 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	auditTimeout := 1500 * time.Millisecond
-	interDelay := 10 * time.Millisecond
+	auditTimeout := 400 * time.Millisecond
+	interDelay := 5 * time.Millisecond
+	concurrency := 10
 	if req.RateProfile != nil {
 		switch *req.RateProfile {
 		case generated.Gentle:
-			auditTimeout = 1200 * time.Millisecond
-			interDelay = 40 * time.Millisecond
+			auditTimeout = 450 * time.Millisecond
+			interDelay = 15 * time.Millisecond
+			concurrency = 6
 		case generated.FastLan:
-			auditTimeout = 1000 * time.Millisecond
+			auditTimeout = 350 * time.Millisecond
 			interDelay = 0
+			concurrency = 18
 		}
 	}
 	var layers []string
@@ -653,6 +656,7 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		},
 		Timeout:              auditTimeout,
 		InterTargetDelay:     interDelay,
+		Concurrency:          concurrency,
 		Layers:               layers,
 		MutedFingerprintKeys: muted,
 		ObservedOtherDevices: observedDevices,
@@ -666,7 +670,8 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 			totalSteps = 5
 		}
 	}
-	actCtx, _, finish := s.activity.begin(r.Context(), generated.CameraAudit, "preparing", totalSteps, 500, int64(totalSteps)*int64(auditTimeout/time.Millisecond)+1000)
+	estMaxMs := int64(500) + (int64(totalSteps)*6*int64(auditTimeout/time.Millisecond))/int64(concurrency) + 1000
+	actCtx, _, finish := s.activity.begin(r.Context(), generated.CameraAudit, "preparing", totalSteps, 500, estMaxMs)
 	auditRep, err := s.tools.RunCameraAudit(actCtx, targets, opts)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || actCtx.Err() != nil {
