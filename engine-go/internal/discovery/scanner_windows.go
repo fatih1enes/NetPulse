@@ -494,6 +494,20 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 		return hosts[i].IP < hosts[j].IP
 	})
 
+	// 5. Bounded, parallel, ctx-cancellable enrichment (rDNS, NBNS, mDNS, SSDP+XML, ONVIF).
+	// Failures are non-fatal and never discard discovered neighbors.
+	if !cancelled && ctx.Err() == nil && len(hosts) > 0 {
+		ifaceName := ""
+		if primary != nil {
+			ifaceName = primary.FriendlyName
+		}
+		_ = EnrichHosts(ctx, hosts, EnrichOptions{
+			InterfaceName:  ifaceName,
+			RateProfile:    plan.RateConfig.Profile,
+			OnLinkPrefixes: onLinkPrefixes,
+		})
+	}
+
 	finalStage := StageCompleted
 	if cancelled || ctx.Err() != nil {
 		cancelled = true

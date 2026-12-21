@@ -95,18 +95,45 @@ type AdapterInfo struct {
 	ExclusionReason string       `json:"exclusion_reason,omitempty"`
 }
 
+// ServiceInfo describes a discovered LAN service attached to a host observation.
+type ServiceInfo struct {
+	Protocol    string  `json:"protocol"` // mdns, ssdp, onvif_ws_discovery, rtsp, http
+	ServiceType string  `json:"service_type"`
+	Port        int     `json:"port"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// OpenPortInfo describes a verified open port attached to a host observation.
+type OpenPortInfo struct {
+	Port        int     `json:"port"`
+	Transport   string  `json:"transport"` // tcp, udp
+	ServiceHint *string `json:"service_hint,omitempty"`
+	Banner      *string `json:"banner,omitempty"`
+}
+
 // DiscoveredHost represents a single real discovered neighbor or responsive host.
 type DiscoveredHost struct {
-	IP             string   `json:"ip"`
-	Family         string   `json:"family"`
-	Scope          string   `json:"scope"`
-	InterfaceIndex uint32   `json:"interface_index"`
-	MAC            *string  `json:"mac"`
-	MACSource      *string  `json:"mac_source"`
-	Source         string   `json:"source"` // icmp_echo, tcp_probe, arp_neighbor, ndp_neighbor, gateway
-	RTTMs          *float64 `json:"rtt_ms"`
-	Responded      bool     `json:"responded"`
-	IsGateway      bool     `json:"is_gateway"`
+	IP               string         `json:"ip"`
+	Family           string         `json:"family"`
+	Scope            string         `json:"scope"`
+	InterfaceIndex   uint32         `json:"interface_index"`
+	MAC              *string        `json:"mac"`
+	MACSource        *string        `json:"mac_source"`
+	Source           string         `json:"source"` // icmp_echo, tcp_probe, arp_neighbor, ndp_neighbor, gateway
+	RTTMs            *float64       `json:"rtt_ms"`
+	Responded        bool           `json:"responded"`
+	IsGateway        bool           `json:"is_gateway"`
+	Hostname         *string        `json:"hostname,omitempty"`
+	MDNSName         *string        `json:"mdns_name,omitempty"`
+	MDNSServices     []string       `json:"mdns_services,omitempty"`
+	SSDPFriendlyName *string        `json:"ssdp_friendly_name,omitempty"`
+	SSDPDeclaredText *string        `json:"ssdp_declared_text,omitempty"`
+	SSDPUDN          *string        `json:"ssdp_udn,omitempty"`
+	ONVIFModel       *string        `json:"onvif_model,omitempty"`
+	ONVIFProbeMatch  bool           `json:"onvif_probe_match,omitempty"`
+	ONVIFScopes      []string       `json:"onvif_scopes,omitempty"`
+	Services         []ServiceInfo  `json:"services,omitempty"`
+	OpenPorts        []OpenPortInfo `json:"open_ports,omitempty"`
 }
 
 // WlanAccessReport captures Windows 24H2+ passive WLAN permission status (S-04).
