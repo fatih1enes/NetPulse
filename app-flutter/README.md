@@ -1,5 +1,5 @@
 # NetPulse Flutter Client
 
-Bu dizin NetPulse'ın masaüstü ve ortak UI istemcisini içerir.
+This directory contains the NetPulse desktop (and upcoming Android Mode A) Flutter client.
 
-Kurulum, derleme ve kullanım bilgileri için kök dizindeki [`README.md`](../README.md) dosyasına bakın.
+See the root [`README.md`](../README.md) ([Türkçe](../README.tr.md)) for installation, build, and verification instructions.

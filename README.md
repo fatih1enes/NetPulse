@@ -1,116 +1,156 @@
 # NetPulse
 
+**English** | [Türkçe](README.tr.md)
+
 [![CI Tier 1 - Fast PR Gate](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-fast-pr.yml/badge.svg)](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-fast-pr.yml)
 [![CI Tier 2 - Windows Gate](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml/badge.svg)](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-Yerel öncelikli (local-first) LAN cihaz keşfi, ağ teşhisi ve Katman 1 kamera/ortam güvenliği denetim aracı. Tüm veriler yalnızca kullanıcının kendi cihazında tutulur; bulut hesabı veya telemetri yoktur.
+**Local-first, zero-cloud, zero-driver LAN device discovery, network diagnostics, and evidence-based Layer-1 camera auditing.**
 
-> `ci-android-gate.yml` (Android derleme kapısı) sonraki Android geliştirme aşaması, `oui-refresh.yml` (IEEE OUI veritabanı güncellemesi) ise haftalık / elle tetiklenen bakım akışı kapsamındadır.
+All data stays strictly on your own machine in a local SQLite database — no cloud account, no telemetry, no Npcap kernel driver, and no Nmap dependency.
 
-## Ne Yapar?
-- **Kademeli ve güvenli LAN keşfi:** IPv4/IPv6 komşu tablosu (`GetIpNetTable2` / `SendARP`), ICMP/TCP yoklamaları ve IEEE 36/28/24-bit OUI eşleştirmesi ile cihaz envanteri oluşturur. `/24` üstü ağlarda açık onay, `/20+` veya `fast_lan` taramalarında ikinci risk onayı ister; `passive_only`, `own_24`, `sample`, `full` (üst sınır `/16`) ve `custom_cidr` modları ile hız profilleri (`gentle`, `balanced`, `fast_lan`) sunar.
-- **Ağ teşhis merkezi:** Canlı ilerleme ve iptal destekli Ping, Traceroute (`icmp_ttl`), DNS & DNSSEC (`DO=1` + negatif `SERVFAIL` testi), aktif yerel arayüz önekleriyle sınırlı TCP port tarama ve yalnızca alt ağ yönlendirilmiş yayın kullanan Wake-on-LAN araçları.
-- **Katman 1 (LAN) kamera denetimi (`v1.0.0` kapsamı):** `v1.0.0` masaüstü sidecar sürümünde aktif olarak yalnızca **`http_rtsp_banner`** (HTTP/RTSP yanıt başlıkları — gövde okunmaz, parola denenmez) katmanı ve IEEE OUI / kural motoru değerlendirmesi çalıştırılır; `mdns`, `ssdp`, `onvif` ve `port_probe` katmanlarının sidecar kamera denetimine bağlanması `v1.1` kapsamındadır.
-- **Yerel olay akışı ve gizlilik araçları:** Monoton `seq` + `snapshot_seq` destekli SSE olay akışı, saklama süresi önizlemesi, tek çağrılık JSON dışa aktarma ve WAL truncate temizleme.
+> `ci-android-gate.yml` guards upcoming Android Track B builds, and `oui-refresh.yml` handles weekly / manual IEEE OUI database verification.
 
-## Ne Yapmaz / Bilinen Sınırlar
-- **Harici RF/SDR donanımı yoktur:** ESP32, nRF24, CC1101, HackRF veya harici dongle kullanılmaz.
-- **Parola / kimlik doğrulama denemesi yapılmaz:** Brute-force, varsayılan parola denemesi veya yetkisiz erişim girişimi kapsam dışıdır.
-- **Çevrimdışı / SD kartlı kameraları tespit edemez:** Ağa bağlı olmayan cihazlar LAN veya protokol taramasıyla görülemez.
-- **Kalibrasyonsuz güven yüzdesi üretilmez:** Gerçek etiketli cihaz değerlendirme seti tamamlanana kadar `calibrated_confidence` alanı `null` kalır; sezgisel skorlar olasılık/yüzde değildir.
-- **İstemci izolasyonu sınırı:** Misafir Wi-Fi, AP isolation veya ayrı VLAN bulunan ağlarda diğer cihazlar görünmeyebilir (`0 cihaz bulundu ≠ ağ boş`).
-- **Ağ güvenliği kırmızı çizgileri:** `255.255.255.255` sınırlı WoL yayını ve `ff02::1` / IPv6 `/64` kör süpürme yasaktır. Yalnızca sahibi olduğunuz veya tarama izniniz bulunan ağlarda kullanın.
+---
 
-## Mimari Özet
-- **Go Yerel Motoru (`engine-go/`):** `CGO_ENABLED=0` ile derlenen tekil masaüstü sidecar ikilisi (`127.0.0.1:0` loopback, `stdin` üzerinden oturumluk Bearer token, `Origin`/`Sec-Fetch-*` ve query-string token reddi, tekil örnek kilidi ve ebeveyn kapandığında **`stdin` EOF** ile temiz kapanış).
-- **Tek Kaynak Sözleşme (`contracts/openapi.yaml`):** OpenAPI 3.1 (gömülü şemalar, `type: ["...", "null"]`), `oapi-codegen` (Go) ve `swagger_parser` (Dart/Dio) ile deterministik kod üretimi.
-- **Flutter Masaüstü Arayüzü (`app-flutter/`):** `flutter_riverpod` durum yönetimi, `go_router` gezinmesi, bölüm başına kapalı tekil `SectionGuide` ve canlı araç ilerleme kartı (`LiveActivityCard`).
-- **SQLite Depolama:** `modernc.org/sqlite` üzerinde tek yazıcı + `query_only` okuyucu havuzu, WAL modu, `DELETE` modunda Online Backup API yedekleri ve kurulum başına rastgele 32 bayt `ssid_hmac` anahtarı.
+## Platform Support Matrix
 
-## Kurulum, Paketleme ve Geliştirme
+| Platform | Status | Notes |
+|---|---|---|
+| **Windows x64** (Windows 11 full; Windows 10 22H2 best-effort) | **v1.0 Active** | Portable `CGO_ENABLED=0` Go sidecar + Flutter desktop client |
+| **Android (Mode A — standalone)** | **Next (Track B)** | Scheduled after Windows v1.0 completion (`Pigeon` + `bindSocket` + AGP 9) |
+| **Linux (x64)** | **CI Stub (Planned v2.0)** | Cross-compiles cleanly in CI (`scanner_linux.go` stub); full `netlink`/`systemd` support is planned for v2.0 |
+| **macOS / iOS** | Out of scope | Not targeted |
 
-### Gereksinimler (Windows Masaüstü)
-- **İşletim sistemi:** Windows 10 22H2+ (x64) (Windows 11 tam destekli).
-- **Çalışma zamanı kütüphanesi:** `netpulse_app.exe` ikilisi `MSVCP140.dll`, `VCRUNTIME140.dll` ve `VCRUNTIME140_1.dll` kütüphanelerini kullanır. Çoğu Windows sisteminde kurulu gelir; eksik DLL uyarısı alırsanız Microsoft'un resmi **Microsoft Visual C++ 2015–2022 Redistributable (x64)** paketini kurun.
-- **İmza ve SmartScreen durumu:** Taşınabilir paket şu an **imzasızdır** ve henüz açık kaynak lisans dosyası (`LICENSE`) eklenmemiştir. İndirilen `.zip` dosyasını açmadan önce sağ tıklayıp **Özellikler → Engellemeyi kaldır (Unblock)** seçeneğini işaretleyebilir veya ilk açılışta Windows SmartScreen ekranında **Ek bilgi → Yine de çalıştır** adımını kullanabilirsiniz.
+---
 
-### İndirme ve Taşınabilir Paketi Çalıştırma
-1. Yayınlandığında taşınabilir `.zip` ve `.sha256` dosyalarını [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) sayfasından indirin (veya aşağıda anlatıldığı gibi kaynaktan üretin).
-2. Dosya bütünlüğünü doğrulayın:
+## What NetPulse Does
+
+- **Progressive, Safe LAN Discovery:** Discovers IPv4/IPv6 neighbors (`GetIpNetTable2` / bounded `SendARP`), performs ICMP/TCP reachability probes, and resolves hardware vendors via a local 36/28/24-bit IEEE OUI SQLite database (`MA-L`/`MA-M`/`MA-S`). Enforces explicit approval on subnets larger than `/24` and a secondary high-risk confirmation on `/20+`, `full` + `fast_lan`, or off-link `custom_cidr` ranges (`passive_only`, `own_24`, `sample`, `full` capped at `/16`, `custom_cidr`; `gentle`/`balanced`/`fast_lan` profiles).
+- **Network Diagnostics Center:** Live-progress, immediately cancellable **Ping** (P50/P95/jitter), **Traceroute** (`icmp_ttl`), multi-resolver **DNS & DNSSEC** (`DO=1` + negative `SERVFAIL` check), active on-link **TCP Port Scan**, and subnet-directed **Wake-on-LAN**.
+- **Evidence-Based Layer-1 Camera Audit:** Evaluates LAN targets using protocol headers only (`http_rtsp_banner` active in the current v1.0 sidecar — HTTP/RTSP `Server` and `WWW-Authenticate` headers; response bodies are never read and passwords are never attempted) paired with IEEE OUI and deterministic rules (`data/fingerprint_rules.json`). Full sidecar wiring for `mdns`, `ssdp`, `onvif`, and additional camera ports is part of the next v1.0 enrichment pass.
+- **Local Event Stream & Privacy Controls:** Monotonic `seq` + `snapshot_seq` event stream with `410 Gone` / `resync_required` recovery, retention preview, one-click JSON export, and WAL-truncate cleanup.
+
+## What NetPulse Explicitly Does NOT Do (Scientific Honesty & Limits)
+
+- **Zero external RF/SDR hardware:** ESP32, nRF24, CC1101, HackRF/SDR, and external dongles are out of scope.
+- **No brute-force or credential testing:** Never tries default passwords or unauthorized logins.
+- **Cannot detect offline / SD-card-only cameras:** Devices not connected to the network cannot be discovered over LAN protocols.
+- **No uncalibrated probability percentages:** Until evaluated against a real multi-vendor labeled dataset (`>= 3` camera/NVR vendors and `>= 5` negative device classes), `calibrated_confidence` stays `null` and heuristic scores are never presented as `%` certainty.
+- **No magnetometer "hidden camera" claims:** Compass/magnetometer readings are never presented as RF or hidden-camera detectors.
+- **Client isolation transparency:** On guest Wi-Fi, AP-isolated networks, or segmented VLANs, peer devices may be invisible (`0 devices found ≠ empty network`).
+- **Hard network safety red lines:** Limited broadcast WoL (`255.255.255.255`) and blind IPv6 `/64` or `ff02::1` sweeps are forbidden. Use NetPulse strictly on networks you own or have permission to audit.
+
+---
+
+## Architecture Overview
+
+- **Go Local Engine (`engine-go/`):** Single `CGO_ENABLED=0` Windows sidecar binary (`127.0.0.1:0` ephemeral loopback, 256-bit `stdin`-only session Bearer token, `Origin`/`Sec-Fetch-*` and query-token rejection, single-instance lock, clean `stdin` EOF shutdown, `debug/pe` verified zero MinGW DLL imports).
+- **Single-Source OpenAPI 3.1 Contract (`contracts/openapi.yaml`):** Embedded JSON Schema 2020-12 (`type: ["string", "null"]`, zero `nullable: true`) with deterministic zero-drift codegen for Go (`oapi-codegen`) and Dart (`swagger_parser`), validated in Python without Node.js.
+- **Flutter Desktop Client (`app-flutter/`):** `flutter_riverpod` state management, `go_router` navigation, auto-starting sidecar lifecycle, collapsible single `SectionGuide` per view, searchable glossary, and live cancellable activity cards.
+- **SQLite Storage:** Single WAL writer + `query_only` reader pool via `modernc.org/sqlite`, forward migrations with pre-migration native Online Backup API (`DELETE` journal mode), and a per-installation 32-byte random `ssid_hmac` key (raw SSIDs are never persisted).
+
+---
+
+## Installation & Running (Windows x64 Portable)
+
+### Requirements
+- **OS:** Windows 11 (x64, full support) or Windows 10 22H2+ (x64, best-effort).
+- **Runtime DLLs:** `netpulse_app.exe` depends on `MSVCP140.dll`, `VCRUNTIME140.dll`, and `VCRUNTIME140_1.dll`. Most Windows machines already have these; if Windows reports a missing DLL, install Microsoft's official **Microsoft Visual C++ 2015–2022 Redistributable (x64)**.
+- **Code Signing & SmartScreen:** Portable v1.0 packages are currently **unsigned** (open-source code signing via SignPath Foundation is planned post-v1.0). Before extracting the `.zip`, you can right-click → **Properties → Unblock**, or choose **More info → Run anyway** on the Windows SmartScreen prompt.
+
+### Download & Verify Integrity
+1. Download `NetPulse-v<version>-windows-x64.zip` and `NetPulse-v<version>-windows-x64.zip.sha256` from [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) (once published) or build from source below.
+2. Verify the SHA-256 checksum:
 
 ```powershell
-# Windows PowerShell doğrulaması
+# Windows PowerShell
 $expected = (Get-Content .\NetPulse-v1.0.0-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
 $actual = (Get-FileHash .\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actual -eq $expected) { "SHA256 OK" } else { throw "SHA256 UYUŞMADI" }
+if ($actual -eq $expected) { "SHA256 OK" } else { throw "SHA256 MISMATCH" }
 ```
 
 ```bash
-# Linux / macOS / Git Bash (POSIX) doğrulaması
+# Linux / macOS / Git Bash (POSIX)
 sha256sum -c NetPulse-v1.0.0-windows-x64.zip.sha256
 ```
 
-3. `.zip` arşivini açın, **oluşan `NetPulse-v1.0.0-windows-x64\` klasörünün içine girin** ve `netpulse_app.exe` dosyasını çalıştırın (`netpulse-engine.exe` ve `ieee_prefixes.db` aynı klasörde durmalıdır).
+3. Extract the `.zip`, open the **`NetPulse-v1.0.0-windows-x64\`** folder, and run **`netpulse_app.exe`** (`netpulse-engine.exe` and `ieee_prefixes.db` must remain in the same folder).
 
-### Yerel Veri Konumu ve Kaldırma
-- Uygulama yerel SQLite veritabanını ve migrasyon yedeklerini **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db` ve `backups\`) altında saklar (uygulama klasörüne yazmaz).
-- Kaldırmak için: açık NetPulse penceresini kapatın, taşınabilir `NetPulse-v1.0.0-windows-x64\` klasörünü silin ve yerel geçmişi de temizlemek istiyorsanız PowerShell'de şu komutu çalıştırın:
+### Local Data Location & Uninstall
+- NetPulse stores its SQLite database and migration backups under **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db` and `backups\`); it never writes state into the portable application folder.
+- To uninstall: close NetPulse, delete the extracted portable folder, and optionally remove local history:
 
 ```powershell
 Remove-Item -Path "$env:LOCALAPPDATA\NetPulse" -Recurse -Force
 ```
 
-### Kaynaktan Taşınabilir Release Paketi (`.zip`) Oluşturma
-Canlı `data\ieee_prefixes.db` dosyası depo boyutunu korumak için git'te tutulmaz. Paketleme betiğini çalıştırmadan önce resmi IEEE CSV kayıtlarından OUI veritabanını üretin:
+---
+
+## Building from Source & Verification
+
+### Build the Portable Windows Release Package (`.zip`)
+The live `data\ieee_prefixes.db` database is intentionally excluded from git to keep the repository lean. Build it from official IEEE CSV registries before packaging:
 
 ```powershell
+python -m pip install -r scripts\requirements.txt
 python scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows_release.ps1
 ```
 
-Çıktı olarak `dist\NetPulse-v1.0.0-windows-x64.zip` ve LF satır sonlu `dist\NetPulse-v1.0.0-windows-x64.zip.sha256` üretilir; betik ayrıca paketi Türkçe karakter ve boşluk içeren geçici bir yola açarak `--sidecar` + `ieee_live` OUI duman testini çalıştırır.
+Outputs are written to `dist\NetPulse-v1.0.0-windows-x64.zip` and LF-terminated `dist\NetPulse-v1.0.0-windows-x64.zip.sha256`, followed by an automated extracted `--sidecar` + `ieee_live` smoke test in a temporary path containing Unicode characters and spaces.
 
-### Geliştirici Hızlı Başlatma (`Debug\`)
-Depo kökündeki başlatıcı `Debug\` ikilileri mevcutsa doğrudan ayrık başlatır; eksikse veya `--rebuild` verilirse derleyip çalıştırır:
-
+### Developer Quick Launch (`Debug\`)
 ```powershell
-.\Launch-NetPulse.cmd
-# veya yeniden derlemek için:
-.\Launch-NetPulse.cmd --rebuild
+.\scripts\launch_dev.cmd
+# or force rebuild:
+.\scripts\launch_dev.cmd --rebuild
 ```
 
-Go motorunu tek başına derleyip `Debug\` dizinine güncellemek için:
+To rebuild and copy only the Go engine into Flutter's `Debug\` directory:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_desktop_dev.ps1
 ```
 
-### Temel Doğrulama Komutları
-
+### Verification Commands
 ```powershell
-# Sözleşme ve altın veri seti doğrulama
+# Contract & golden dataset checks
 python scripts\validate_openapi.py
 python scripts\validate_golden.py
+python -m unittest discover -s scripts -p "test_oui_db.py" -v
 
-# Go motoru (release derlemesinde CGO_ENABLED=0, -race testlerinde 64-bit MinGW + CGO_ENABLED=1)
+# Go engine (CGO_ENABLED=0 for release; 64-bit MinGW-w64 + CGO_ENABLED=1 for -race)
 cd engine-go
 go vet -unsafeptr ./...
+$env:CGO_ENABLED="0"; go test -count=1 ./...
 $env:CGO_ENABLED="1"; go test -race -count=1 ./...
 
-# Flutter analiz ve test
+# Flutter static analysis & tests
 cd ..\app-flutter
 flutter analyze
-flutter test
+flutter test --timeout 30s
 
-# Bilinen bir /24 ağda duman testi (isteğe bağlı saha doğrulaması)
+# Optional real /24 network smoke test
 cd ..
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke_test.ps1
 ```
 
-> **Not:** Gerçek etiketli kamera değerlendirme seti (`fixtures/labeled_devices/`) tamamlanana kadar `calibrated_confidence` değeri her zaman `null` kalır ve yüzde (`%`) kesinlik skoru gösterilmez.
+---
 
-## Dokümantasyon
-- [Ürün ve UX İlkeleri](docs/UX_PRINCIPLES.md)
-- [Yol Haritası](docs/ROADMAP.md)
-- [Teknik Doğrulama Raporları (`docs/spikes/`)](docs/spikes/README.md)
-- [Üçüncü Taraf Lisans Bildirimleri](THIRD_PARTY_NOTICES.md)
+## License & Third-Party Notices
+
+NetPulse is licensed under the **[Apache License 2.0](LICENSE)**.
+
+Third-party runtime/build dependency notices and IEEE Registration Authority OUI (`MA-L`/`MA-M`/`MA-S`) attribution/raw-CSV distribution notes are documented in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
+
+## Documentation
+- [Turkish README (`README.tr.md`)](README.tr.md)
+- [Security Policy (`SECURITY.md`)](SECURITY.md)
+- [Contributing Guide (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+- [Changelog (`CHANGELOG.md`)](CHANGELOG.md)
+- [Roadmap (`docs/ROADMAP.md`)](docs/ROADMAP.md)
+- [Product & UX Principles (`docs/UX_PRINCIPLES.md`)](docs/UX_PRINCIPLES.md)
+- [Technical Spike Reports (`docs/spikes/`)](docs/spikes/README.md)
+- [Third-Party Notices (`THIRD_PARTY_NOTICES.md`)](THIRD_PARTY_NOTICES.md)

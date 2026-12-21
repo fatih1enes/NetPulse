@@ -1,5 +1,7 @@
 # Third-Party Notices & Lisans Kayıtları
 
+NetPulse projesi **[Apache License 2.0](LICENSE)** ile lisanslanmıştır.
+
 Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek Go, Flutter/Dart, Python ve veri kaynaklarının lisans kayıtlarını içerir. Liste doğrudan `engine-go/go.mod`, `go list -m all`, `app-flutter/pubspec.lock` ve `scripts/requirements.txt` dosyalarından doğrulanmıştır.
 
 ## Yasaklı / Kapsam Dışı Bileşenler
@@ -16,7 +18,7 @@ Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek 
   - MA-S (36-bit): `https://standards-oui.ieee.org/oui36/oui36.csv`
 - **Kullanım:** `scripts/build_oui_db.py --fetch-live` ile yerel salt-okunur `ieee_prefixes.db` SQLite veritabanı üretilir ve MAC üretici (OUI) eşleştirmesinde kullanılır.
 - **Doğrulanan çekim tarihi:** `2026-12-20` (canlı `data/ieee_prefixes.db` git deposuna dahil edilmez; paketleme veya kullanıcı kurulumu sırasında resmi IEEE CSV dosyalarından üretilir).
-- **Telif / Atıf:** OUI/MA-L/MA-M/MA-S kayıt verileri IEEE Standards Association Registration Authority tarafından kamuya açık olarak yayınlanır.
+- **Telif / Atıf ve Yeniden Dağıtım Notu:** OUI/MA-L/MA-M/MA-S kayıt verileri IEEE Standards Association Registration Authority tarafından kamuya açık olarak yayınlanır. Ham IEEE CSV dosyaları bu git deposunda yeniden dağıtılmaz; canlı `ieee_prefixes.db` derleme veya kullanıcı kurulumu sırasında doğrudan resmi IEEE uçlarından çekilip yerel olarak üretilir.
 
 ## Go Motoru Bağımlılıkları (`engine-go/go.mod`)
 
@@ -70,6 +72,7 @@ Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek 
 - **Go (`1.27.5`)** — `BSD-3-Clause`
 - **Flutter (`3.50.3`) / Dart (`3.14.3`)** — `BSD-3-Clause`
 - **`oapi-codegen/v2` (`v2.9.0`, CLI codegen)** — `Apache-2.0`
+- **`github.com/tc-hib/go-winres` (`v0.3.3`, CLI PE sürüm kaynağı üreticisi)** — `MIT` (yalnızca `rsrc_windows_amd64.syso` üretimi için derleme/geliştirme aracıdır; Go modül grafiğine eklenmez)
 - **`golangci-lint/v2` (`v2.16.0`, CLI statik analiz)** — `GPL-3.0` (yalnızca CI analiz aracıdır; ürün ikililerine bağlanmaz)
 - **`govulncheck` (`v1.11.0`, CLI)** — `BSD-3-Clause`
 - **WinLibs MinGW-w64 x86_64** — GCC Runtime Library Exception (yalnızca `CGO_ENABLED=1 -race` testleri içindir; üretim `netpulse-engine.exe` `CGO_ENABLED=0` ile derlenir ve `debug/pe` testiyle MinGW DLL import etmediği doğrulanır)
