@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/features/devices/device_utils.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
@@ -245,6 +246,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   List<String> _detectedPrefixes = const [];
 
   bool _running = false;
+  int _initialTabIndex = 0;
   String? _activeKind;
   String? _activeEstimate;
   ActivityProgress? _activity;
@@ -257,6 +259,15 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   @override
   void initState() {
     super.initState();
+    final pending = ref.read(pendingDiagnosticTargetProvider);
+    if (pending != null) {
+      _applyPendingTarget(pending);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(pendingDiagnosticTargetProvider.notifier).clear();
+        }
+      });
+    }
     final initState0 = ref.read(engineControllerProvider);
     final initNet = _primaryNetwork(initState0);
     final gw = initNet?.gatewayIp;
@@ -266,6 +277,23 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _syncWolPrefixForSubnet(subnet);
       });
+    }
+  }
+
+  void _applyPendingTarget(PendingDiagnosticTarget pending) {
+    _initialTabIndex = pending.tabIndex.clamp(0, 4);
+    final ip = pending.targetIp?.trim();
+    if (ip != null && ip.isNotEmpty) {
+      _pingTarget.text = ip;
+      _pingEdited = true;
+      _trTarget.text = ip;
+      _trEdited = true;
+      _psTarget.text = ip;
+      _psEdited = true;
+    }
+    final mac = pending.targetMac?.trim();
+    if (mac != null && mac.isNotEmpty) {
+      _wolMac.text = mac;
     }
   }
 
@@ -430,6 +458,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
 
     return DefaultTabController(
       length: 5,
+      initialIndex: _initialTabIndex,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

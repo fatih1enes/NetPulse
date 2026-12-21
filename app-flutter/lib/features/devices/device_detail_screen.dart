@@ -2,9 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/features/devices/device_utils.dart';
+import 'package:netpulse_app/features/diagnostics/diagnostics_screen.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
 import 'package:netpulse_app/generated/default_client/models/trust_state.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -42,7 +46,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     _editProxyArp = d.proxyArpLabel ?? false;
   }
 
-  Future<void> _saveMetadata(Device device) async {
+  Future<void> _saveMetadata(Device device, AppLocalizations l10n) async {
     setState(() => _saving = true);
     try {
       final trimmedName = _nameController.text.trim();
@@ -55,12 +59,12 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cihaz bilgileri güncellendi.')),
+        SnackBar(content: Text(l10n.deviceDetailSaved)),
       );
     } catch (err) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Güncelleme başarısız: $err')),
+        SnackBar(content: Text('$err')),
       );
     } finally {
       if (mounted) {
@@ -69,23 +73,26 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     }
   }
 
-  Future<void> _confirmAndMerge(Device source, String targetId) async {
+  Future<void> _confirmAndMerge(
+    Device source,
+    String targetId,
+    AppLocalizations l10n,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Cihaz Birleştirme Onayı'),
+        title: Text(l10n.deviceDetailMergeTitle),
         content: Text(
-          'Kaynak cihaz (${source.deviceId}) hedef cihaza ($targetId) kalıcı olarak birleştirilecek.\n\n'
-          'Bu işlem geri alınamaz. Eski kayıt kök UUID\'ye düzleştirilerek arşivlenir.',
+          '${source.deviceId} → $targetId\n\n${l10n.deviceDetailMergeWarning}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Birleştir'),
+            child: Text(l10n.deviceDetailMergeButton),
           ),
         ],
       ),
@@ -102,7 +109,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     } catch (err) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Birleştirme başarısız: $err')),
+        SnackBar(content: Text('$err')),
       );
     } finally {
       if (mounted) {
@@ -111,8 +118,20 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     }
   }
 
+  void _openDiagnostic(int tabIndex, {String? ip, String? mac}) {
+    ref.read(pendingDiagnosticTargetProvider.notifier).request(
+          PendingDiagnosticTarget(
+            tabIndex: tabIndex,
+            targetIp: ip,
+            targetMac: mac,
+          ),
+        );
+    context.go('/diagnostics');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
     final resolvedId = state.resolveDeviceId(widget.deviceId);
     final device = state.devices
@@ -127,11 +146,11 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Cihaz bulunamadı: ${widget.deviceId}'),
+                Text(l10n.deviceDetailNotFound(widget.deviceId)),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => context.go('/devices'),
-                  child: const Text('Envantere Dön'),
+                  child: Text(l10n.deviceDetailBackToInventory),
                 ),
               ],
             ),
@@ -140,6 +159,17 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       );
     }
     _syncForm(device);
+
+    final primaryAddr =
+        device.addresses.isNotEmpty ? device.addresses.first : null;
+    final primaryIp = primaryAddr?.ip;
+    String? validMac;
+    for (final a in device.addresses) {
+      if (a.mac != null && isValidUnicastMac(a.mac!)) {
+        validMac = a.mac!;
+        break;
+      }
+    }
 
     final targets = state.activeDevices
         .where((d) => d.deviceId != device.deviceId)
@@ -156,8 +186,10 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () => context.go('/devices'),
             ),
+            Icon(iconForDeviceCategory(device.classification.category)),
+            const SizedBox(width: 8),
             Text(
-              'Cihaz Detayı',
+              l10n.deviceDetailTitle,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           ],
@@ -167,33 +199,103 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
         const SizedBox(height: 8),
         Card(
           child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.deviceDetailQuickActions,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: primaryIp != null
+                          ? () => _openDiagnostic(0, ip: primaryIp)
+                          : null,
+                      icon: const Icon(Icons.network_ping_outlined),
+                      label: Text(l10n.actionPing),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: primaryIp != null
+                          ? () => _openDiagnostic(3, ip: primaryIp)
+                          : null,
+                      icon: const Icon(Icons.radar_outlined),
+                      label: Text(l10n.actionPortScan),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: primaryIp != null
+                          ? () => _openDiagnostic(1, ip: primaryIp)
+                          : null,
+                      icon: const Icon(Icons.route_outlined),
+                      label: Text(l10n.actionTraceroute),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => context.go('/camera-audit'),
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: Text(l10n.actionCameraAudit),
+                    ),
+                    if (validMac != null)
+                      FilledButton.tonalIcon(
+                        onPressed: () => _openDiagnostic(4, mac: validMac),
+                        icon: const Icon(Icons.power_settings_new_outlined),
+                        label: Text(l10n.actionWol),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InfoRow(label: 'Cihaz UUID', value: device.deviceId),
-                InfoRow(label: 'Birleştirildi (merged_into)', value: device.mergedInto ?? '—'),
-                InfoRow(label: 'Özel ad', value: device.customName ?? '—'),
-                InfoRow(label: 'Durum', value: device.status.toJson()),
-                InfoRow(label: 'Güven durumu', value: device.trustState.toJson()),
+                InfoRow(label: 'UUID', value: device.deviceId),
+                InfoRow(
+                  label: l10n.devicesMergedBadge,
+                  value: device.mergedInto ?? '—',
+                ),
+                InfoRow(
+                  label: l10n.deviceDetailCustomNameLabel,
+                  value: device.customName ?? '—',
+                ),
+                InfoRow(
+                  label: l10n.devicesFilterStatusPrefix('').replaceAll(':', '').trim(),
+                  value: localizedDeviceStatus(l10n, device.status),
+                ),
+                InfoRow(
+                  label: l10n.deviceDetailTrustLabel.replaceAll(':', ''),
+                  value: localizedTrustState(l10n, device.trustState),
+                ),
                 InfoRow(label: 'Hostname', value: device.identity.hostname ?? '—'),
-                InfoRow(label: 'Üretici (OUI)', value: device.identity.vendor ?? '—'),
+                InfoRow(label: 'Vendor (OUI)', value: device.identity.vendor ?? '—'),
                 InfoRow(label: 'mDNS', value: device.identity.mdnsName ?? '—'),
                 InfoRow(label: 'SSDP', value: device.identity.ssdpFriendlyName ?? '—'),
-                InfoRow(label: 'ONVIF Model', value: device.identity.onvifModel ?? '—'),
+                InfoRow(label: 'ONVIF', value: device.identity.onvifModel ?? '—'),
                 InfoRow(label: 'SSDP UDN', value: device.identity.uuidUdn ?? '—'),
                 const Divider(),
                 InfoRow(
-                  label: 'Sınıf / Kural sürümü',
-                  value:
-                      '${device.classification.category.toJson()} (${device.classification.ruleVersion})',
+                  label: localizedDeviceCategory(
+                    l10n,
+                    device.classification.category,
+                  ),
+                  value: device.classification.ruleVersion,
                 ),
                 InfoRow(
-                  label: 'Sezgisel skor',
-                  value: formatHeuristicScore(device.classification.heuristicScore),
+                  label: 'Heuristic score',
+                  value: formatHeuristicScore(
+                    device.classification.heuristicScore,
+                  ),
                 ),
                 InfoRow(
-                  label: 'Kalibre edilmiş güven',
+                  label: l10n.calibratedConfidenceLabel,
                   value: formatCalibratedConfidence(
                     device.classification.calibratedConfidence,
                   ),
@@ -210,22 +312,22 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cihaz Bilgilerini Düzenle',
+                  l10n.deviceDetailEditTitle,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Özel ad (custom_name)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.deviceDetailCustomNameLabel,
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Text('Güven durumu: '),
+                    Text(l10n.deviceDetailTrustLabel),
                     const SizedBox(width: 8),
                     DropdownButton<TrustState>(
                       value: _editTrustState,
@@ -233,7 +335,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                         for (final ts in TrustState.values)
                           DropdownMenuItem<TrustState>(
                             value: ts,
-                            child: Text(ts.toJson()),
+                            child: Text(localizedTrustState(l10n, ts)),
                           ),
                       ],
                       onChanged: (v) {
@@ -244,22 +346,26 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Uyarıları sustur (alerts_muted)'),
+                  title: Text(l10n.deviceDetailMuteAlerts),
                   value: _editAlertsMuted,
                   onChanged: (v) => setState(() => _editAlertsMuted = v),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Proxy ARP / Extender etiketi (proxy_arp_label)'),
+                  title: Text(l10n.deviceDetailProxyArp),
                   value: _editProxyArp,
                   onChanged: (v) => setState(() => _editProxyArp = v),
                 ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton.icon(
-                    onPressed: _saving ? null : () => _saveMetadata(device),
+                    onPressed: _saving ? null : () => _saveMetadata(device, l10n),
                     icon: const Icon(Icons.save_outlined),
-                    label: Text(_saving ? 'Kaydediliyor...' : 'Kaydet'),
+                    label: Text(
+                      _saving
+                          ? l10n.deviceDetailSaving
+                          : l10n.deviceDetailSave,
+                    ),
                   ),
                 ),
               ],
@@ -273,10 +379,13 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Adresler', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  l10n.deviceDetailAddresses,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 if (device.addresses.isEmpty)
-                  const Text('Kayıtlı adres yok.')
+                  Text(l10n.deviceDetailNoAddresses)
                 else
                   for (final addr in device.addresses)
                     Padding(
@@ -284,8 +393,8 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                       child: Text(
                         '${addr.ip} (${addr.family.toJson()} / ${addr.scope.toJson()}) · '
                         'MAC: ${addr.mac ?? '—'} · '
-                        'Kaynak: ${addr.macSource?.toJson() ?? '—'} · '
-                        'Rastgele/LAA: ${isLocallyAdministeredOrMulticastMac(addr.mac) ? 'Evet' : 'Hayır'}',
+                        '${addr.macSource?.toJson() ?? '—'} · '
+                        'LAA: ${isLocallyAdministeredOrMulticastMac(addr.mac) ? l10n.yes : l10n.no}',
                       ),
                     ),
               ],
@@ -300,14 +409,14 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cihaz Birleştir (Merge)',
+                  l10n.deviceDetailMergeTitle,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
-                const Text('Bu işlem geri alınamaz.'),
+                Text(l10n.deviceDetailMergeWarning),
                 const SizedBox(height: 8),
                 if (targets.isEmpty)
-                  const Text('Birleştirilecek başka aktif cihaz yok.')
+                  Text(l10n.deviceDetailMergeNoTargets)
                 else
                   Row(
                     children: [
@@ -325,15 +434,20 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                                 ),
                               ),
                           ],
-                          onChanged: (v) => setState(() => _selectedTargetId = v),
+                          onChanged: (v) =>
+                              setState(() => _selectedTargetId = v),
                         ),
                       ),
                       const SizedBox(width: 12),
                       FilledButton(
                         onPressed: !_merging && effectiveTarget != null
-                            ? () => _confirmAndMerge(device, effectiveTarget)
+                            ? () => _confirmAndMerge(
+                                  device,
+                                  effectiveTarget,
+                                  l10n,
+                                )
                             : null,
-                        child: const Text('Hedefe Birleştir'),
+                        child: Text(l10n.deviceDetailMergeButton),
                       ),
                     ],
                   ),

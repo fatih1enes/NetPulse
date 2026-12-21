@@ -1,11 +1,17 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/core/export_writer.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/features/devices/device_utils.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
+import 'package:netpulse_app/generated/default_client/models/device_classification_category.dart';
 import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/generated/default_client/models/trust_state.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -20,6 +26,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   String _search = '';
   DeviceStatus? _statusFilter;
   TrustState? _trustFilter;
+  DeviceClassificationCategory? _categoryFilter;
   bool _showTombstones = false;
   bool _activeNetworkOnly = true;
 
@@ -36,6 +43,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       return false;
     }
     if (_trustFilter != null && d.trustState != _trustFilter) {
+      return false;
+    }
+    if (_categoryFilter != null &&
+        d.classification.category != _categoryFilter) {
       return false;
     }
     final q = _search.trim().toLowerCase();
@@ -56,17 +67,119 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     return haystack.contains(q);
   }
 
+  Future<void> _showExportCsvDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<Device> devices,
+  ) async {
+    final csv = buildDevicesCsv(devices);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.devicesExportCsvDialogTitle),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.devicesExportPrivacyWarning),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                color: Theme.of(dialogCtx).colorScheme.surfaceContainerHighest,
+                child: SelectableText(
+                  csv.length > 400 ? '${csv.substring(0, 400)}...' : csv,
+                  style: Theme.of(dialogCtx).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(l10n.close),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: csv));
+              if (!dialogCtx.mounted) return;
+              Navigator.of(dialogCtx).pop();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.devicesCsvCopied)),
+              );
+            },
+            icon: const Icon(Icons.copy_outlined),
+            label: Text(l10n.devicesCopyCsv),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              try {
+                final path = await writeLocalExportFile(
+                  prefix: 'netpulse-devices',
+                  extension: 'csv',
+                  contents: csv,
+                );
+                if (!dialogCtx.mounted) return;
+                Navigator.of(dialogCtx).pop();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.devicesCsvSaved(path))),
+                );
+              } catch (err) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('$err')),
+                );
+              }
+            },
+            icon: const Icon(Icons.save_alt_outlined),
+            label: Text(l10n.devicesSaveCsv),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
-    final filtered =
-        state.devices.where((d) => _matches(d, state)).toList(growable: false);
+    final filtered = state.devices
+        .where((d) => _matches(d, state))
+        .toList(growable: false)
+      ..sort((a, b) {
+        final ipA = a.addresses.isNotEmpty ? a.addresses.first.ip : null;
+        final ipB = b.addresses.isNotEmpty ? b.addresses.first.ip : null;
+        final cmp = compareIpNumeric(ipA, ipB);
+        if (cmp != 0) return cmp;
+        return a.deviceId.compareTo(b.deviceId);
+      });
     final hasActiveNet = state.activeNetwork != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Cihaz Envanteri', style: Theme.of(context).textTheme.headlineSmall),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.devicesTitle,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: filtered.isEmpty
+                  ? null
+                  : () => _showExportCsvDialog(context, l10n, filtered),
+              icon: const Icon(Icons.download_outlined),
+              label: Text(l10n.devicesExportCsv),
+            ),
+          ],
+        ),
         const SizedBox(height: 6),
         const Align(
           alignment: Alignment.centerLeft,
@@ -77,11 +190,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           children: [
             Expanded(
               child: TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Ad, IP, MAC, hostname veya üretici ara',
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: l10n.devicesSearchHint,
                   isDense: true,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) => setState(() => _search = v),
               ),
@@ -89,7 +202,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
             const SizedBox(width: 12),
             Row(
               children: [
-                const Text('Birleştirilmiş kayıtları göster'),
+                Text(l10n.devicesShowTombstones),
                 Switch(
                   value: _showTombstones,
                   onChanged: (v) => setState(() => _showTombstones = v),
@@ -105,41 +218,57 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           children: [
             if (hasActiveNet)
               ChoiceChip(
-                label: const Text('Aktif ağ'),
+                label: Text(l10n.devicesFilterActiveNet),
                 selected: _activeNetworkOnly,
                 onSelected: (_) => setState(() => _activeNetworkOnly = true),
               ),
             if (hasActiveNet)
               ChoiceChip(
-                label: const Text('Tüm ağlar'),
+                label: Text(l10n.devicesFilterAllNets),
                 selected: !_activeNetworkOnly,
                 onSelected: (_) => setState(() => _activeNetworkOnly = false),
               ),
             for (final st in DeviceStatus.values)
               FilterChip(
-                label: Text('Durum: ${st.toJson()}'),
+                label: Text(
+                  l10n.devicesFilterStatusPrefix(
+                    localizedDeviceStatus(l10n, st),
+                  ),
+                ),
                 selected: _statusFilter == st,
                 onSelected: (sel) =>
                     setState(() => _statusFilter = sel ? st : null),
               ),
             for (final tr in TrustState.values)
               FilterChip(
-                label: Text('Güven: ${tr.toJson()}'),
+                label: Text(
+                  l10n.devicesFilterTrustPrefix(
+                    localizedTrustState(l10n, tr),
+                  ),
+                ),
                 selected: _trustFilter == tr,
                 onSelected: (sel) =>
                     setState(() => _trustFilter = sel ? tr : null),
+              ),
+            for (final cat in DeviceClassificationCategory.values)
+              FilterChip(
+                avatar: Icon(iconForDeviceCategory(cat), size: 16),
+                label: Text(localizedDeviceCategory(l10n, cat)),
+                selected: _categoryFilter == cat,
+                onSelected: (sel) =>
+                    setState(() => _categoryFilter = sel ? cat : null),
               ),
           ],
         ),
         const SizedBox(height: 12),
         Expanded(
           child: filtered.isEmpty
-              ? const Card(
+              ? Card(
                   child: Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        '0 cihaz bulundu ≠ ağ boş.\nİstemci izolasyonu, güvenlik duvarı veya filtreler görünürlüğü sınırlayabilir.',
+                        l10n.devicesEmptyNotice,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -149,8 +278,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final d = filtered[index];
-                    final primary = d.addresses.isNotEmpty ? d.addresses.first : null;
-                    final isLaa = isLocallyAdministeredOrMulticastMac(primary?.mac);
+                    final primary =
+                        d.addresses.isNotEmpty ? d.addresses.first : null;
+                    final isLaa =
+                        isLocallyAdministeredOrMulticastMac(primary?.mac);
                     final custom = d.customName?.trim();
                     final displayTitle = (custom != null && custom.isNotEmpty)
                         ? custom
@@ -161,7 +292,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             d.deviceId);
                     return Card(
                       child: ListTile(
-                        leading: const Icon(Icons.devices_outlined),
+                        leading: Icon(
+                          iconForDeviceCategory(d.classification.category),
+                        ),
                         title: Text(displayTitle),
                         subtitle: Text(
                           [
@@ -177,16 +310,24 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                               Chip(
                                 label: Text(
                                   state.isOnActiveNetwork(d)
-                                      ? 'Bu ağda'
-                                      : 'Geçmiş ağ',
+                                      ? l10n.devicesOnActiveNet
+                                      : l10n.devicesHistoricalNet,
                                 ),
                               ),
                             if (d.mergedInto != null)
-                              const Chip(label: Text('Birleştirilmiş')),
+                              Chip(label: Text(l10n.devicesMergedBadge)),
                             if (isLaa)
-                              const Chip(label: Text('Rastgele / LAA MAC')),
-                            Chip(label: Text(d.status.toJson())),
-                            Chip(label: Text(d.trustState.toJson())),
+                              Chip(label: Text(l10n.devicesLaaBadge)),
+                            Chip(
+                              label: Text(
+                                localizedDeviceStatus(l10n, d.status),
+                              ),
+                            ),
+                            Chip(
+                              label: Text(
+                                localizedTrustState(l10n, d.trustState),
+                              ),
+                            ),
                           ],
                         ),
                         onTap: () => context.go('/devices/${d.deviceId}'),
