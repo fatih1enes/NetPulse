@@ -152,8 +152,6 @@ func countTable(t *testing.T, st *storage.Store, query string, args ...any) int 
 }
 
 func TestCleanupStaleDevicesEndpoint(t *testing.T) {
-	_, _, srv := newTestAPIServer(t, &fakeScanner{})
-	// Create a second store-backed server directly so we can inspect rows.
 	tmp := t.TempDir()
 	dbPath := filepath.Join(tmp, "netpulse.db")
 	st, err := storage.Open(context.Background(), dbPath, filepath.Join(tmp, "backups"))
@@ -164,7 +162,7 @@ func TestCleanupStaleDevicesEndpoint(t *testing.T) {
 	if _, err := st.Migrate(context.Background(), nil); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	srv = api.NewServer(api.ServerConfig{
+	srv := api.NewServer(api.ServerConfig{
 		EngineVersion: "1.0.0-test",
 		Store:         st,
 		Monitor:       monitor.New(st),
