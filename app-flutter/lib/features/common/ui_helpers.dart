@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/core/engine_locator.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
 /// Injectable engine locator provider so tests can simulate missing/present binaries.
 final engineLocatorProvider = Provider<EngineLocator>((ref) {
@@ -49,17 +50,19 @@ bool isLocallyAdministeredOrMulticastMac(String? mac) {
 }
 
 /// Formats calibrated_confidence honestly: never emits '%' when uncalibrated (null).
-String formatCalibratedConfidence(num? calibratedConfidence) {
+String formatCalibratedConfidence(num? calibratedConfidence, {AppLocalizations? l10n}) {
   if (calibratedConfidence == null) {
-    return 'Kalibre edilmedi';
+    return l10n?.uncalibrated ?? 'Kalibre edilmedi';
   }
   return '${(calibratedConfidence * 100).toStringAsFixed(1)}%';
 }
 
 /// Formats raw heuristic_score WITHOUT a '%' sign (not a probability).
-String formatHeuristicScore(num score) {
+String formatHeuristicScore(num score, {AppLocalizations? l10n}) {
   final rounded = score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
-  return '$rounded (sezgisel puan; olasılık veya yüzde değildir)';
+  final suffix =
+      l10n?.heuristicScoreSuffix ?? 'sezgisel puan; olasılık veya yüzde değildir';
+  return '$rounded ($suffix)';
 }
 
 /// Persistent banner shown whenever Windows 11 24H2+ denies WLAN SSID access.
@@ -68,6 +71,7 @@ class WifiDeniedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Card(
       color: scheme.errorContainer,
@@ -84,7 +88,7 @@ class WifiDeniedBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Wi-Fi SSID erişimi reddedildi (wifi_ssid_access: denied)',
+                    l10n.wifiDeniedTitle,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: scheme.onErrorContainer,
                           fontWeight: FontWeight.w600,
@@ -92,7 +96,7 @@ class WifiDeniedBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Windows 11 24H2+ konum onayı kapalı. LAN/komşu tablosu taraması durmaz; SSID kimliği yerine düşük güvenli profil kullanılır. Ayarlar yolu: ms-settings:privacy-location. $kLocationPrivacyNote',
+                    '${l10n.wifiDeniedBody} ${l10n.locationPrivacyNote}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: scheme.onErrorContainer,
                         ),

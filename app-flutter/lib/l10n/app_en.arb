@@ -16,19 +16,25 @@
   "statusBarEngine": "Local engine: {status}",
   "@statusBarEngine": {
     "placeholders": {
-      "status": {"type": "String"}
+      "status": {
+        "type": "String"
+      }
     }
   },
-  "statusBarEventsCount": "{count} events",
+  "statusBarEventsCount": "{count, plural, =1{1 event} other{{count} events}}",
   "@statusBarEventsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "statusBarResyncCount": "Resync: {count}",
   "@statusBarResyncCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "themeTooltip": "Theme",
@@ -59,7 +65,9 @@
   "overviewLastStatus": "Last status: {msg}",
   "@overviewLastStatus": {
     "placeholders": {
-      "msg": {"type": "String"}
+      "msg": {
+        "type": "String"
+      }
     }
   },
   "devicesTitle": "Device Inventory",
@@ -70,13 +78,17 @@
   "devicesFilterStatusPrefix": "Status: {value}",
   "@devicesFilterStatusPrefix": {
     "placeholders": {
-      "value": {"type": "String"}
+      "value": {
+        "type": "String"
+      }
     }
   },
   "devicesFilterTrustPrefix": "Trust: {value}",
   "@devicesFilterTrustPrefix": {
     "placeholders": {
-      "value": {"type": "String"}
+      "value": {
+        "type": "String"
+      }
     }
   },
   "devicesEmptyNotice": "0 devices found ≠ empty network.\nClient isolation, firewalls, or filters may limit visibility.",
@@ -93,14 +105,18 @@
   "devicesCsvSaved": "CSV saved: {path}",
   "@devicesCsvSaved": {
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "deviceDetailTitle": "Device Detail",
   "deviceDetailNotFound": "Device not found: {id}",
   "@deviceDetailNotFound": {
     "placeholders": {
-      "id": {"type": "String"}
+      "id": {
+        "type": "String"
+      }
     }
   },
   "deviceDetailBackToInventory": "Back to Inventory",
@@ -140,7 +156,9 @@
   "cameraActiveLayerSuffix": "{layer} (active)",
   "@cameraActiveLayerSuffix": {
     "placeholders": {
-      "layer": {"type": "String"}
+      "layer": {
+        "type": "String"
+      }
     }
   },
   "settingsTitle": "Capabilities & Settings",
@@ -180,7 +198,7 @@
   "catIot": "IoT Device",
   "catComputer": "Computer",
   "catPhone": "Phone / Tablet",
-  "catUnknown": "Unknown",
+  "catUnknown": "Uncategorized",
   "close": "Close",
   "cancel": "Cancel",
   "save": "Save",
@@ -192,7 +210,7 @@
   "themeToggleToDark": "Switch to dark theme",
   "devicesQuickFilterAll": "All",
   "devicesQuickFilterOnline": "Online",
-  "devicesQuickFilterKnown": "Known (Mine)",
+  "devicesQuickFilterKnown": "Known",
   "devicesQuickFilterUnknown": "Unknown",
   "devicesQuickFilterStaleOffline": "Stale / Offline",
   "devicesSortLabel": "Sort",
@@ -211,19 +229,25 @@
   "devicesLastSeenMinutes": "{count}m ago",
   "@devicesLastSeenMinutes": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "devicesLastSeenHours": "{count}h ago",
   "@devicesLastSeenHours": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "devicesLastSeenDays": "{count}d ago",
   "@devicesLastSeenDays": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "devicesQuickFilterBranded": "Branded",
@@ -236,17 +260,29 @@
   "devicesChipWithCount": "{label} ({count})",
   "@devicesChipWithCount": {
     "placeholders": {
-      "label": {"type": "String"},
-      "count": {"type": "int"}
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "overviewSimpleSummary": "{total} devices found · {online} online · {known} known · {privateCount} private-address",
   "@overviewSimpleSummary": {
     "placeholders": {
-      "total": {"type": "int"},
-      "online": {"type": "int"},
-      "known": {"type": "int"},
-      "privateCount": {"type": "int"}
+      "total": {
+        "type": "int"
+      },
+      "online": {
+        "type": "int"
+      },
+      "known": {
+        "type": "int"
+      },
+      "privateCount": {
+        "type": "int"
+      }
     }
   },
   "devicesDeleteButton": "Delete Device",
@@ -271,5 +307,251 @@
   "dataCleanupDeleteExports": "Also delete local export (.json / .csv) files",
   "dataCleanupConfirmReset": "Erase Everything",
   "dataCleanupConfirmAction": "Clean Up",
-  "dataCleanupWarningsLabel": "Warnings"
+  "dataCleanupWarningsLabel": "Warnings",
+  "devicesClearFilters": "Clear filters",
+  "devicesCategoryFilterLabel": "Category",
+  "devicesCategoryAll": "All",
+  "devicesMoreOptions": "More",
+  "devicesFilteredEmpty": "No devices match the current search or filters.",
+  "devicesCategoryOptionCount": "{label} ({count})",
+  "@devicesCategoryOptionCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "identityConfidenceHigh": "High",
+  "identityConfidenceLow": "Low",
+  "sectionGuideButton": "About this section",
+  "sectionGuideSuffix": "Guide",
+  "sectionGuideWhat": "What does this do?",
+  "sectionGuideWhy": "Why run this?",
+  "sectionGuideTerms": "Terms",
+  "sectionGuideLimits": "Limitations / Notes",
+  "heuristicScoreSuffix": "heuristic score; not a probability or percentage",
+  "wifiDeniedTitle": "Wi-Fi SSID access denied (wifi_ssid_access: denied)",
+  "wifiDeniedBody": "Windows 11 24H2+ location permission is disabled. LAN/neighbor discovery still works, using a low-confidence profile instead of SSID identity. Settings: ms-settings:privacy-location.",
+  "glossaryTitle": "Network Glossary",
+  "glossarySearchHint": "Search term or description...",
+  "glossaryAll": "All",
+  "glossaryEmpty": "No matching terms found.",
+  "liveStop": "Stop",
+  "liveRunningFallback": "Running...",
+  "liveElapsedLabel": "Elapsed",
+  "liveEstimatedLabel": "Est.",
+  "liveFoundLabel": "Found",
+  "stageIdle": "Ready",
+  "stageProbing": "Sending probes",
+  "stageTracing": "Tracing hops",
+  "stageResolving": "Querying DNS resolvers",
+  "stageDnssec": "Verifying DNSSEC",
+  "stageScanning": "Probing ports",
+  "stagePreparing": "Preparing",
+  "stageAuditing": "Inspecting targets",
+  "stageMdns": "Inspecting mDNS layer",
+  "stageSsdp": "Inspecting SSDP layer",
+  "stageOnvif": "Inspecting ONVIF layer",
+  "stagePortProbe": "Checking camera ports",
+  "stageHttpRtsp": "Checking HTTP/RTSP banners",
+  "stageCompleted": "Completed",
+  "stageCancelled": "Cancelled",
+  "stageFailed": "Failed",
+  "estimatedDurationLabel": "Estimated duration: {value}",
+  "@estimatedDurationLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "completedInLabel": "Completed ({elapsed}).",
+  "@completedInLabel": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "stoppedByUser": "Stopped by user.",
+  "errorPrefix": "Error: {msg}",
+  "@errorPrefix": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedSettings": "Advanced settings",
+  "rateProfileLabel": "Rate profile:",
+  "cameraStarting": "Starting camera audit...",
+  "cameraFastLanWarning": "Warning: Fast LAN is only for your own network and may add extra load on network gear.",
+  "cameraLayersLabel": "Discovery layers:",
+  "cameraLayer1Desc": "Layer 1 (LAN) includes mDNS, SSDP, ONVIF WS-Discovery, camera ports (37777/34567), and HTTP/RTSP banner analysis. No password guessing; HTTP body is not read.",
+  "cameraPermissionNote": "Use only on authorized networks (home, office, or your hotel room).",
+  "cameraIsolationLimit": "Limitation: Guest Wi-Fi, client isolation (AP isolation), or separate VLANs may hide other devices (0 devices found ≠ empty network).",
+  "cameraIsolationDetected": "Client isolation detected. Other devices on the same Wi-Fi may be hidden: 0 devices found ≠ empty network.",
+  "cameraMulticastLimited": "Multicast (mDNS/SSDP) replies may be limited; devices appear on the network but broadcast discovery may be restricted (0 findings ≠ empty network).",
+  "cameraLayerLan": "Layer: LAN",
+  "cameraFalsePositiveWarning": "False positive note: {note}",
+  "@cameraFalsePositiveWarning": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraMacSource": "MAC source",
+  "cameraMuteKey": "Mute key",
+  "cameraHeuristicScoreLabel": "Heuristic score",
+  "cameraEvidenceLabel": "Evidence:",
+  "cameraNoIndicators": "No camera indicators observed",
+  "diagnosticsTitle": "Diagnostics",
+  "diagnosticsTabPortScan": "TCP Port Scan",
+  "diagnosticsTargetIp": "Target IP",
+  "diagnosticsTargetIpHint": "e.g. gateway IP address",
+  "diagnosticsPacketCount": "Packet count (1-50)",
+  "diagnosticsTimeoutMs": "Timeout (ms, 100-5000)",
+  "diagnosticsIntervalMs": "Interval between packets (ms, 100-5000)",
+  "diagnosticsStartPing": "Start Ping",
+  "diagnosticsSentReceived": "Sent / Received",
+  "diagnosticsPacketLoss": "Packet loss",
+  "diagnosticsNoteLabel": "Note",
+  "diagnosticsMaxHops": "Max hops (1-30)",
+  "diagnosticsHopTimeoutMs": "Hop timeout (ms, 100-5000)",
+  "diagnosticsStartTraceroute": "Start Traceroute",
+  "diagnosticsControlPlaneNote": "Control-plane note",
+  "diagnosticsHopTimedOut": "* (timed out)",
+  "diagnosticsDomain": "Domain",
+  "diagnosticsResolvers": "Resolvers (comma-separated)",
+  "diagnosticsRecordType": "Record type:",
+  "diagnosticsRunDnssec": "Run separate DNSSEC test",
+  "diagnosticsBogusDomain": "Bogus DNSSEC negative test domain",
+  "diagnosticsStartDns": "Run DNS Test",
+  "diagnosticsConsistency": "Consistency",
+  "diagnosticsConsistent": "Consistent",
+  "diagnosticsInconsistent": "Inconsistent",
+  "diagnosticsDnssecStatus": "DNSSEC status",
+  "diagnosticsAdBogus": "AD bit / Negative Rcode",
+  "diagnosticsDnssecNoErrorNote": "Note: Even though AD=true on the valid domain, the negative test returned NOERROR instead of SERVFAIL, so the result is non_validating. This may be caused by transparent UDP/53 redirection, a non-validating resolver, or local filtering.",
+  "diagnosticsPortList": "Port list / range (e.g. 80,443,8000-8005)",
+  "diagnosticsPresetsLabel": "Presets:",
+  "diagnosticsPresetCommon": "Common",
+  "diagnosticsPresetCamera": "Camera",
+  "diagnosticsPresetMgmt": "Management",
+  "diagnosticsPortTimeoutMs": "Timeout (ms, 50-5000)",
+  "diagnosticsExternalTarget": "Allow external target (explicit_external_target)",
+  "diagnosticsDefaultOff": "Disabled by default.",
+  "diagnosticsHighRiskPorts": "More than 64 ports ({count} ports) will be scanned; I accept the higher load/IDS risk.",
+  "@diagnosticsHighRiskPorts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diagnosticsStartPortScan": "Start Port Scan",
+  "diagnosticsTargetMac": "Target Unicast MAC",
+  "diagnosticsFillFromDevice": "Fill from known device:",
+  "diagnosticsLocalPrefix": "Local Interface IP/Prefix",
+  "diagnosticsActiveSubnet": "Active subnet: {subnet}",
+  "@diagnosticsActiveSubnet": {
+    "placeholders": {
+      "subnet": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsDetectedIface": "Detected interface:",
+  "diagnosticsWolNetAddrWarn": "Warning: Enter this computer local interface IP, not the network address (.0).",
+  "diagnosticsWolPreview": "Target subnet directed broadcast: {preview}:{port} (255.255.255.255 is not used)",
+  "@diagnosticsWolPreview": {
+    "placeholders": {
+      "preview": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "diagnosticsWolInvalidPrefix": "Enter a valid local IP/prefix (255.255.255.255 broadcast is disallowed).",
+  "diagnosticsWolBadMac": "Enter a valid unicast MAC address first.",
+  "diagnosticsSendWol": "Send WoL Magic Packet",
+  "diagnosticsSending": "Sending...",
+  "diagnosticsSentPacket": "Packet sent",
+  "scanStageIdle": "Ready",
+  "scanStage1": "Stage 1: Passive neighbor / local announcements",
+  "scanStage2": "Stage 2: Own /24 block",
+  "scanStage3": "Stage 3: Remaining /24 blocks",
+  "scanStageCompleted": "Completed",
+  "scanStageCancelled": "Stopped (partial results saved)",
+  "scanStageFailed": "Failed",
+  "scanStarting": "Starting scan...",
+  "scanCancelledSnack": "Scan stopped. Devices found so far were saved.",
+  "eventsStreamError": "Stream connection error: {msg}",
+  "@eventsStreamError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsResyncingBanner": "Resyncing event stream (resync_required / 410 Gone)...",
+  "eventsGoToFindings": "View Findings",
+  "eventsLowConfGateway": "Low identity confidence: New network or router changed? Not a standalone critical attack indicator.",
+  "eventsNetworkLabel": "network: {id}",
+  "@eventsNetworkLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsUnknownDevice": "Unknown device",
+  "networksApproveBaseline": "Approve Gateway Baseline",
+  "networksBaselineTitle": "Gateway MAC Baseline Approval",
+  "networksBaselineSubtitle": "New network or router changed?",
+  "networksLowConfidenceWarning": "Warning: This profile has LOW identity confidence. Without SSID access, different routers on the same subnet may collide.",
+  "networksApprovedMacLabel": "Gateway MAC to approve",
+  "networksApproveAction": "Approve Baseline",
+  "networksConnectionType": "Connection type",
+  "networksSsidHmac": "SSID HMAC status",
+  "networksSsidPresent": "Present (hash)",
+  "networksSsidNone": "None (null)",
+  "networksWifiSsidAccess": "Wi-Fi SSID access",
+  "networksSubnet": "Subnet",
+  "networksApprovedMac": "Approved Gateway MAC",
+  "networksCurrentMac": "Current Gateway MAC",
+  "settingsExportJson": "Export Data (JSON)",
+  "settingsCopyClipboard": "Copy to Clipboard",
+  "settingsSaveLocal": "Save to Default Folder",
+  "settingsPurgeRecords": "Clean Up Data",
+  "settingsExportWarning": "Warning: Exported files contain sensitive local network data.",
+  "settingsJsonCopied": "JSON copied to clipboard.",
+  "settingsSavedLabel": "Saved: {path}",
+  "@settingsSavedLabel": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLastPurgeReport": "Last Cleanup Report",
+  "settingsPurgeStep1Title": "Clean Expired Data (Step 1/2)",
+  "settingsPurgeStep2Title": "Final Confirmation (Step 2/2)",
+  "settingsPurgeContinue": "Continue",
+  "settingsPurgeConfirm": "Permanently Clean Up",
+  "settingsPurgeIrreversible": "This action cannot be undone. Live event stream and device snapshot will resync after cleanup.",
+  "settingsDeletedEvents": "Deleted events",
+  "settingsDeletedObservations": "Deleted observations",
+  "settingsDeletedScans": "Deleted scan runs",
+  "settingsDeletedDevices": "Deleted devices",
+  "settingsDeletedCameraFindings": "Deleted camera findings",
+  "settingsDeletedNetworks": "Deleted networks",
+  "settingsDeletedBackups": "Deleted backups",
+  "settingsDeletedExports": "Deleted exports"
 }

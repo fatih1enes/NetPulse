@@ -18,6 +18,7 @@ import 'package:netpulse_app/generated/default_client/models/port_scan_tool_repo
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/traceroute_tool_report.dart';
 import 'package:netpulse_app/generated/default_client/models/wol_tool_report.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/live_activity_card.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
@@ -432,15 +433,6 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     final wolIsNetAddr = isNetworkAddressPrefix(_wolPrefix.text);
     final parsedPorts = parsePortExpression(_psPorts.text);
     final psNeedsHighRisk = parsedPorts.length > 64;
-    final pingEst = estimatePingDurationText(
-      count: int.tryParse(_pingCount.text) ?? 4,
-      intervalMs: int.tryParse(_pingInterval.text) ?? 250,
-      timeoutMs: int.tryParse(_pingTimeout.text) ?? 1000,
-    );
-    final trEst = estimateTracerouteDurationText(
-      maxHops: int.tryParse(_trMaxHops.text) ?? 15,
-      timeoutMs: int.tryParse(_trTimeout.text) ?? 700,
-    );
     final dnsResCount = _dnsResolvers.text
         .split(',')
         .map((s) => s.trim())
@@ -449,11 +441,26 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     final dnsEst = estimateDnsDurationText(
       resolverCount: dnsResCount,
       checkDnssec: _dnsCheckSec,
+      english: Localizations.localeOf(context).languageCode == 'en',
     );
     final psEst = estimatePortScanDurationText(
       portCount: parsedPorts.isEmpty ? 1 : parsedPorts.length,
       rateProfile: _psRate,
       timeoutMs: int.tryParse(_psTimeout.text) ?? 350,
+      english: Localizations.localeOf(context).languageCode == 'en',
+    );
+    final l10n = AppLocalizations.of(context);
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final pingEstLocalized = estimatePingDurationText(
+      count: int.tryParse(_pingCount.text) ?? 4,
+      intervalMs: int.tryParse(_pingInterval.text) ?? 250,
+      timeoutMs: int.tryParse(_pingTimeout.text) ?? 1000,
+      english: isEn,
+    );
+    final trEstLocalized = estimateTracerouteDurationText(
+      maxHops: int.tryParse(_trMaxHops.text) ?? 15,
+      timeoutMs: int.tryParse(_trTimeout.text) ?? 700,
+      english: isEn,
     );
 
     return DefaultTabController(
@@ -462,16 +469,16 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Teşhis Merkezi', style: Theme.of(context).textTheme.headlineSmall),
+          Text(l10n.diagnosticsTitle, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
-          const TabBar(
+          TabBar(
             isScrollable: true,
             tabs: [
-              Tab(text: 'Ping'),
-              Tab(text: 'Traceroute'),
-              Tab(text: 'DNS & DNSSEC'),
-              Tab(text: 'TCP Port Tarama'),
-              Tab(text: 'Wake-on-LAN'),
+              const Tab(text: 'Ping'),
+              const Tab(text: 'Traceroute'),
+              const Tab(text: 'DNS & DNSSEC'),
+              Tab(text: l10n.diagnosticsTabPortScan),
+              const Tab(text: 'Wake-on-LAN'),
             ],
           ),
           if (_error != null)
@@ -484,14 +491,14 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: LiveActivityCard(
                 progress: _activity,
-                estimatedLabel: _activeEstimate ?? '~1–5 sn',
+                estimatedLabel: _activeEstimate ?? (isEn ? '~1–5 s' : '~1–5 sn'),
                 onStop: _stopActiveTool,
               ),
             ),
           if (_running && _activeKind == 'wol')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Gönderiliyor...'),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(l10n.diagnosticsSending),
             ),
           Expanded(
             child: TabBarView(
@@ -509,8 +516,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       controller: _pingTarget,
                       onChanged: (_) => _pingEdited = true,
                       decoration: InputDecoration(
-                        labelText: 'Hedef IP',
-                        hintText: activeGateway ?? 'Ör. ağ geçidi IP adresi',
+                        labelText: l10n.diagnosticsTargetIp,
+                        hintText: activeGateway ?? l10n.diagnosticsTargetIpHint,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -519,9 +526,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     TextField(
                       controller: _pingCount,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Paket sayısı (1-50)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsPacketCount,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -529,15 +536,15 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      title: const Text('Gelişmiş ayarlar'),
+                      title: Text(l10n.advancedSettings),
                       initiallyExpanded: false,
                       children: [
                         TextField(
                           controller: _pingTimeout,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Zaman aşımı (ms, 100-5000)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.diagnosticsTimeoutMs,
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                         ),
@@ -545,9 +552,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         TextField(
                           controller: _pingInterval,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Paketler arası bekleme (ms, 100-5000)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.diagnosticsIntervalMs,
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                         ),
@@ -555,9 +562,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text('Not: Ping yanıtı yok ≠ cihaz kapalı.'),
+                    Text('${l10n.diagnosticsNoteLabel}: ${l10n.safetyNoPing}.'),
                     const SizedBox(height: 6),
-                    Text('Tahmini süre: $pingEst', style: Theme.of(context).textTheme.bodySmall),
+                    Text(l10n.estimatedDurationLabel(pingEstLocalized), style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -579,9 +586,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     if (mounted) setState(() => _pingRep = r);
                                   },
                                   kind: 'ping',
-                                  estimateLabel: pingEst,
+                                  estimateLabel: pingEstLocalized,
                                 ),
-                        child: const Text('Ping Başlat'),
+                        child: Text(l10n.diagnosticsStartPing),
                       ),
                     ),
                     if (!_running && _statusKind == 'ping' && _statusMsg != null) ...[
@@ -597,11 +604,11 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               InfoRow(
-                                label: 'Gönderilen / Alınan',
+                                label: l10n.diagnosticsSentReceived,
                                 value: '${_pingRep!.sent} / ${_pingRep!.received}',
                               ),
                               InfoRow(
-                                label: 'Paket kaybı',
+                                label: l10n.diagnosticsPacketLoss,
                                 value: '${_pingRep!.packetLossPct}%',
                               ),
                               InfoRow(
@@ -620,7 +627,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     ? '—'
                                     : _pingRep!.jitterMs!.toStringAsFixed(2),
                               ),
-                              InfoRow(label: 'Not', value: _pingRep!.notice),
+                              InfoRow(label: l10n.diagnosticsNoteLabel, value: _pingRep!.notice),
                             ],
                           ),
                         ),
@@ -641,8 +648,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       controller: _trTarget,
                       onChanged: (_) => _trEdited = true,
                       decoration: InputDecoration(
-                        labelText: 'Hedef IP',
-                        hintText: activeGateway ?? 'Ör. ağ geçidi veya hedef IP',
+                        labelText: l10n.diagnosticsTargetIp,
+                        hintText: activeGateway ?? l10n.diagnosticsTargetIpHint,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -651,9 +658,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     TextField(
                       controller: _trMaxHops,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Maksimum hop (1-30)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsMaxHops,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -661,15 +668,15 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      title: const Text('Gelişmiş ayarlar'),
+                      title: Text(l10n.advancedSettings),
                       initiallyExpanded: false,
                       children: [
                         TextField(
                           controller: _trTimeout,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Hop zaman aşımı (ms, 100-5000)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.diagnosticsHopTimeoutMs,
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                         ),
@@ -677,7 +684,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text('Tahmini süre: $trEst', style: Theme.of(context).textTheme.bodySmall),
+                    Text(l10n.estimatedDurationLabel(trEstLocalized), style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -697,9 +704,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     if (mounted) setState(() => _trRep = r);
                                   },
                                   kind: 'traceroute',
-                                  estimateLabel: trEst,
+                                  estimateLabel: trEstLocalized,
                                 ),
-                        child: const Text('Traceroute Başlat'),
+                        child: Text(l10n.diagnosticsStartTraceroute),
                       ),
                     ),
                     if (!_running && _statusKind == 'traceroute' && _statusMsg != null) ...[
@@ -719,13 +726,13 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                 value: _trRep!.tracerouteMode.toJson(),
                               ),
                               InfoRow(
-                                label: 'Kontrol düzlemi notu',
+                                label: l10n.diagnosticsControlPlaneNote,
                                 value: _trRep!.controlPlaneNote,
                               ),
                               const Divider(),
                               for (final h in _trRep!.hops)
                                 Text(
-                                  'Hop ${h.ttl}: ${h.timedOut ? '* (zaman aşımı)' : '${h.responder ?? '—'} (${h.rttMs ?? '—'} ms)'}',
+                                  'Hop ${h.ttl}: ${h.timedOut ? l10n.diagnosticsHopTimedOut : '${h.responder ?? '—'} (${h.rttMs ?? '—'} ms)'}',
                                 ),
                             ],
                           ),
@@ -745,9 +752,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _dnsDomain,
-                      decoration: const InputDecoration(
-                        labelText: 'Alan adı',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsDomain,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -755,9 +762,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     TextField(
                       controller: _dnsResolvers,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Resolver listesi (virgülle)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsResolvers,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -765,7 +772,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      title: const Text('Gelişmiş ayarlar'),
+                      title: Text(l10n.advancedSettings),
                       initiallyExpanded: false,
                       children: [
                         Align(
@@ -775,7 +782,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              const Text('Kayıt tipi:'),
+                              Text(l10n.diagnosticsRecordType),
                               for (final rt in DnsRecordType.values)
                                 ChoiceChip(
                                   label: Text(rt.toJson()),
@@ -787,16 +794,16 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Ayrı DNSSEC testi çalıştır'),
+                          title: Text(l10n.diagnosticsRunDnssec),
                           value: _dnsCheckSec,
                           onChanged: (v) => setState(() => _dnsCheckSec = v),
                         ),
                         if (_dnsCheckSec)
                           TextField(
                             controller: _dnsBogus,
-                            decoration: const InputDecoration(
-                              labelText: 'Hatalı DNSSEC negatif test alanı',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: l10n.diagnosticsBogusDomain,
+                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -804,7 +811,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text('Tahmini süre: $dnsEst', style: Theme.of(context).textTheme.bodySmall),
+                    Text(l10n.estimatedDurationLabel(dnsEst), style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -832,7 +839,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                   kind: 'dns',
                                   estimateLabel: dnsEst,
                                 ),
-                        child: const Text('DNS Testi Çalıştır'),
+                        child: Text(l10n.diagnosticsStartDns),
                       ),
                     ),
                     if (!_running && _statusKind == 'dns' && _statusMsg != null) ...[
@@ -848,8 +855,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               InfoRow(
-                                label: 'Tutarlılık',
-                                value: _dnsRep!.consistent ? 'Tutarlı' : 'Tutarsız',
+                                label: l10n.diagnosticsConsistency,
+                                value: _dnsRep!.consistent
+                                    ? l10n.diagnosticsConsistent
+                                    : l10n.diagnosticsInconsistent,
                               ),
                               for (final rr in _dnsRep!.results)
                                 InfoRow(
@@ -860,11 +869,11 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                               if (_dnsRep!.dnssec != null) ...[
                                 const Divider(),
                                 InfoRow(
-                                  label: 'DNSSEC durumu',
+                                  label: l10n.diagnosticsDnssecStatus,
                                   value: _dnsRep!.dnssec!.status.toJson(),
                                 ),
                                 InfoRow(
-                                  label: 'AD biti / Negatif Rcode',
+                                  label: l10n.diagnosticsAdBogus,
                                   value:
                                       '${_dnsRep!.dnssec!.validAdBit} / ${_dnsRep!.dnssec!.bogusRcode}',
                                 ),
@@ -875,7 +884,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 6),
                                     child: Text(
-                                      'Bilgi: Geçerli alanda AD=true görünse de hatalı imza negatif testinde SERVFAIL yerine NOERROR döndüğü için sonuç non_validating sayılır. Bu durum şeffaf UDP/53 yönlendirmesi, doğrulama yapmayan ara çözücü veya yerel filtre kaynaklı olabilir.',
+                                      l10n.diagnosticsDnssecNoErrorNote,
                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             color: scheme.onSurfaceVariant,
                                           ),
@@ -905,8 +914,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         _psExternal = false;
                       }),
                       decoration: InputDecoration(
-                        labelText: 'Hedef IP',
-                        hintText: activeGateway ?? 'Ör. yerel ağ hedef IP adresi',
+                        labelText: l10n.diagnosticsTargetIp,
+                        hintText: activeGateway ?? l10n.diagnosticsTargetIpHint,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -915,9 +924,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     TextField(
                       controller: _psPorts,
                       onChanged: (_) => setState(() => _psHighRisk = false),
-                      decoration: const InputDecoration(
-                        labelText: 'Port listesi / aralığı (ör. 80,443,8000-8005)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsPortList,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -925,7 +934,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      title: const Text('Gelişmiş ayarlar'),
+                      title: Text(l10n.advancedSettings),
                       initiallyExpanded: false,
                       children: [
                         Align(
@@ -935,10 +944,17 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              const Text('Hazır setler:'),
+                              Text(l10n.diagnosticsPresetsLabel),
                               for (final entry in kPortScanPresets.entries)
                                 ActionChip(
-                                  label: Text(entry.key),
+                                  label: Text(
+                                    switch (entry.key) {
+                                      'Yaygın' => l10n.diagnosticsPresetCommon,
+                                      'Kamera' => l10n.diagnosticsPresetCamera,
+                                      'Yönetim' => l10n.diagnosticsPresetMgmt,
+                                      _ => entry.key,
+                                    },
+                                  ),
                                   onPressed: () => setState(() {
                                     _psPorts.text = entry.value;
                                     _psHighRisk = false;
@@ -955,19 +971,19 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              const Text('Hız profili:'),
+                              Text(l10n.rateProfileLabel),
                               ChoiceChip(
-                                label: const Text('Nazik (gentle)'),
+                                label: Text('${l10n.rateGentle} (gentle)'),
                                 selected: _psRate == ScanRateProfile.gentle,
                                 onSelected: (_) => setState(() => _psRate = ScanRateProfile.gentle),
                               ),
                               ChoiceChip(
-                                label: const Text('Dengeli (balanced)'),
+                                label: Text('${l10n.rateBalanced} (balanced)'),
                                 selected: _psRate == ScanRateProfile.balanced,
                                 onSelected: (_) => setState(() => _psRate = ScanRateProfile.balanced),
                               ),
                               ChoiceChip(
-                                label: const Text('Hızlı (fast_lan)'),
+                                label: Text('${l10n.rateFastLan} (fast_lan)'),
                                 selected: _psRate == ScanRateProfile.fastLan,
                                 onSelected: (_) => setState(() => _psRate = ScanRateProfile.fastLan),
                               ),
@@ -978,16 +994,16 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         TextField(
                           controller: _psTimeout,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Zaman aşımı (ms, 50-5000)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.diagnosticsPortTimeoutMs,
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Dış hedefe açık onay (explicit_external_target)'),
-                          subtitle: const Text('Varsayılan kapalıdır.'),
+                          title: Text(l10n.diagnosticsExternalTarget),
+                          subtitle: Text(l10n.diagnosticsDefaultOff),
                           value: _psExternal,
                           onChanged: (v) => setState(() => _psExternal = v),
                         ),
@@ -998,13 +1014,11 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         contentPadding: EdgeInsets.zero,
                         value: _psHighRisk,
                         onChanged: (v) => setState(() => _psHighRisk = v ?? false),
-                        title: Text(
-                          '64 porttan fazla (${parsedPorts.length} port) taranacak; yüksek yük/IDS riskini kabul ediyorum.',
-                        ),
+                        title: Text(l10n.diagnosticsHighRiskPorts(parsedPorts.length)),
                       ),
-                    const Text('Not: Açık port ≠ güvenlik açığı.'),
+                    Text('${l10n.diagnosticsNoteLabel}: ${l10n.safetyOpenPort}.'),
                     const SizedBox(height: 6),
-                    Text('Tahmini süre: $psEst', style: Theme.of(context).textTheme.bodySmall),
+                    Text(l10n.estimatedDurationLabel(psEst), style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1028,7 +1042,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                   kind: 'portscan',
                                   estimateLabel: psEst,
                                 ),
-                        child: const Text('Port Taraması Başlat'),
+                        child: Text(l10n.diagnosticsStartPortScan),
                       ),
                     ),
                     if (!_running && _statusKind == 'portscan' && _statusMsg != null) ...[
@@ -1073,10 +1087,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _wolMac,
-                      decoration: const InputDecoration(
-                        labelText: 'Hedef Unicast MAC',
+                      decoration: InputDecoration(
+                        labelText: l10n.diagnosticsTargetMac,
                         hintText: 'AA:BB:CC:DD:EE:FF',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1087,7 +1101,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text('Kayıtlı cihazdan doldur:'),
+                          Text(l10n.diagnosticsFillFromDevice),
                           for (final c in wolMacCandidates)
                             ActionChip(
                               label: Text(c.label),
@@ -1103,10 +1117,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     TextField(
                       controller: _wolPrefix,
                       decoration: InputDecoration(
-                        labelText: 'Yerel Arayüz IP/Önek',
+                        labelText: l10n.diagnosticsLocalPrefix,
                         hintText: wolPrefixHint(activeSubnet),
                         helperText: activeSubnet != null
-                            ? 'Aktif alt ağ: $activeSubnet'
+                            ? l10n.diagnosticsActiveSubnet(activeSubnet)
                             : null,
                         border: const OutlineInputBorder(),
                         isDense: true,
@@ -1120,7 +1134,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      title: const Text('Gelişmiş ayarlar'),
+                      title: Text(l10n.advancedSettings),
                       initiallyExpanded: false,
                       children: [
                         Align(
@@ -1132,7 +1146,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             children: [
                               const Text('UDP Port:'),
                               ChoiceChip(
-                                label: const Text('Port 9 (varsayılan)'),
+                                label: const Text('Port 9'),
                                 selected: _wolPort == 9,
                                 onSelected: (_) => setState(() => _wolPort = 9),
                               ),
@@ -1151,7 +1165,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             child: Wrap(
                               spacing: 6,
                               children: [
-                                const Text('Algılanan arayüz:'),
+                                Text(l10n.diagnosticsDetectedIface),
                                 for (final p in _detectedPrefixes)
                                   ActionChip(
                                     label: Text(p),
@@ -1170,10 +1184,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     const SizedBox(height: 8),
                     Text(
                       wolIsNetAddr
-                          ? 'Uyarı: Ağ adresini (.0 gibi) değil, bu bilgisayarın yerel arayüz IP adresini girin.'
+                          ? l10n.diagnosticsWolNetAddrWarn
                           : wolPreview != null
-                              ? 'Hedef subnet directed broadcast: $wolPreview:$_wolPort (255.255.255.255 kullanılmaz)'
-                              : 'Geçerli bir yerel IP/önek girin (255.255.255.255 yayını yasaktır).',
+                              ? l10n.diagnosticsWolPreview(wolPreview, _wolPort)
+                              : l10n.diagnosticsWolInvalidPrefix,
                     ),
                     const SizedBox(height: 8),
                     Align(
@@ -1183,8 +1197,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                             ? null
                             : () {
                                 if (!isValidUnicastMac(_wolMac.text)) {
-                                  setState(() => _error =
-                                      'Önce geçerli bir unicast MAC adresi girin.');
+                                  setState(() => _error = l10n.diagnosticsWolBadMac);
                                   return;
                                 }
                                 _exec(
@@ -1200,7 +1213,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                   kind: 'wol',
                                 );
                               },
-                        child: const Text('WoL Magic Packet Gönder'),
+                        child: Text(l10n.diagnosticsSendWol),
                       ),
                     ),
                     if (!_running && _statusKind == 'wol' && _statusMsg != null) ...[
@@ -1213,9 +1226,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: InfoRow(
-                            label: 'Gönderilen paket',
+                            label: l10n.diagnosticsSentPacket,
                             value:
-                                '${_wolRep!.bytesSent} bayt -> ${_wolRep!.directedBroadcast}:${_wolRep!.port} (${_wolRep!.targetMac})',
+                                '${_wolRep!.bytesSent} B -> ${_wolRep!.directedBroadcast}:${_wolRep!.port} (${_wolRep!.targetMac})',
                           ),
                         ),
                       ),

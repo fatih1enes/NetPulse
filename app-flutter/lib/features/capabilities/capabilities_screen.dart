@@ -88,10 +88,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
             '• Kamera bulguları: ${preview.expiredCameraFindings}\n'
             '• Bilinmeyen rastgele MAC cihazları: ${preview.expiredRandomDevices}';
 
+    final l10n = AppLocalizations.of(context);
     final first = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Süresi Dolan Verileri Temizle (Adım 1/2)'),
+        title: Text(l10n.settingsPurgeStep1Title),
         content: Text(
           'Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n'
           '• 30 günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n'
@@ -102,11 +103,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Devam Et'),
+            child: Text(l10n.settingsPurgeContinue),
           ),
         ],
       ),
@@ -116,18 +117,16 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
     final second = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kesin Onay (Adım 2/2 — confirm: true)'),
-        content: const Text(
-          'Bu işlem geri alınamaz. Temizleme sonrası canlı olay akışı ve cihaz anlık görüntüsü yeniden eşitlenir.',
-        ),
+        title: Text(l10n.settingsPurgeStep2Title),
+        content: Text(l10n.settingsPurgeIrreversible),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Kalıcı Olarak Temizle'),
+            child: Text(l10n.settingsPurgeConfirm),
           ),
         ],
       ),
@@ -335,11 +334,9 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
-                const Text(kLocationPrivacyNote),
+                Text(l10n.locationPrivacyNote),
                 const SizedBox(height: 4),
-                const Text(
-                  'Uyarı: Dışa aktarılan dosyalar hassas ağ verisi içerir.',
-                ),
+                Text(l10n.settingsExportWarning),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -348,23 +345,23 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     FilledButton.icon(
                       onPressed: connected && !_busy ? _exportData : null,
                       icon: const Icon(Icons.download_outlined),
-                      label: const Text('Verileri Dışa Aktar (JSON)'),
+                      label: Text(l10n.settingsExportJson),
                     ),
                     if (_exportedJson != null) ...[
                       OutlinedButton.icon(
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: _exportedJson!));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('JSON panoya kopyalandı.')),
+                            SnackBar(content: Text(l10n.settingsJsonCopied)),
                           );
                         },
                         icon: const Icon(Icons.copy_outlined),
-                        label: const Text('Panoya Kopyala'),
+                        label: Text(l10n.settingsCopyClipboard),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _saveExportLocally(_exportedJson!),
                         icon: const Icon(Icons.save_alt_outlined),
-                        label: const Text('Varsayılan Klasöre Kaydet'),
+                        label: Text(l10n.settingsSaveLocal),
                       ),
                     ],
                     OutlinedButton.icon(
@@ -377,7 +374,7 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     OutlinedButton.icon(
                       onPressed: connected && !_busy ? _confirmAndPurge : null,
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Verileri Temizle'),
+                      label: Text(l10n.settingsPurgeRecords),
                     ),
                     OutlinedButton.icon(
                       onPressed: connected && !_busy
@@ -424,19 +421,19 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                 if (_lastPurgeReport != null) ...[
                   const SizedBox(height: 10),
                   Text(
-                    'Son Temizleme Raporu',
+                    l10n.settingsLastPurgeReport,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   InfoRow(
-                    label: 'Silinen olaylar',
+                    label: l10n.settingsDeletedEvents,
                     value: '${_lastPurgeReport!.deletedEvents}',
                   ),
                   InfoRow(
-                    label: 'Silinen gözlemler',
+                    label: l10n.settingsDeletedObservations,
                     value: '${_lastPurgeReport!.deletedObservations}',
                   ),
                   InfoRow(
-                    label: 'Silinen tarama kayıtları',
+                    label: l10n.settingsDeletedScans,
                     value: '${_lastPurgeReport!.deletedScanRuns}',
                   ),
                   InfoRow(
@@ -494,29 +491,29 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     value: '${_lastResetReport!.deletedNetworks}',
                   ),
                   InfoRow(
-                    label: 'Silinen cihazlar',
+                    label: l10n.settingsDeletedDevices,
                     value: '${_lastResetReport!.deletedDevices}',
                   ),
                   InfoRow(
-                    label: 'Silinen taramalar',
+                    label: l10n.settingsDeletedScans,
                     value: '${_lastResetReport!.deletedScanRuns}',
                   ),
                   InfoRow(
-                    label: 'Silinen olaylar',
+                    label: l10n.settingsDeletedEvents,
                     value: '${_lastResetReport!.deletedEvents}',
                   ),
                   InfoRow(
-                    label: 'Silinen kamera bulguları',
+                    label: l10n.settingsDeletedCameraFindings,
                     value: '${_lastResetReport!.deletedCameraFindings}',
                   ),
                   if (_lastResetReport!.deletedBackupFiles.isNotEmpty)
                     InfoRow(
-                      label: 'Silinen yedekler',
+                      label: l10n.settingsDeletedBackups,
                       value: _lastResetReport!.deletedBackupFiles.join(', '),
                     ),
                   if (_lastResetReport!.deletedExportFiles.isNotEmpty)
                     InfoRow(
-                      label: 'Silinen dışa aktarımlar',
+                      label: l10n.settingsDeletedExports,
                       value: _lastResetReport!.deletedExportFiles.join(', '),
                     ),
                   if (_lastResetReport!.warnings.isNotEmpty)
@@ -555,71 +552,71 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: caps == null
-                ? const Text('Motor kabiliyet verisi henüz yüklenmedi.')
+                ? Text(l10n.settingsNoCapsYet)
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Platform Kabiliyetleri',
+                        l10n.settingsCapabilitiesTitle,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const Divider(),
-                      InfoRow(label: 'Şema sürümü (schema_version)', value: caps.schemaVersion),
-                      InfoRow(label: 'Motor (engine)', value: caps.engine),
+                      InfoRow(label: 'schema_version', value: caps.schemaVersion),
+                      InfoRow(label: 'engine', value: caps.engine),
                       InfoRow(
-                        label: 'Platform sürümü (platform_version)',
+                        label: 'platform_version',
                         value: caps.platformVersion,
                       ),
                       InfoRow(
-                        label: 'Yerel ağ erişimi (local_network_access)',
+                        label: 'local_network_access',
                         value: caps.localNetworkAccess.toJson(),
                       ),
                       InfoRow(
-                        label: 'Wi-Fi SSID erişimi (wifi_ssid_access)',
+                        label: 'wifi_ssid_access',
                         value: caps.wifiSsidAccess.toJson(),
                       ),
                       InfoRow(
-                        label: 'İz sürme modu (traceroute_mode)',
+                        label: 'traceroute_mode',
                         value: caps.capabilities.tracerouteMode.toJson(),
                       ),
                       InfoRow(
-                        label: 'MAC keşfi (mac_discovery)',
+                        label: 'mac_discovery',
                         value: '${caps.capabilities.macDiscovery}',
                       ),
-                      InfoRow(label: 'mDNS keşfi (mdns)', value: '${caps.capabilities.mdns}'),
-                      InfoRow(label: 'SSDP keşfi (ssdp)', value: '${caps.capabilities.ssdp}'),
+                      InfoRow(label: 'mdns', value: '${caps.capabilities.mdns}'),
+                      InfoRow(label: 'ssdp', value: '${caps.capabilities.ssdp}'),
                       InfoRow(
-                        label: 'ONVIF keşfi (onvif_discovery)',
+                        label: 'onvif_discovery',
                         value: '${caps.capabilities.onvifDiscovery}',
                       ),
-                      InfoRow(label: 'Ham ARP (raw_arp)', value: '${caps.capabilities.rawArp}'),
+                      InfoRow(label: 'raw_arp', value: '${caps.capabilities.rawArp}'),
                       InfoRow(
-                        label: 'Pasif ARP izleme (passive_arp_monitor)',
+                        label: 'passive_arp_monitor',
                         value: '${caps.capabilities.passiveArpMonitor}',
                       ),
                       InfoRow(
-                        label: 'Komşu tablosu izleme (neighbor_table_monitor)',
+                        label: 'neighbor_table_monitor',
                         value: '${caps.capabilities.neighborTableMonitor}',
                       ),
-                      InfoRow(label: 'TCP port tarama (tcp_scan)', value: '${caps.capabilities.tcpScan}'),
+                      InfoRow(label: 'tcp_scan', value: '${caps.capabilities.tcpScan}'),
                       InfoRow(
-                        label: 'ICMP yoklama (icmp_probe)',
+                        label: 'icmp_probe',
                         value: '${caps.capabilities.icmpProbe}',
                       ),
                       InfoRow(
-                        label: 'Sistem ping ile ICMP (icmp_via_system_ping)',
+                        label: 'icmp_via_system_ping',
                         value: '${caps.capabilities.icmpViaSystemPing}',
                       ),
                       InfoRow(
-                        label: 'Wake-on-LAN (wol_available)',
+                        label: 'wol_available',
                         value: '${caps.capabilities.wolAvailable}',
                       ),
                       InfoRow(
-                        label: 'Bağlı Wi-Fi bilgisi (wifi_connected_link_info)',
+                        label: 'wifi_connected_link_info',
                         value: '${caps.capabilities.wifiConnectedLinkInfo}',
                       ),
                       InfoRow(
-                        label: 'Yakın kanal taraması (wifi_nearby_channel_scan)',
+                        label: 'wifi_nearby_channel_scan',
                         value: '${caps.capabilities.wifiNearbyChannelScan}',
                       ),
                     ],

@@ -173,8 +173,6 @@ class AppShell extends ConsumerWidget {
             l10n.statusBarEngine(connText),
             if (state.events.isNotEmpty)
               l10n.statusBarEventsCount(state.events.length),
-            if (state.resyncCount > 0)
-              l10n.statusBarResyncCount(state.resyncCount),
           ].join(' · '),
           style: Theme.of(context).textTheme.labelSmall,
         ),

@@ -55,7 +55,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statusBarEventsCount(int count) {
-    return '$count events';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events',
+      one: '1 event',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -442,7 +448,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catPhone => 'Phone / Tablet';
 
   @override
-  String get catUnknown => 'Unknown';
+  String get catUnknown => 'Uncategorized';
 
   @override
   String get close => 'Close';
@@ -478,7 +484,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesQuickFilterOnline => 'Online';
 
   @override
-  String get devicesQuickFilterKnown => 'Known (Mine)';
+  String get devicesQuickFilterKnown => 'Known';
 
   @override
   String get devicesQuickFilterUnknown => 'Unknown';
@@ -653,4 +659,535 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataCleanupWarningsLabel => 'Warnings';
+
+  @override
+  String get devicesClearFilters => 'Clear filters';
+
+  @override
+  String get devicesCategoryFilterLabel => 'Category';
+
+  @override
+  String get devicesCategoryAll => 'All';
+
+  @override
+  String get devicesMoreOptions => 'More';
+
+  @override
+  String get devicesFilteredEmpty =>
+      'No devices match the current search or filters.';
+
+  @override
+  String devicesCategoryOptionCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get identityConfidenceHigh => 'High';
+
+  @override
+  String get identityConfidenceLow => 'Low';
+
+  @override
+  String get sectionGuideButton => 'About this section';
+
+  @override
+  String get sectionGuideSuffix => 'Guide';
+
+  @override
+  String get sectionGuideWhat => 'What does this do?';
+
+  @override
+  String get sectionGuideWhy => 'Why run this?';
+
+  @override
+  String get sectionGuideTerms => 'Terms';
+
+  @override
+  String get sectionGuideLimits => 'Limitations / Notes';
+
+  @override
+  String get heuristicScoreSuffix =>
+      'heuristic score; not a probability or percentage';
+
+  @override
+  String get wifiDeniedTitle =>
+      'Wi-Fi SSID access denied (wifi_ssid_access: denied)';
+
+  @override
+  String get wifiDeniedBody =>
+      'Windows 11 24H2+ location permission is disabled. LAN/neighbor discovery still works, using a low-confidence profile instead of SSID identity. Settings: ms-settings:privacy-location.';
+
+  @override
+  String get glossaryTitle => 'Network Glossary';
+
+  @override
+  String get glossarySearchHint => 'Search term or description...';
+
+  @override
+  String get glossaryAll => 'All';
+
+  @override
+  String get glossaryEmpty => 'No matching terms found.';
+
+  @override
+  String get liveStop => 'Stop';
+
+  @override
+  String get liveRunningFallback => 'Running...';
+
+  @override
+  String get liveElapsedLabel => 'Elapsed';
+
+  @override
+  String get liveEstimatedLabel => 'Est.';
+
+  @override
+  String get liveFoundLabel => 'Found';
+
+  @override
+  String get stageIdle => 'Ready';
+
+  @override
+  String get stageProbing => 'Sending probes';
+
+  @override
+  String get stageTracing => 'Tracing hops';
+
+  @override
+  String get stageResolving => 'Querying DNS resolvers';
+
+  @override
+  String get stageDnssec => 'Verifying DNSSEC';
+
+  @override
+  String get stageScanning => 'Probing ports';
+
+  @override
+  String get stagePreparing => 'Preparing';
+
+  @override
+  String get stageAuditing => 'Inspecting targets';
+
+  @override
+  String get stageMdns => 'Inspecting mDNS layer';
+
+  @override
+  String get stageSsdp => 'Inspecting SSDP layer';
+
+  @override
+  String get stageOnvif => 'Inspecting ONVIF layer';
+
+  @override
+  String get stagePortProbe => 'Checking camera ports';
+
+  @override
+  String get stageHttpRtsp => 'Checking HTTP/RTSP banners';
+
+  @override
+  String get stageCompleted => 'Completed';
+
+  @override
+  String get stageCancelled => 'Cancelled';
+
+  @override
+  String get stageFailed => 'Failed';
+
+  @override
+  String estimatedDurationLabel(String value) {
+    return 'Estimated duration: $value';
+  }
+
+  @override
+  String completedInLabel(String elapsed) {
+    return 'Completed ($elapsed).';
+  }
+
+  @override
+  String get stoppedByUser => 'Stopped by user.';
+
+  @override
+  String errorPrefix(String msg) {
+    return 'Error: $msg';
+  }
+
+  @override
+  String get advancedSettings => 'Advanced settings';
+
+  @override
+  String get rateProfileLabel => 'Rate profile:';
+
+  @override
+  String get cameraStarting => 'Starting camera audit...';
+
+  @override
+  String get cameraFastLanWarning =>
+      'Warning: Fast LAN is only for your own network and may add extra load on network gear.';
+
+  @override
+  String get cameraLayersLabel => 'Discovery layers:';
+
+  @override
+  String get cameraLayer1Desc =>
+      'Layer 1 (LAN) includes mDNS, SSDP, ONVIF WS-Discovery, camera ports (37777/34567), and HTTP/RTSP banner analysis. No password guessing; HTTP body is not read.';
+
+  @override
+  String get cameraPermissionNote =>
+      'Use only on authorized networks (home, office, or your hotel room).';
+
+  @override
+  String get cameraIsolationLimit =>
+      'Limitation: Guest Wi-Fi, client isolation (AP isolation), or separate VLANs may hide other devices (0 devices found ≠ empty network).';
+
+  @override
+  String get cameraIsolationDetected =>
+      'Client isolation detected. Other devices on the same Wi-Fi may be hidden: 0 devices found ≠ empty network.';
+
+  @override
+  String get cameraMulticastLimited =>
+      'Multicast (mDNS/SSDP) replies may be limited; devices appear on the network but broadcast discovery may be restricted (0 findings ≠ empty network).';
+
+  @override
+  String get cameraLayerLan => 'Layer: LAN';
+
+  @override
+  String cameraFalsePositiveWarning(String note) {
+    return 'False positive note: $note';
+  }
+
+  @override
+  String get cameraMacSource => 'MAC source';
+
+  @override
+  String get cameraMuteKey => 'Mute key';
+
+  @override
+  String get cameraHeuristicScoreLabel => 'Heuristic score';
+
+  @override
+  String get cameraEvidenceLabel => 'Evidence:';
+
+  @override
+  String get cameraNoIndicators => 'No camera indicators observed';
+
+  @override
+  String get diagnosticsTitle => 'Diagnostics';
+
+  @override
+  String get diagnosticsTabPortScan => 'TCP Port Scan';
+
+  @override
+  String get diagnosticsTargetIp => 'Target IP';
+
+  @override
+  String get diagnosticsTargetIpHint => 'e.g. gateway IP address';
+
+  @override
+  String get diagnosticsPacketCount => 'Packet count (1-50)';
+
+  @override
+  String get diagnosticsTimeoutMs => 'Timeout (ms, 100-5000)';
+
+  @override
+  String get diagnosticsIntervalMs => 'Interval between packets (ms, 100-5000)';
+
+  @override
+  String get diagnosticsStartPing => 'Start Ping';
+
+  @override
+  String get diagnosticsSentReceived => 'Sent / Received';
+
+  @override
+  String get diagnosticsPacketLoss => 'Packet loss';
+
+  @override
+  String get diagnosticsNoteLabel => 'Note';
+
+  @override
+  String get diagnosticsMaxHops => 'Max hops (1-30)';
+
+  @override
+  String get diagnosticsHopTimeoutMs => 'Hop timeout (ms, 100-5000)';
+
+  @override
+  String get diagnosticsStartTraceroute => 'Start Traceroute';
+
+  @override
+  String get diagnosticsControlPlaneNote => 'Control-plane note';
+
+  @override
+  String get diagnosticsHopTimedOut => '* (timed out)';
+
+  @override
+  String get diagnosticsDomain => 'Domain';
+
+  @override
+  String get diagnosticsResolvers => 'Resolvers (comma-separated)';
+
+  @override
+  String get diagnosticsRecordType => 'Record type:';
+
+  @override
+  String get diagnosticsRunDnssec => 'Run separate DNSSEC test';
+
+  @override
+  String get diagnosticsBogusDomain => 'Bogus DNSSEC negative test domain';
+
+  @override
+  String get diagnosticsStartDns => 'Run DNS Test';
+
+  @override
+  String get diagnosticsConsistency => 'Consistency';
+
+  @override
+  String get diagnosticsConsistent => 'Consistent';
+
+  @override
+  String get diagnosticsInconsistent => 'Inconsistent';
+
+  @override
+  String get diagnosticsDnssecStatus => 'DNSSEC status';
+
+  @override
+  String get diagnosticsAdBogus => 'AD bit / Negative Rcode';
+
+  @override
+  String get diagnosticsDnssecNoErrorNote =>
+      'Note: Even though AD=true on the valid domain, the negative test returned NOERROR instead of SERVFAIL, so the result is non_validating. This may be caused by transparent UDP/53 redirection, a non-validating resolver, or local filtering.';
+
+  @override
+  String get diagnosticsPortList => 'Port list / range (e.g. 80,443,8000-8005)';
+
+  @override
+  String get diagnosticsPresetsLabel => 'Presets:';
+
+  @override
+  String get diagnosticsPresetCommon => 'Common';
+
+  @override
+  String get diagnosticsPresetCamera => 'Camera';
+
+  @override
+  String get diagnosticsPresetMgmt => 'Management';
+
+  @override
+  String get diagnosticsPortTimeoutMs => 'Timeout (ms, 50-5000)';
+
+  @override
+  String get diagnosticsExternalTarget =>
+      'Allow external target (explicit_external_target)';
+
+  @override
+  String get diagnosticsDefaultOff => 'Disabled by default.';
+
+  @override
+  String diagnosticsHighRiskPorts(int count) {
+    return 'More than 64 ports ($count ports) will be scanned; I accept the higher load/IDS risk.';
+  }
+
+  @override
+  String get diagnosticsStartPortScan => 'Start Port Scan';
+
+  @override
+  String get diagnosticsTargetMac => 'Target Unicast MAC';
+
+  @override
+  String get diagnosticsFillFromDevice => 'Fill from known device:';
+
+  @override
+  String get diagnosticsLocalPrefix => 'Local Interface IP/Prefix';
+
+  @override
+  String diagnosticsActiveSubnet(String subnet) {
+    return 'Active subnet: $subnet';
+  }
+
+  @override
+  String get diagnosticsDetectedIface => 'Detected interface:';
+
+  @override
+  String get diagnosticsWolNetAddrWarn =>
+      'Warning: Enter this computer local interface IP, not the network address (.0).';
+
+  @override
+  String diagnosticsWolPreview(String preview, int port) {
+    return 'Target subnet directed broadcast: $preview:$port (255.255.255.255 is not used)';
+  }
+
+  @override
+  String get diagnosticsWolInvalidPrefix =>
+      'Enter a valid local IP/prefix (255.255.255.255 broadcast is disallowed).';
+
+  @override
+  String get diagnosticsWolBadMac => 'Enter a valid unicast MAC address first.';
+
+  @override
+  String get diagnosticsSendWol => 'Send WoL Magic Packet';
+
+  @override
+  String get diagnosticsSending => 'Sending...';
+
+  @override
+  String get diagnosticsSentPacket => 'Packet sent';
+
+  @override
+  String get scanStageIdle => 'Ready';
+
+  @override
+  String get scanStage1 => 'Stage 1: Passive neighbor / local announcements';
+
+  @override
+  String get scanStage2 => 'Stage 2: Own /24 block';
+
+  @override
+  String get scanStage3 => 'Stage 3: Remaining /24 blocks';
+
+  @override
+  String get scanStageCompleted => 'Completed';
+
+  @override
+  String get scanStageCancelled => 'Stopped (partial results saved)';
+
+  @override
+  String get scanStageFailed => 'Failed';
+
+  @override
+  String get scanStarting => 'Starting scan...';
+
+  @override
+  String get scanCancelledSnack =>
+      'Scan stopped. Devices found so far were saved.';
+
+  @override
+  String eventsStreamError(String msg) {
+    return 'Stream connection error: $msg';
+  }
+
+  @override
+  String get eventsResyncingBanner =>
+      'Resyncing event stream (resync_required / 410 Gone)...';
+
+  @override
+  String get eventsGoToFindings => 'View Findings';
+
+  @override
+  String get eventsLowConfGateway =>
+      'Low identity confidence: New network or router changed? Not a standalone critical attack indicator.';
+
+  @override
+  String eventsNetworkLabel(String id) {
+    return 'network: $id';
+  }
+
+  @override
+  String get eventsUnknownDevice => 'Unknown device';
+
+  @override
+  String get networksApproveBaseline => 'Approve Gateway Baseline';
+
+  @override
+  String get networksBaselineTitle => 'Gateway MAC Baseline Approval';
+
+  @override
+  String get networksBaselineSubtitle => 'New network or router changed?';
+
+  @override
+  String get networksLowConfidenceWarning =>
+      'Warning: This profile has LOW identity confidence. Without SSID access, different routers on the same subnet may collide.';
+
+  @override
+  String get networksApprovedMacLabel => 'Gateway MAC to approve';
+
+  @override
+  String get networksApproveAction => 'Approve Baseline';
+
+  @override
+  String get networksConnectionType => 'Connection type';
+
+  @override
+  String get networksSsidHmac => 'SSID HMAC status';
+
+  @override
+  String get networksSsidPresent => 'Present (hash)';
+
+  @override
+  String get networksSsidNone => 'None (null)';
+
+  @override
+  String get networksWifiSsidAccess => 'Wi-Fi SSID access';
+
+  @override
+  String get networksSubnet => 'Subnet';
+
+  @override
+  String get networksApprovedMac => 'Approved Gateway MAC';
+
+  @override
+  String get networksCurrentMac => 'Current Gateway MAC';
+
+  @override
+  String get settingsExportJson => 'Export Data (JSON)';
+
+  @override
+  String get settingsCopyClipboard => 'Copy to Clipboard';
+
+  @override
+  String get settingsSaveLocal => 'Save to Default Folder';
+
+  @override
+  String get settingsPurgeRecords => 'Clean Up Data';
+
+  @override
+  String get settingsExportWarning =>
+      'Warning: Exported files contain sensitive local network data.';
+
+  @override
+  String get settingsJsonCopied => 'JSON copied to clipboard.';
+
+  @override
+  String settingsSavedLabel(String path) {
+    return 'Saved: $path';
+  }
+
+  @override
+  String get settingsLastPurgeReport => 'Last Cleanup Report';
+
+  @override
+  String get settingsPurgeStep1Title => 'Clean Expired Data (Step 1/2)';
+
+  @override
+  String get settingsPurgeStep2Title => 'Final Confirmation (Step 2/2)';
+
+  @override
+  String get settingsPurgeContinue => 'Continue';
+
+  @override
+  String get settingsPurgeConfirm => 'Permanently Clean Up';
+
+  @override
+  String get settingsPurgeIrreversible =>
+      'This action cannot be undone. Live event stream and device snapshot will resync after cleanup.';
+
+  @override
+  String get settingsDeletedEvents => 'Deleted events';
+
+  @override
+  String get settingsDeletedObservations => 'Deleted observations';
+
+  @override
+  String get settingsDeletedScans => 'Deleted scan runs';
+
+  @override
+  String get settingsDeletedDevices => 'Deleted devices';
+
+  @override
+  String get settingsDeletedCameraFindings => 'Deleted camera findings';
+
+  @override
+  String get settingsDeletedNetworks => 'Deleted networks';
+
+  @override
+  String get settingsDeletedBackups => 'Deleted backups';
+
+  @override
+  String get settingsDeletedExports => 'Deleted exports';
 }

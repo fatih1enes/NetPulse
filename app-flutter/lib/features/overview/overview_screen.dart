@@ -8,6 +8,7 @@ import 'package:netpulse_app/features/devices/device_utils.dart';
 import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
 import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
+import 'package:netpulse_app/generated/default_client/models/network_profile_identity_confidence.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_mode_strategy.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress_stage.dart';
@@ -18,15 +19,15 @@ import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
-String _stageLabelTr(ScanProgressStage stage) {
+String _stageLabel(AppLocalizations l10n, ScanProgressStage stage) {
   return switch (stage) {
-    ScanProgressStage.idle => 'Hazır',
-    ScanProgressStage.stage1Passive => 'Aşama 1: Pasif komşu / yerel duyuru',
-    ScanProgressStage.stage2Own24 => 'Aşama 2: Kendi /24 bloğu',
-    ScanProgressStage.stage3RemainingBlocks => 'Aşama 3: Kalan /24 blokları',
-    ScanProgressStage.completed => 'Tamamlandı',
-    ScanProgressStage.cancelled => 'Durduruldu (kısmi sonuç kaydedildi)',
-    ScanProgressStage.failed => 'Başarısız',
+    ScanProgressStage.idle => l10n.scanStageIdle,
+    ScanProgressStage.stage1Passive => l10n.scanStage1,
+    ScanProgressStage.stage2Own24 => l10n.scanStage2,
+    ScanProgressStage.stage3RemainingBlocks => l10n.scanStage3,
+    ScanProgressStage.completed => l10n.scanStageCompleted,
+    ScanProgressStage.cancelled => l10n.scanStageCancelled,
+    ScanProgressStage.failed => l10n.scanStageFailed,
   };
 }
 
@@ -71,10 +72,8 @@ class OverviewScreen extends ConsumerWidget {
     } on ScanCancelledException {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Tarama durduruldu. O ana kadar bulunan cihazlar kaydedildi.',
-          ),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).scanCancelledSnack),
         ),
       );
     } catch (err) {
@@ -132,8 +131,8 @@ class OverviewScreen extends ConsumerWidget {
     } on ScanCancelledException {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tarama durduruldu. O ana kadar bulunan cihazlar kaydedildi.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).scanCancelledSnack),
         ),
       );
     } catch (err) {
@@ -303,8 +302,8 @@ class OverviewScreen extends ConsumerWidget {
                         children: [
                           Text(
                             state.scanProgress != null
-                                ? _stageLabelTr(state.scanProgress!.stage)
-                                : 'Tarama başlatılıyor...',
+                                ? _stageLabel(l10n, state.scanProgress!.stage)
+                                : l10n.scanStarting,
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                           const SizedBox(height: 6),
@@ -334,14 +333,16 @@ class OverviewScreen extends ConsumerWidget {
                 if (state.scanNote != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Son durum: ${state.scanNote}',
+                    l10n.overviewLastStatus(state.scanNote!),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
                 if (state.lastError != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Son durum: ${formatUserFriendlyEngineError(state.lastError!)}',
+                    l10n.overviewLastStatus(
+                      formatUserFriendlyEngineError(state.lastError!),
+                    ),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -445,7 +446,12 @@ class OverviewScreen extends ConsumerWidget {
             ),
             _MetricCard(
               title: l10n.overviewMetricIdentityConfidence,
-              value: activeNet?.identityConfidence.toJson() ?? '—',
+              value: activeNet == null
+                  ? '—'
+                  : (activeNet.identityConfidence ==
+                          NetworkProfileIdentityConfidence.high
+                      ? l10n.identityConfidenceHigh
+                      : l10n.identityConfidenceLow),
               icon: Icons.verified_user_outlined,
             ),
           ],

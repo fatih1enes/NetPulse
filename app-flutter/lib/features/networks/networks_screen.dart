@@ -16,31 +16,32 @@ class NetworksScreen extends ConsumerWidget {
     WidgetRef ref,
     NetworkProfile net,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final initialMac = net.currentGatewayMac ?? net.approvedGatewayMacBaseline ?? '';
     final macController = TextEditingController(text: initialMac);
     final isLow = net.identityConfidence == NetworkProfileIdentityConfidence.low;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Gateway MAC Baseline Onayı'),
+        title: Text(l10n.networksBaselineTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Yeni ağ mı, modem mi değişti?'),
+            Text(l10n.networksBaselineSubtitle),
             const SizedBox(height: 6),
             if (isLow)
               Text(
-                'Uyarı: Bu profilin kimlik güveni DÜŞÜK (identity_confidence: low). SSID erişimi olmadan aynı alt ağdaki farklı modemler çakışabilir.',
+                l10n.networksLowConfidenceWarning,
                 style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error),
               ),
             const SizedBox(height: 10),
             TextField(
               controller: macController,
-              decoration: const InputDecoration(
-                labelText: 'Onaylanacak Gateway MAC',
+              decoration: InputDecoration(
+                labelText: l10n.networksApprovedMacLabel,
                 hintText: '00:11:22:33:44:55',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -48,11 +49,11 @@ class NetworksScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Baseline Onayla'),
+            child: Text(l10n.networksApproveAction),
           ),
         ],
       ),
@@ -181,8 +182,8 @@ class NetworksScreen extends ConsumerWidget {
                                   : scheme.surfaceContainerHighest,
                               label: Text(
                                 isActive
-                                    ? 'Şu an aktif'
-                                    : 'Kayıtlı (geçmiş ağ)',
+                                    ? l10n.networksActive
+                                    : l10n.networksPast,
                                 style: TextStyle(
                                   color: isActive
                                       ? scheme.onPrimaryContainer
@@ -195,28 +196,28 @@ class NetworksScreen extends ConsumerWidget {
                               label: Text(
                                 net.identityConfidence ==
                                         NetworkProfileIdentityConfidence.high
-                                    ? 'Güven: yüksek'
-                                    : 'Güven: düşük',
+                                    ? l10n.networksConfidenceHigh
+                                    : l10n.networksConfidenceLow,
                               ),
                             ),
                           ],
                         ),
                         const Divider(),
                         InfoRow(
-                          label: 'Bağlantı tipi',
+                          label: l10n.networksConnectionType,
                           value: net.connectionType.toJson(),
                         ),
                         InfoRow(
-                          label: 'SSID HMAC durumu',
+                          label: l10n.networksSsidHmac,
                           value: net.ssidHmac != null
-                              ? 'Mevcut (özet)'
-                              : 'Yok (null)',
+                              ? l10n.networksSsidPresent
+                              : l10n.networksSsidNone,
                         ),
                         InfoRow(
-                          label: 'Wi-Fi SSID erişimi',
+                          label: l10n.networksWifiSsidAccess,
                           value: net.wifiSsidAccess.toJson(),
                         ),
-                        InfoRow(label: 'Alt ağ (subnet)', value: net.subnet),
+                        InfoRow(label: l10n.networksSubnet, value: net.subnet),
                         InfoRow(
                           label: 'Gateway IPv4',
                           value: net.gatewayIp ?? '—',
@@ -226,11 +227,11 @@ class NetworksScreen extends ConsumerWidget {
                           value: net.gatewayIpv6 ?? '—',
                         ),
                         InfoRow(
-                          label: 'Onaylı Gateway MAC',
+                          label: l10n.networksApprovedMac,
                           value: net.approvedGatewayMacBaseline ?? '—',
                         ),
                         InfoRow(
-                          label: 'Güncel Gateway MAC',
+                          label: l10n.networksCurrentMac,
                           value: net.currentGatewayMac ?? '—',
                         ),
                         const SizedBox(height: 8),
@@ -254,7 +255,7 @@ class NetworksScreen extends ConsumerWidget {
                               onPressed: () =>
                                   _approveBaseline(context, ref, net),
                               icon: const Icon(Icons.verified_outlined),
-                              label: const Text('Gateway Baseline Onayla'),
+                              label: Text(l10n.networksApproveBaseline),
                             ),
                           ],
                         ),

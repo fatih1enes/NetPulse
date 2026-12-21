@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
 /// Structured term-definition entry shared between SectionGuide and the full glossary.
 class GlossaryTerm {
@@ -52,6 +53,7 @@ class _SectionGuideState extends State<SectionGuide> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final c = widget.content;
 
     return Column(
@@ -62,7 +64,7 @@ class _SectionGuideState extends State<SectionGuide> {
             _expanded ? Icons.expand_less : Icons.help_outline,
             size: 18,
           ),
-          label: const Text('Bu bölüm nedir?'),
+          label: Text(l10n.sectionGuideButton),
           onPressed: () => setState(() => _expanded = !_expanded),
         ),
         if (_expanded) ...[
@@ -78,12 +80,12 @@ class _SectionGuideState extends State<SectionGuide> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${c.title} · Rehber',
+                          '${c.title} · ${l10n.sectionGuideSuffix}',
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Kapat',
+                        tooltip: l10n.close,
                         visualDensity: VisualDensity.compact,
                         onPressed: () => setState(() => _expanded = false),
                         icon: const Icon(Icons.close, size: 18),
@@ -91,12 +93,12 @@ class _SectionGuideState extends State<SectionGuide> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _SectionBlock(heading: 'Ne işe yarar?', body: c.whatItDoes),
+                  _SectionBlock(heading: l10n.sectionGuideWhat, body: c.whatItDoes),
                   const SizedBox(height: 8),
-                  _SectionBlock(heading: 'Neden yapılır?', body: c.whyItMatters),
+                  _SectionBlock(heading: l10n.sectionGuideWhy, body: c.whyItMatters),
                   const SizedBox(height: 8),
                   Text(
-                    'Terimler',
+                    l10n.sectionGuideTerms,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: scheme.primary,
                       fontWeight: FontWeight.w600,
@@ -121,7 +123,7 @@ class _SectionGuideState extends State<SectionGuide> {
                     ),
                   const SizedBox(height: 8),
                   _SectionBlock(
-                    heading: 'Sınırlar / Dikkat',
+                    heading: l10n.sectionGuideLimits,
                     body: c.limitations,
                   ),
                 ],

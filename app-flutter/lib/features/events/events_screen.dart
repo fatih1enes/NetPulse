@@ -19,7 +19,34 @@ String formatLocalEventTime(DateTime timestamp) {
       '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
 }
 
-/// Returns a concise Turkish label for an event type while raw `event_type` remains visible.
+/// Returns a localized concise label for an event type while raw `event_type` remains visible.
+String eventTypeLabel(AppLocalizations l10n, EventType type) {
+  final isEn = l10n.localeName.startsWith('en');
+  switch (type) {
+    case EventType.deviceJoined:
+      return isEn ? 'Device joined network' : 'Cihaz ağa katıldı';
+    case EventType.deviceLeft:
+      return isEn ? 'Device went offline' : 'Cihaz çevrimdışı oldu';
+    case EventType.ipChanged:
+      return isEn ? 'Device IP address changed' : 'Cihaz IP adresi değişti';
+    case EventType.newUnknownDevice:
+      return isEn ? 'New unknown device seen' : 'Yeni bilinmeyen cihaz görüldü';
+    case EventType.gatewayMacChanged:
+      return isEn ? 'Gateway MAC address changed' : 'Ağ geçidi MAC adresi değişti';
+    case EventType.macConflict:
+      return isEn ? 'MAC conflict detected' : 'MAC çakışması tespit edildi';
+    case EventType.cameraDeviceDetected:
+      return isEn ? 'Possible camera device detected' : 'Olası kamera cihazı tespit edildi';
+    case EventType.monitorSuspended:
+      return isEn ? 'Monitoring suspended' : 'İzleme askıya alındı';
+    case EventType.networkReconnected:
+      return isEn ? 'Network reconnected' : 'Ağ bağlantısı yeniden kuruldu';
+    case EventType.resyncRequired:
+      return isEn ? 'Event stream resync required' : 'Olay akışı yeniden eşitleme gerekiyor';
+  }
+}
+
+/// Backward-compatible Turkish label helper used by existing unit tests.
 String eventTypeLabelTr(EventType type) {
   switch (type) {
     case EventType.deviceJoined:
@@ -46,11 +73,18 @@ String eventTypeLabelTr(EventType type) {
 }
 
 /// Builds a compact IP / MAC / vendor summary for `new_unknown_device` (or bulk discovery).
-String formatEventDeviceSummary(EventEnvelope ev, Map<String, Device> devicesById) {
+String formatEventDeviceSummary(
+  EventEnvelope ev,
+  Map<String, Device> devicesById, {
+  AppLocalizations? l10n,
+}) {
+  final isEn = l10n?.localeName.startsWith('en') ?? false;
   if (ev.eventType == EventType.deviceJoined &&
       ev.details['bulk_initial_discovery'] == true) {
     final cnt = ev.details['new_device_count'];
-    return 'İlk / toplu keşifte $cnt yeni cihaz bulundu';
+    return isEn
+        ? '$cnt new devices found in initial/bulk discovery'
+        : 'İlk / toplu keşifte $cnt yeni cihaz bulundu';
   }
   final dev = ev.deviceId != null ? devicesById[ev.deviceId!] : null;
   final primaryAddr =
@@ -66,7 +100,7 @@ String formatEventDeviceSummary(EventEnvelope ev, Map<String, Device> devicesByI
     if (vendor != null && vendor.isNotEmpty)
       vendor
     else if (isLaa)
-      'Rastgele/LAA MAC'
+      (isEn ? 'Random / LAA MAC' : 'Rastgele/LAA MAC')
     else if (mac != null && mac.isNotEmpty)
       mac,
   ];
@@ -145,9 +179,9 @@ class EventsScreen extends ConsumerWidget {
         if (state.connectionState == EngineConnectionState.resyncing)
           Card(
             color: scheme.secondaryContainer,
-            child: const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text('Olay akışı yeniden eşitleniyor (resync_required / 410 Gone)...'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(l10n.eventsResyncingBanner),
             ),
           ),
         if (state.connectionState == EngineConnectionState.error)
@@ -155,7 +189,9 @@ class EventsScreen extends ConsumerWidget {
             color: scheme.errorContainer,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text('Akış bağlantısı hatası: ${state.lastError ?? 'bilinmeyen hata'}'),
+              child: Text(
+                l10n.eventsStreamError('${state.lastError ?? l10n.statusUnknown}'),
+              ),
             ),
           ),
         const SizedBox(height: 8),
@@ -183,17 +219,18 @@ class EventsScreen extends ConsumerWidget {
                           ),
                           title: Text(
                             '[#${item.events.last.seq}..#${first.seq}] '
-                            'Yeni bilinmeyen cihaz görüldü (${item.events.length} cihaz)',
+                            '${eventTypeLabel(l10n, EventType.newUnknownDevice)} '
+                            '(${item.events.length}${l10n.localeName.startsWith('en') ? '' : ' cihaz'})',
                           ),
                           subtitle: Text(
-                            '${formatLocalEventTime(first.observedAt)} · new_unknown_device · ağ: ${first.networkId}',
+                            '${formatLocalEventTime(first.observedAt)} · new_unknown_device · ${l10n.eventsNetworkLabel(first.networkId)}',
                           ),
                           children: [
                             for (final ev in item.events)
                               ListTile(
                                 dense: true,
                                 title: Text(
-                                  '[#${ev.seq}] ${formatEventDeviceSummary(ev, devicesById).isEmpty ? (ev.deviceId ?? 'Bilinmeyen cihaz') : formatEventDeviceSummary(ev, devicesById)}',
+                                  '[#${ev.seq}] ${formatEventDeviceSummary(ev, devicesById, l10n: l10n).isEmpty ? (ev.deviceId ?? l10n.eventsUnknownDevice) : formatEventDeviceSummary(ev, devicesById, l10n: l10n)}',
                                 ),
                                 subtitle: Text(formatLocalEventTime(ev.observedAt)),
                               ),
@@ -208,11 +245,12 @@ class EventsScreen extends ConsumerWidget {
                             ev.details['identity_confidence'] == 'low';
                     final isCamera =
                         ev.eventType == EventType.cameraDeviceDetected;
-                    final trLabel = eventTypeLabelTr(ev.eventType);
-                    final devSummary = formatEventDeviceSummary(ev, devicesById);
+                    final evLabel = eventTypeLabel(l10n, ev.eventType);
+                    final devSummary =
+                        formatEventDeviceSummary(ev, devicesById, l10n: l10n);
                     final titleText = devSummary.isNotEmpty
-                        ? '[#${ev.seq}] $trLabel — $devSummary'
-                        : '[#${ev.seq}] $trLabel';
+                        ? '[#${ev.seq}] $evLabel — $devSummary'
+                        : '[#${ev.seq}] $evLabel';
                     return Card(
                       child: ListTile(
                         leading: Chip(
@@ -228,18 +266,16 @@ class EventsScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${formatLocalEventTime(ev.observedAt)} · ${ev.eventType.toJson()} · ağ: ${ev.networkId}',
+                              '${formatLocalEventTime(ev.observedAt)} · ${ev.eventType.toJson()} · ${l10n.eventsNetworkLabel(ev.networkId)}',
                             ),
                             if (isLowConfGateway)
-                              const Text(
-                                'Düşük kimlik güveni: Yeni ağ mı, modem mi değişti? Tek başına kritik saldırı göstergesi değildir.',
-                              ),
+                              Text(l10n.eventsLowConfGateway),
                           ],
                         ),
                         trailing: isCamera
                             ? TextButton(
                                 onPressed: () => context.go('/camera-audit'),
-                                child: const Text('Bulgulara Git'),
+                                child: Text(l10n.eventsGoToFindings),
                               )
                             : null,
                       ),

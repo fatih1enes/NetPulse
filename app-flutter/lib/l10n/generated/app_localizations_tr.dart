@@ -442,7 +442,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get catPhone => 'Telefon / Tablet';
 
   @override
-  String get catUnknown => 'Bilinmiyor';
+  String get catUnknown => 'Kategorisiz';
 
   @override
   String get close => 'Kapat';
@@ -478,7 +478,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get devicesQuickFilterOnline => 'Çevrimiçi';
 
   @override
-  String get devicesQuickFilterKnown => 'Bilinen (Benim)';
+  String get devicesQuickFilterKnown => 'Bilinen';
 
   @override
   String get devicesQuickFilterUnknown => 'Bilinmeyen';
@@ -655,4 +655,537 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dataCleanupWarningsLabel => 'Uyarılar';
+
+  @override
+  String get devicesClearFilters => 'Filtreleri temizle';
+
+  @override
+  String get devicesCategoryFilterLabel => 'Kategori';
+
+  @override
+  String get devicesCategoryAll => 'Tümü';
+
+  @override
+  String get devicesMoreOptions => 'Diğer';
+
+  @override
+  String get devicesFilteredEmpty => 'Arama veya filtrelere uyan cihaz yok.';
+
+  @override
+  String devicesCategoryOptionCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get identityConfidenceHigh => 'Yüksek';
+
+  @override
+  String get identityConfidenceLow => 'Düşük';
+
+  @override
+  String get sectionGuideButton => 'Bu bölüm nedir?';
+
+  @override
+  String get sectionGuideSuffix => 'Rehber';
+
+  @override
+  String get sectionGuideWhat => 'Ne işe yarar?';
+
+  @override
+  String get sectionGuideWhy => 'Neden yapılır?';
+
+  @override
+  String get sectionGuideTerms => 'Terimler';
+
+  @override
+  String get sectionGuideLimits => 'Sınırlar / Dikkat';
+
+  @override
+  String get heuristicScoreSuffix =>
+      'sezgisel puan; olasılık veya yüzde değildir';
+
+  @override
+  String get wifiDeniedTitle =>
+      'Wi-Fi SSID erişimi reddedildi (wifi_ssid_access: denied)';
+
+  @override
+  String get wifiDeniedBody =>
+      'Windows 11 24H2+ konum onayı kapalı. LAN/komşu tablosu taraması durmaz; SSID kimliği yerine düşük güvenli profil kullanılır. Ayarlar yolu: ms-settings:privacy-location.';
+
+  @override
+  String get glossaryTitle => 'Ağ Terimleri Sözlüğü';
+
+  @override
+  String get glossarySearchHint => 'Terim veya açıklama ara...';
+
+  @override
+  String get glossaryAll => 'Tümü';
+
+  @override
+  String get glossaryEmpty => 'Eşleşen terim bulunamadı.';
+
+  @override
+  String get liveStop => 'Durdur';
+
+  @override
+  String get liveRunningFallback => 'Çalıştırılıyor...';
+
+  @override
+  String get liveElapsedLabel => 'Geçen';
+
+  @override
+  String get liveEstimatedLabel => 'Tahmini';
+
+  @override
+  String get liveFoundLabel => 'Bulunan';
+
+  @override
+  String get stageIdle => 'Hazır';
+
+  @override
+  String get stageProbing => 'Paketler gönderiliyor';
+
+  @override
+  String get stageTracing => 'Hoplar izleniyor';
+
+  @override
+  String get stageResolving => 'DNS çözücüleri sorgulanıyor';
+
+  @override
+  String get stageDnssec => 'DNSSEC doğrulaması yapılıyor';
+
+  @override
+  String get stageScanning => 'Portlar yoklanıyor';
+
+  @override
+  String get stagePreparing => 'Hazırlanıyor';
+
+  @override
+  String get stageAuditing => 'Hedefler inceleniyor';
+
+  @override
+  String get stageMdns => 'mDNS katmanı inceleniyor';
+
+  @override
+  String get stageSsdp => 'SSDP katmanı inceleniyor';
+
+  @override
+  String get stageOnvif => 'ONVIF katmanı inceleniyor';
+
+  @override
+  String get stagePortProbe => 'Kamera portları kontrol ediliyor';
+
+  @override
+  String get stageHttpRtsp => 'HTTP/RTSP başlıkları kontrol ediliyor';
+
+  @override
+  String get stageCompleted => 'Tamamlandı';
+
+  @override
+  String get stageCancelled => 'Durduruldu';
+
+  @override
+  String get stageFailed => 'Başarısız';
+
+  @override
+  String estimatedDurationLabel(String value) {
+    return 'Tahmini süre: $value';
+  }
+
+  @override
+  String completedInLabel(String elapsed) {
+    return 'Tamamlandı ($elapsed).';
+  }
+
+  @override
+  String get stoppedByUser => 'Kullanıcı tarafından durduruldu.';
+
+  @override
+  String errorPrefix(String msg) {
+    return 'Hata: $msg';
+  }
+
+  @override
+  String get advancedSettings => 'Gelişmiş ayarlar';
+
+  @override
+  String get rateProfileLabel => 'Hız profili:';
+
+  @override
+  String get cameraStarting => 'Kamera denetimi başlatılıyor...';
+
+  @override
+  String get cameraFastLanWarning =>
+      'Uyarı: fast_lan yalnızca kendi ağınız içindir; ağ ekipmanına daha fazla yük bindirebilir.';
+
+  @override
+  String get cameraLayersLabel => 'Keşif katmanları:';
+
+  @override
+  String get cameraLayer1Desc =>
+      'Katman 1 (LAN) kapsamında mDNS, SSDP, ONVIF WS-Discovery, kamera portları (37777/34567) ve HTTP/RTSP başlık analizi aktiftir. Parola denemesi yapılmaz; HTTP gövdesi okunmaz.';
+
+  @override
+  String get cameraPermissionNote =>
+      'İzin verilen ağlarda (ev, ofis, konakladığınız otel odası vb.) kullanın.';
+
+  @override
+  String get cameraIsolationLimit =>
+      'Sınır: Misafir Wi-Fi, istemci izolasyonu (AP isolation) veya ayrı alt ağ/VLAN kullanılan ortamlarda diğer cihazlar bu taramada görünmeyebilir (0 cihaz bulundu ≠ ağ boş).';
+
+  @override
+  String get cameraIsolationDetected =>
+      'İstemci izolasyonu tespit edildi. Aynı Wi-Fi ağındaki cihazlar gizlenebilir: 0 cihaz bulundu ≠ ağ boş.';
+
+  @override
+  String get cameraMulticastLimited =>
+      'Çoklu yayın (mDNS/SSDP) yanıtı sınırlı olabilir; ağda cihazlar görünüyor ancak yayın keşfi kısıtlı olabilir (0 bulgu ≠ ağ boş).';
+
+  @override
+  String get cameraLayerLan => 'Katman: Yerel ağ';
+
+  @override
+  String cameraFalsePositiveWarning(String note) {
+    return 'Yanlış pozitif uyarısı: $note';
+  }
+
+  @override
+  String get cameraMacSource => 'MAC kaynağı';
+
+  @override
+  String get cameraMuteKey => 'Susturma anahtarı';
+
+  @override
+  String get cameraHeuristicScoreLabel => 'Sezgisel skor';
+
+  @override
+  String get cameraEvidenceLabel => 'Kanıtlar:';
+
+  @override
+  String get cameraNoIndicators => 'Kamera göstergesi gözlenmedi';
+
+  @override
+  String get diagnosticsTitle => 'Teşhis Merkezi';
+
+  @override
+  String get diagnosticsTabPortScan => 'TCP Port Tarama';
+
+  @override
+  String get diagnosticsTargetIp => 'Hedef IP';
+
+  @override
+  String get diagnosticsTargetIpHint => 'Ör. ağ geçidi IP adresi';
+
+  @override
+  String get diagnosticsPacketCount => 'Paket sayısı (1-50)';
+
+  @override
+  String get diagnosticsTimeoutMs => 'Zaman aşımı (ms, 100-5000)';
+
+  @override
+  String get diagnosticsIntervalMs => 'Paketler arası bekleme (ms, 100-5000)';
+
+  @override
+  String get diagnosticsStartPing => 'Ping Başlat';
+
+  @override
+  String get diagnosticsSentReceived => 'Gönderilen / Alınan';
+
+  @override
+  String get diagnosticsPacketLoss => 'Paket kaybı';
+
+  @override
+  String get diagnosticsNoteLabel => 'Not';
+
+  @override
+  String get diagnosticsMaxHops => 'Maksimum hop (1-30)';
+
+  @override
+  String get diagnosticsHopTimeoutMs => 'Hop zaman aşımı (ms, 100-5000)';
+
+  @override
+  String get diagnosticsStartTraceroute => 'Traceroute Başlat';
+
+  @override
+  String get diagnosticsControlPlaneNote => 'Kontrol düzlemi notu';
+
+  @override
+  String get diagnosticsHopTimedOut => '* (zaman aşımı)';
+
+  @override
+  String get diagnosticsDomain => 'Alan adı';
+
+  @override
+  String get diagnosticsResolvers => 'Resolver listesi (virgülle)';
+
+  @override
+  String get diagnosticsRecordType => 'Kayıt tipi:';
+
+  @override
+  String get diagnosticsRunDnssec => 'Ayrı DNSSEC testi çalıştır';
+
+  @override
+  String get diagnosticsBogusDomain => 'Hatalı DNSSEC negatif test alanı';
+
+  @override
+  String get diagnosticsStartDns => 'DNS Testi Çalıştır';
+
+  @override
+  String get diagnosticsConsistency => 'Tutarlılık';
+
+  @override
+  String get diagnosticsConsistent => 'Tutarlı';
+
+  @override
+  String get diagnosticsInconsistent => 'Tutarsız';
+
+  @override
+  String get diagnosticsDnssecStatus => 'DNSSEC durumu';
+
+  @override
+  String get diagnosticsAdBogus => 'AD biti / Negatif Rcode';
+
+  @override
+  String get diagnosticsDnssecNoErrorNote =>
+      'Bilgi: Geçerli alanda AD=true görünse de hatalı imza negatif testinde SERVFAIL yerine NOERROR döndüğü için sonuç non_validating sayılır. Bu durum şeffaf UDP/53 yönlendirmesi, doğrulama yapmayan ara çözücü veya yerel filtre kaynaklı olabilir.';
+
+  @override
+  String get diagnosticsPortList =>
+      'Port listesi / aralığı (ör. 80,443,8000-8005)';
+
+  @override
+  String get diagnosticsPresetsLabel => 'Hazır setler:';
+
+  @override
+  String get diagnosticsPresetCommon => 'Yaygın';
+
+  @override
+  String get diagnosticsPresetCamera => 'Kamera';
+
+  @override
+  String get diagnosticsPresetMgmt => 'Yönetim';
+
+  @override
+  String get diagnosticsPortTimeoutMs => 'Zaman aşımı (ms, 50-5000)';
+
+  @override
+  String get diagnosticsExternalTarget =>
+      'Dış hedefe açık onay (explicit_external_target)';
+
+  @override
+  String get diagnosticsDefaultOff => 'Varsayılan kapalıdır.';
+
+  @override
+  String diagnosticsHighRiskPorts(int count) {
+    return '64 porttan fazla ($count port) taranacak; yüksek yük/IDS riskini kabul ediyorum.';
+  }
+
+  @override
+  String get diagnosticsStartPortScan => 'Port Taraması Başlat';
+
+  @override
+  String get diagnosticsTargetMac => 'Hedef Unicast MAC';
+
+  @override
+  String get diagnosticsFillFromDevice => 'Kayıtlı cihazdan doldur:';
+
+  @override
+  String get diagnosticsLocalPrefix => 'Yerel Arayüz IP/Önek';
+
+  @override
+  String diagnosticsActiveSubnet(String subnet) {
+    return 'Aktif alt ağ: $subnet';
+  }
+
+  @override
+  String get diagnosticsDetectedIface => 'Algılanan arayüz:';
+
+  @override
+  String get diagnosticsWolNetAddrWarn =>
+      'Uyarı: Ağ adresini (.0 gibi) değil, bu bilgisayarın yerel arayüz IP adresini girin.';
+
+  @override
+  String diagnosticsWolPreview(String preview, int port) {
+    return 'Hedef subnet directed broadcast: $preview:$port (255.255.255.255 kullanılmaz)';
+  }
+
+  @override
+  String get diagnosticsWolInvalidPrefix =>
+      'Geçerli bir yerel IP/önek girin (255.255.255.255 yayını yasaktır).';
+
+  @override
+  String get diagnosticsWolBadMac =>
+      'Önce geçerli bir unicast MAC adresi girin.';
+
+  @override
+  String get diagnosticsSendWol => 'WoL Magic Packet Gönder';
+
+  @override
+  String get diagnosticsSending => 'Gönderiliyor...';
+
+  @override
+  String get diagnosticsSentPacket => 'Gönderilen paket';
+
+  @override
+  String get scanStageIdle => 'Hazır';
+
+  @override
+  String get scanStage1 => 'Aşama 1: Pasif komşu / yerel duyuru';
+
+  @override
+  String get scanStage2 => 'Aşama 2: Kendi /24 bloğu';
+
+  @override
+  String get scanStage3 => 'Aşama 3: Kalan /24 blokları';
+
+  @override
+  String get scanStageCompleted => 'Tamamlandı';
+
+  @override
+  String get scanStageCancelled => 'Durduruldu (kısmi sonuç kaydedildi)';
+
+  @override
+  String get scanStageFailed => 'Başarısız';
+
+  @override
+  String get scanStarting => 'Tarama başlatılıyor...';
+
+  @override
+  String get scanCancelledSnack =>
+      'Tarama durduruldu. O ana kadar bulunan cihazlar kaydedildi.';
+
+  @override
+  String eventsStreamError(String msg) {
+    return 'Akış bağlantısı hatası: $msg';
+  }
+
+  @override
+  String get eventsResyncingBanner =>
+      'Olay akışı yeniden eşitleniyor (resync_required / 410 Gone)...';
+
+  @override
+  String get eventsGoToFindings => 'Bulgulara Git';
+
+  @override
+  String get eventsLowConfGateway =>
+      'Düşük kimlik güveni: Yeni ağ mı, modem mi değişti? Tek başına kritik saldırı göstergesi değildir.';
+
+  @override
+  String eventsNetworkLabel(String id) {
+    return 'ağ: $id';
+  }
+
+  @override
+  String get eventsUnknownDevice => 'Bilinmeyen cihaz';
+
+  @override
+  String get networksApproveBaseline => 'Gateway Baseline Onayla';
+
+  @override
+  String get networksBaselineTitle => 'Gateway MAC Baseline Onayı';
+
+  @override
+  String get networksBaselineSubtitle => 'Yeni ağ mı, modem mi değişti?';
+
+  @override
+  String get networksLowConfidenceWarning =>
+      'Uyarı: Bu profilin kimlik güveni DÜŞÜK (identity_confidence: low). SSID erişimi olmadan aynı alt ağdaki farklı modemler çakışabilir.';
+
+  @override
+  String get networksApprovedMacLabel => 'Onaylanacak Gateway MAC';
+
+  @override
+  String get networksApproveAction => 'Baseline Onayla';
+
+  @override
+  String get networksConnectionType => 'Bağlantı tipi';
+
+  @override
+  String get networksSsidHmac => 'SSID HMAC durumu';
+
+  @override
+  String get networksSsidPresent => 'Mevcut (özet)';
+
+  @override
+  String get networksSsidNone => 'Yok (null)';
+
+  @override
+  String get networksWifiSsidAccess => 'Wi-Fi SSID erişimi';
+
+  @override
+  String get networksSubnet => 'Alt ağ (subnet)';
+
+  @override
+  String get networksApprovedMac => 'Onaylı Gateway MAC';
+
+  @override
+  String get networksCurrentMac => 'Güncel Gateway MAC';
+
+  @override
+  String get settingsExportJson => 'Verileri Dışa Aktar (JSON)';
+
+  @override
+  String get settingsCopyClipboard => 'Panoya Kopyala';
+
+  @override
+  String get settingsSaveLocal => 'Varsayılan Klasöre Kaydet';
+
+  @override
+  String get settingsPurgeRecords => 'Verileri Temizle';
+
+  @override
+  String get settingsExportWarning =>
+      'Uyarı: Dışa aktarılan dosyalar hassas ağ verisi içerir.';
+
+  @override
+  String get settingsJsonCopied => 'JSON panoya kopyalandı.';
+
+  @override
+  String settingsSavedLabel(String path) {
+    return 'Kaydedildi: $path';
+  }
+
+  @override
+  String get settingsLastPurgeReport => 'Son Temizleme Raporu';
+
+  @override
+  String get settingsPurgeStep1Title =>
+      'Süresi Dolan Verileri Temizle (Adım 1/2)';
+
+  @override
+  String get settingsPurgeStep2Title => 'Kesin Onay (Adım 2/2 — confirm: true)';
+
+  @override
+  String get settingsPurgeContinue => 'Devam Et';
+
+  @override
+  String get settingsPurgeConfirm => 'Kalıcı Olarak Temizle';
+
+  @override
+  String get settingsPurgeIrreversible =>
+      'Bu işlem geri alınamaz. Temizleme sonrası canlı olay akışı ve cihaz anlık görüntüsü yeniden eşitlenir.';
+
+  @override
+  String get settingsDeletedEvents => 'Silinen olaylar';
+
+  @override
+  String get settingsDeletedObservations => 'Silinen gözlemler';
+
+  @override
+  String get settingsDeletedScans => 'Silinen tarama kayıtları';
+
+  @override
+  String get settingsDeletedDevices => 'Silinen cihazlar';
+
+  @override
+  String get settingsDeletedCameraFindings => 'Silinen kamera bulguları';
+
+  @override
+  String get settingsDeletedNetworks => 'Silinen ağlar';
+
+  @override
+  String get settingsDeletedBackups => 'Silinen yedekler';
+
+  @override
+  String get settingsDeletedExports => 'Silinen dışa aktarımlar';
 }

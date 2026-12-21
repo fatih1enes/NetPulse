@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 
 /// Opens the single centralized, searchable, category-filterable Network Terms Glossary.
@@ -18,15 +19,16 @@ class NetworkGlossaryDialog extends StatefulWidget {
 
 class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
   String _query = '';
-  String _category = 'Tümü';
+  String _category = '__all__';
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final all = kAllGlossaryTerms;
-    final categories = <String>{'Tümü', ...all.map((t) => t.category)}.toList();
+    final categories = <String>{'__all__', ...all.map((t) => t.category)}.toList();
     final q = _query.trim().toLowerCase();
     final filtered = all.where((t) {
-      if (_category != 'Tümü' && t.category != _category) return false;
+      if (_category != '__all__' && t.category != _category) return false;
       if (q.isEmpty) return true;
       return t.term.toLowerCase().contains(q) ||
           t.definition.toLowerCase().contains(q) ||
@@ -34,7 +36,7 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
     }).toList(growable: false);
 
     return AlertDialog(
-      title: const Text('Ağ Terimleri Sözlüğü'),
+      title: Text(l10n.glossaryTitle),
       content: SizedBox(
         width: 640,
         height: 480,
@@ -42,10 +44,10 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Terim veya açıklama ara...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: l10n.glossarySearchHint,
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _query = v),
@@ -57,7 +59,7 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
               children: [
                 for (final cat in categories)
                   ChoiceChip(
-                    label: Text(cat),
+                    label: Text(cat == '__all__' ? l10n.glossaryAll : cat),
                     selected: _category == cat,
                     onSelected: (_) => setState(() => _category = cat),
                   ),
@@ -66,7 +68,7 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
             const SizedBox(height: 10),
             Expanded(
               child: filtered.isEmpty
-                  ? const Center(child: Text('Eşleşen terim bulunamadı.'))
+                  ? Center(child: Text(l10n.glossaryEmpty))
                   : ListView.separated(
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
@@ -87,7 +89,7 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Kapat'),
+          child: Text(l10n.close),
         ),
       ],
     );

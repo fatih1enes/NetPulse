@@ -182,7 +182,7 @@ abstract class AppLocalizations {
   /// No description provided for @statusBarEventsCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} events'**
+  /// **'{count, plural, =1{1 event} other{{count} events}}'**
   String statusBarEventsCount(int count);
 
   /// No description provided for @statusBarResyncCount.
@@ -908,7 +908,7 @@ abstract class AppLocalizations {
   /// No description provided for @catUnknown.
   ///
   /// In en, this message translates to:
-  /// **'Unknown'**
+  /// **'Uncategorized'**
   String get catUnknown;
 
   /// No description provided for @close.
@@ -980,7 +980,7 @@ abstract class AppLocalizations {
   /// No description provided for @devicesQuickFilterKnown.
   ///
   /// In en, this message translates to:
-  /// **'Known (Mine)'**
+  /// **'Known'**
   String get devicesQuickFilterKnown;
 
   /// No description provided for @devicesQuickFilterUnknown.
@@ -1287,6 +1287,984 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Warnings'**
   String get dataCleanupWarningsLabel;
+
+  /// No description provided for @devicesClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get devicesClearFilters;
+
+  /// No description provided for @devicesCategoryFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get devicesCategoryFilterLabel;
+
+  /// No description provided for @devicesCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get devicesCategoryAll;
+
+  /// No description provided for @devicesMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get devicesMoreOptions;
+
+  /// No description provided for @devicesFilteredEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices match the current search or filters.'**
+  String get devicesFilteredEmpty;
+
+  /// No description provided for @devicesCategoryOptionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String devicesCategoryOptionCount(String label, int count);
+
+  /// No description provided for @identityConfidenceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get identityConfidenceHigh;
+
+  /// No description provided for @identityConfidenceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get identityConfidenceLow;
+
+  /// No description provided for @sectionGuideButton.
+  ///
+  /// In en, this message translates to:
+  /// **'About this section'**
+  String get sectionGuideButton;
+
+  /// No description provided for @sectionGuideSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide'**
+  String get sectionGuideSuffix;
+
+  /// No description provided for @sectionGuideWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What does this do?'**
+  String get sectionGuideWhat;
+
+  /// No description provided for @sectionGuideWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why run this?'**
+  String get sectionGuideWhy;
+
+  /// No description provided for @sectionGuideTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms'**
+  String get sectionGuideTerms;
+
+  /// No description provided for @sectionGuideLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Limitations / Notes'**
+  String get sectionGuideLimits;
+
+  /// No description provided for @heuristicScoreSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'heuristic score; not a probability or percentage'**
+  String get heuristicScoreSuffix;
+
+  /// No description provided for @wifiDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi SSID access denied (wifi_ssid_access: denied)'**
+  String get wifiDeniedTitle;
+
+  /// No description provided for @wifiDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows 11 24H2+ location permission is disabled. LAN/neighbor discovery still works, using a low-confidence profile instead of SSID identity. Settings: ms-settings:privacy-location.'**
+  String get wifiDeniedBody;
+
+  /// No description provided for @glossaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Glossary'**
+  String get glossaryTitle;
+
+  /// No description provided for @glossarySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search term or description...'**
+  String get glossarySearchHint;
+
+  /// No description provided for @glossaryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get glossaryAll;
+
+  /// No description provided for @glossaryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching terms found.'**
+  String get glossaryEmpty;
+
+  /// No description provided for @liveStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get liveStop;
+
+  /// No description provided for @liveRunningFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Running...'**
+  String get liveRunningFallback;
+
+  /// No description provided for @liveElapsedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Elapsed'**
+  String get liveElapsedLabel;
+
+  /// No description provided for @liveEstimatedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Est.'**
+  String get liveEstimatedLabel;
+
+  /// No description provided for @liveFoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Found'**
+  String get liveFoundLabel;
+
+  /// No description provided for @stageIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get stageIdle;
+
+  /// No description provided for @stageProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending probes'**
+  String get stageProbing;
+
+  /// No description provided for @stageTracing.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracing hops'**
+  String get stageTracing;
+
+  /// No description provided for @stageResolving.
+  ///
+  /// In en, this message translates to:
+  /// **'Querying DNS resolvers'**
+  String get stageResolving;
+
+  /// No description provided for @stageDnssec.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying DNSSEC'**
+  String get stageDnssec;
+
+  /// No description provided for @stageScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing ports'**
+  String get stageScanning;
+
+  /// No description provided for @stagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get stagePreparing;
+
+  /// No description provided for @stageAuditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting targets'**
+  String get stageAuditing;
+
+  /// No description provided for @stageMdns.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting mDNS layer'**
+  String get stageMdns;
+
+  /// No description provided for @stageSsdp.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting SSDP layer'**
+  String get stageSsdp;
+
+  /// No description provided for @stageOnvif.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspecting ONVIF layer'**
+  String get stageOnvif;
+
+  /// No description provided for @stagePortProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking camera ports'**
+  String get stagePortProbe;
+
+  /// No description provided for @stageHttpRtsp.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking HTTP/RTSP banners'**
+  String get stageHttpRtsp;
+
+  /// No description provided for @stageCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get stageCompleted;
+
+  /// No description provided for @stageCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get stageCancelled;
+
+  /// No description provided for @stageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get stageFailed;
+
+  /// No description provided for @estimatedDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated duration: {value}'**
+  String estimatedDurationLabel(String value);
+
+  /// No description provided for @completedInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed ({elapsed}).'**
+  String completedInLabel(String elapsed);
+
+  /// No description provided for @stoppedByUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped by user.'**
+  String get stoppedByUser;
+
+  /// No description provided for @errorPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {msg}'**
+  String errorPrefix(String msg);
+
+  /// No description provided for @advancedSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get advancedSettings;
+
+  /// No description provided for @rateProfileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate profile:'**
+  String get rateProfileLabel;
+
+  /// No description provided for @cameraStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting camera audit...'**
+  String get cameraStarting;
+
+  /// No description provided for @cameraFastLanWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Fast LAN is only for your own network and may add extra load on network gear.'**
+  String get cameraFastLanWarning;
+
+  /// No description provided for @cameraLayersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery layers:'**
+  String get cameraLayersLabel;
+
+  /// No description provided for @cameraLayer1Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer 1 (LAN) includes mDNS, SSDP, ONVIF WS-Discovery, camera ports (37777/34567), and HTTP/RTSP banner analysis. No password guessing; HTTP body is not read.'**
+  String get cameraLayer1Desc;
+
+  /// No description provided for @cameraPermissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Use only on authorized networks (home, office, or your hotel room).'**
+  String get cameraPermissionNote;
+
+  /// No description provided for @cameraIsolationLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limitation: Guest Wi-Fi, client isolation (AP isolation), or separate VLANs may hide other devices (0 devices found ≠ empty network).'**
+  String get cameraIsolationLimit;
+
+  /// No description provided for @cameraIsolationDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Client isolation detected. Other devices on the same Wi-Fi may be hidden: 0 devices found ≠ empty network.'**
+  String get cameraIsolationDetected;
+
+  /// No description provided for @cameraMulticastLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Multicast (mDNS/SSDP) replies may be limited; devices appear on the network but broadcast discovery may be restricted (0 findings ≠ empty network).'**
+  String get cameraMulticastLimited;
+
+  /// No description provided for @cameraLayerLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer: LAN'**
+  String get cameraLayerLan;
+
+  /// No description provided for @cameraFalsePositiveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'False positive note: {note}'**
+  String cameraFalsePositiveWarning(String note);
+
+  /// No description provided for @cameraMacSource.
+  ///
+  /// In en, this message translates to:
+  /// **'MAC source'**
+  String get cameraMacSource;
+
+  /// No description provided for @cameraMuteKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute key'**
+  String get cameraMuteKey;
+
+  /// No description provided for @cameraHeuristicScoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Heuristic score'**
+  String get cameraHeuristicScoreLabel;
+
+  /// No description provided for @cameraEvidenceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence:'**
+  String get cameraEvidenceLabel;
+
+  /// No description provided for @cameraNoIndicators.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera indicators observed'**
+  String get cameraNoIndicators;
+
+  /// No description provided for @diagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get diagnosticsTitle;
+
+  /// No description provided for @diagnosticsTabPortScan.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP Port Scan'**
+  String get diagnosticsTabPortScan;
+
+  /// No description provided for @diagnosticsTargetIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Target IP'**
+  String get diagnosticsTargetIp;
+
+  /// No description provided for @diagnosticsTargetIpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. gateway IP address'**
+  String get diagnosticsTargetIpHint;
+
+  /// No description provided for @diagnosticsPacketCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet count (1-50)'**
+  String get diagnosticsPacketCount;
+
+  /// No description provided for @diagnosticsTimeoutMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout (ms, 100-5000)'**
+  String get diagnosticsTimeoutMs;
+
+  /// No description provided for @diagnosticsIntervalMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval between packets (ms, 100-5000)'**
+  String get diagnosticsIntervalMs;
+
+  /// No description provided for @diagnosticsStartPing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Ping'**
+  String get diagnosticsStartPing;
+
+  /// No description provided for @diagnosticsSentReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent / Received'**
+  String get diagnosticsSentReceived;
+
+  /// No description provided for @diagnosticsPacketLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet loss'**
+  String get diagnosticsPacketLoss;
+
+  /// No description provided for @diagnosticsNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get diagnosticsNoteLabel;
+
+  /// No description provided for @diagnosticsMaxHops.
+  ///
+  /// In en, this message translates to:
+  /// **'Max hops (1-30)'**
+  String get diagnosticsMaxHops;
+
+  /// No description provided for @diagnosticsHopTimeoutMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Hop timeout (ms, 100-5000)'**
+  String get diagnosticsHopTimeoutMs;
+
+  /// No description provided for @diagnosticsStartTraceroute.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Traceroute'**
+  String get diagnosticsStartTraceroute;
+
+  /// No description provided for @diagnosticsControlPlaneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Control-plane note'**
+  String get diagnosticsControlPlaneNote;
+
+  /// No description provided for @diagnosticsHopTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'* (timed out)'**
+  String get diagnosticsHopTimedOut;
+
+  /// No description provided for @diagnosticsDomain.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain'**
+  String get diagnosticsDomain;
+
+  /// No description provided for @diagnosticsResolvers.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolvers (comma-separated)'**
+  String get diagnosticsResolvers;
+
+  /// No description provided for @diagnosticsRecordType.
+  ///
+  /// In en, this message translates to:
+  /// **'Record type:'**
+  String get diagnosticsRecordType;
+
+  /// No description provided for @diagnosticsRunDnssec.
+  ///
+  /// In en, this message translates to:
+  /// **'Run separate DNSSEC test'**
+  String get diagnosticsRunDnssec;
+
+  /// No description provided for @diagnosticsBogusDomain.
+  ///
+  /// In en, this message translates to:
+  /// **'Bogus DNSSEC negative test domain'**
+  String get diagnosticsBogusDomain;
+
+  /// No description provided for @diagnosticsStartDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Run DNS Test'**
+  String get diagnosticsStartDns;
+
+  /// No description provided for @diagnosticsConsistency.
+  ///
+  /// In en, this message translates to:
+  /// **'Consistency'**
+  String get diagnosticsConsistency;
+
+  /// No description provided for @diagnosticsConsistent.
+  ///
+  /// In en, this message translates to:
+  /// **'Consistent'**
+  String get diagnosticsConsistent;
+
+  /// No description provided for @diagnosticsInconsistent.
+  ///
+  /// In en, this message translates to:
+  /// **'Inconsistent'**
+  String get diagnosticsInconsistent;
+
+  /// No description provided for @diagnosticsDnssecStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'DNSSEC status'**
+  String get diagnosticsDnssecStatus;
+
+  /// No description provided for @diagnosticsAdBogus.
+  ///
+  /// In en, this message translates to:
+  /// **'AD bit / Negative Rcode'**
+  String get diagnosticsAdBogus;
+
+  /// No description provided for @diagnosticsDnssecNoErrorNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: Even though AD=true on the valid domain, the negative test returned NOERROR instead of SERVFAIL, so the result is non_validating. This may be caused by transparent UDP/53 redirection, a non-validating resolver, or local filtering.'**
+  String get diagnosticsDnssecNoErrorNote;
+
+  /// No description provided for @diagnosticsPortList.
+  ///
+  /// In en, this message translates to:
+  /// **'Port list / range (e.g. 80,443,8000-8005)'**
+  String get diagnosticsPortList;
+
+  /// No description provided for @diagnosticsPresetsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets:'**
+  String get diagnosticsPresetsLabel;
+
+  /// No description provided for @diagnosticsPresetCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'Common'**
+  String get diagnosticsPresetCommon;
+
+  /// No description provided for @diagnosticsPresetCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get diagnosticsPresetCamera;
+
+  /// No description provided for @diagnosticsPresetMgmt.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get diagnosticsPresetMgmt;
+
+  /// No description provided for @diagnosticsPortTimeoutMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout (ms, 50-5000)'**
+  String get diagnosticsPortTimeoutMs;
+
+  /// No description provided for @diagnosticsExternalTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow external target (explicit_external_target)'**
+  String get diagnosticsExternalTarget;
+
+  /// No description provided for @diagnosticsDefaultOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled by default.'**
+  String get diagnosticsDefaultOff;
+
+  /// No description provided for @diagnosticsHighRiskPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 64 ports ({count} ports) will be scanned; I accept the higher load/IDS risk.'**
+  String diagnosticsHighRiskPorts(int count);
+
+  /// No description provided for @diagnosticsStartPortScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Port Scan'**
+  String get diagnosticsStartPortScan;
+
+  /// No description provided for @diagnosticsTargetMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Unicast MAC'**
+  String get diagnosticsTargetMac;
+
+  /// No description provided for @diagnosticsFillFromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from known device:'**
+  String get diagnosticsFillFromDevice;
+
+  /// No description provided for @diagnosticsLocalPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Interface IP/Prefix'**
+  String get diagnosticsLocalPrefix;
+
+  /// No description provided for @diagnosticsActiveSubnet.
+  ///
+  /// In en, this message translates to:
+  /// **'Active subnet: {subnet}'**
+  String diagnosticsActiveSubnet(String subnet);
+
+  /// No description provided for @diagnosticsDetectedIface.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected interface:'**
+  String get diagnosticsDetectedIface;
+
+  /// No description provided for @diagnosticsWolNetAddrWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Enter this computer local interface IP, not the network address (.0).'**
+  String get diagnosticsWolNetAddrWarn;
+
+  /// No description provided for @diagnosticsWolPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Target subnet directed broadcast: {preview}:{port} (255.255.255.255 is not used)'**
+  String diagnosticsWolPreview(String preview, int port);
+
+  /// No description provided for @diagnosticsWolInvalidPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid local IP/prefix (255.255.255.255 broadcast is disallowed).'**
+  String get diagnosticsWolInvalidPrefix;
+
+  /// No description provided for @diagnosticsWolBadMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid unicast MAC address first.'**
+  String get diagnosticsWolBadMac;
+
+  /// No description provided for @diagnosticsSendWol.
+  ///
+  /// In en, this message translates to:
+  /// **'Send WoL Magic Packet'**
+  String get diagnosticsSendWol;
+
+  /// No description provided for @diagnosticsSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending...'**
+  String get diagnosticsSending;
+
+  /// No description provided for @diagnosticsSentPacket.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet sent'**
+  String get diagnosticsSentPacket;
+
+  /// No description provided for @scanStageIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get scanStageIdle;
+
+  /// No description provided for @scanStage1.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage 1: Passive neighbor / local announcements'**
+  String get scanStage1;
+
+  /// No description provided for @scanStage2.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage 2: Own /24 block'**
+  String get scanStage2;
+
+  /// No description provided for @scanStage3.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage 3: Remaining /24 blocks'**
+  String get scanStage3;
+
+  /// No description provided for @scanStageCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get scanStageCompleted;
+
+  /// No description provided for @scanStageCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped (partial results saved)'**
+  String get scanStageCancelled;
+
+  /// No description provided for @scanStageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get scanStageFailed;
+
+  /// No description provided for @scanStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting scan...'**
+  String get scanStarting;
+
+  /// No description provided for @scanCancelledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan stopped. Devices found so far were saved.'**
+  String get scanCancelledSnack;
+
+  /// No description provided for @eventsStreamError.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream connection error: {msg}'**
+  String eventsStreamError(String msg);
+
+  /// No description provided for @eventsResyncingBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Resyncing event stream (resync_required / 410 Gone)...'**
+  String get eventsResyncingBanner;
+
+  /// No description provided for @eventsGoToFindings.
+  ///
+  /// In en, this message translates to:
+  /// **'View Findings'**
+  String get eventsGoToFindings;
+
+  /// No description provided for @eventsLowConfGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Low identity confidence: New network or router changed? Not a standalone critical attack indicator.'**
+  String get eventsLowConfGateway;
+
+  /// No description provided for @eventsNetworkLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'network: {id}'**
+  String eventsNetworkLabel(String id);
+
+  /// No description provided for @eventsUnknownDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get eventsUnknownDevice;
+
+  /// No description provided for @networksApproveBaseline.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Gateway Baseline'**
+  String get networksApproveBaseline;
+
+  /// No description provided for @networksBaselineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway MAC Baseline Approval'**
+  String get networksBaselineTitle;
+
+  /// No description provided for @networksBaselineSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New network or router changed?'**
+  String get networksBaselineSubtitle;
+
+  /// No description provided for @networksLowConfidenceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: This profile has LOW identity confidence. Without SSID access, different routers on the same subnet may collide.'**
+  String get networksLowConfidenceWarning;
+
+  /// No description provided for @networksApprovedMacLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway MAC to approve'**
+  String get networksApprovedMacLabel;
+
+  /// No description provided for @networksApproveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Baseline'**
+  String get networksApproveAction;
+
+  /// No description provided for @networksConnectionType.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection type'**
+  String get networksConnectionType;
+
+  /// No description provided for @networksSsidHmac.
+  ///
+  /// In en, this message translates to:
+  /// **'SSID HMAC status'**
+  String get networksSsidHmac;
+
+  /// No description provided for @networksSsidPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present (hash)'**
+  String get networksSsidPresent;
+
+  /// No description provided for @networksSsidNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None (null)'**
+  String get networksSsidNone;
+
+  /// No description provided for @networksWifiSsidAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi SSID access'**
+  String get networksWifiSsidAccess;
+
+  /// No description provided for @networksSubnet.
+  ///
+  /// In en, this message translates to:
+  /// **'Subnet'**
+  String get networksSubnet;
+
+  /// No description provided for @networksApprovedMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved Gateway MAC'**
+  String get networksApprovedMac;
+
+  /// No description provided for @networksCurrentMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Gateway MAC'**
+  String get networksCurrentMac;
+
+  /// No description provided for @settingsExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Data (JSON)'**
+  String get settingsExportJson;
+
+  /// No description provided for @settingsCopyClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to Clipboard'**
+  String get settingsCopyClipboard;
+
+  /// No description provided for @settingsSaveLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Default Folder'**
+  String get settingsSaveLocal;
+
+  /// No description provided for @settingsPurgeRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean Up Data'**
+  String get settingsPurgeRecords;
+
+  /// No description provided for @settingsExportWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Exported files contain sensitive local network data.'**
+  String get settingsExportWarning;
+
+  /// No description provided for @settingsJsonCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON copied to clipboard.'**
+  String get settingsJsonCopied;
+
+  /// No description provided for @settingsSavedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {path}'**
+  String settingsSavedLabel(String path);
+
+  /// No description provided for @settingsLastPurgeReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Cleanup Report'**
+  String get settingsLastPurgeReport;
+
+  /// No description provided for @settingsPurgeStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean Expired Data (Step 1/2)'**
+  String get settingsPurgeStep1Title;
+
+  /// No description provided for @settingsPurgeStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Final Confirmation (Step 2/2)'**
+  String get settingsPurgeStep2Title;
+
+  /// No description provided for @settingsPurgeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get settingsPurgeContinue;
+
+  /// No description provided for @settingsPurgeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently Clean Up'**
+  String get settingsPurgeConfirm;
+
+  /// No description provided for @settingsPurgeIrreversible.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone. Live event stream and device snapshot will resync after cleanup.'**
+  String get settingsPurgeIrreversible;
+
+  /// No description provided for @settingsDeletedEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted events'**
+  String get settingsDeletedEvents;
+
+  /// No description provided for @settingsDeletedObservations.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted observations'**
+  String get settingsDeletedObservations;
+
+  /// No description provided for @settingsDeletedScans.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted scan runs'**
+  String get settingsDeletedScans;
+
+  /// No description provided for @settingsDeletedDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted devices'**
+  String get settingsDeletedDevices;
+
+  /// No description provided for @settingsDeletedCameraFindings.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted camera findings'**
+  String get settingsDeletedCameraFindings;
+
+  /// No description provided for @settingsDeletedNetworks.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted networks'**
+  String get settingsDeletedNetworks;
+
+  /// No description provided for @settingsDeletedBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted backups'**
+  String get settingsDeletedBackups;
+
+  /// No description provided for @settingsDeletedExports.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted exports'**
+  String get settingsDeletedExports;
 }
 
 class _AppLocalizationsDelegate

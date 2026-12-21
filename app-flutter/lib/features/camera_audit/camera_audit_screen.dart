@@ -82,14 +82,19 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
       );
       if (mounted) {
         final elapsedMs = DateTime.now().difference(started).inMilliseconds;
+        final l10n = AppLocalizations.of(context);
+        final isEn = Localizations.localeOf(context).languageCode == 'en';
         setState(
-          () => _statusMsg = 'Tamamlandı (${formatElapsedDurationTr(elapsedMs)}).',
+          () => _statusMsg = l10n.completedInLabel(
+            formatElapsedDuration(elapsedMs, english: isEn),
+          ),
         );
       }
     } catch (err) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         if (token.isCancelled) {
-          setState(() => _statusMsg = 'Kullanıcı tarafından durduruldu.');
+          setState(() => _statusMsg = l10n.stoppedByUser);
         } else {
           setState(() => _error = formatUserFriendlyEngineError(err));
         }
@@ -128,6 +133,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
             d.status == DeviceStatus.online || d.status == DeviceStatus.stale)
         .length
         .clamp(0, 64);
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
     final estimatedText = estimateCameraAuditDurationText(
       layerCount: _selectedLayers.length,
       rateProfile: _rateProfile,
@@ -136,6 +142,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
       hasMulticastLayers: _selectedLayers.contains(CameraAuditLayer.mdns) ||
           _selectedLayers.contains(CameraAuditLayer.ssdp) ||
           _selectedLayers.contains(CameraAuditLayer.onvif),
+      english: isEn,
     );
 
     return ListView(
@@ -166,7 +173,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Tahmini süre: $estimatedText',
+          l10n.estimatedDurationLabel(estimatedText),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (_running) ...[
@@ -175,7 +182,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
             progress: _activity,
             estimatedLabel: estimatedText,
             onStop: _stopAudit,
-            fallbackStage: 'Kamera denetimi başlatılıyor...',
+            fallbackStage: l10n.cameraStarting,
           ),
         ],
         if (_statusMsg != null && !_running) ...[
@@ -184,7 +191,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         ],
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text('Hata: $_error', style: TextStyle(color: scheme.error)),
+          Text(l10n.errorPrefix(_error!), style: TextStyle(color: scheme.error)),
         ],
         const SizedBox(height: 6),
         const Align(
@@ -194,7 +201,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         const SizedBox(height: 8),
         Card(
           child: ExpansionTile(
-            title: const Text('Gelişmiş ayarlar'),
+            title: Text(l10n.advancedSettings),
             initiallyExpanded: false,
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [
@@ -205,9 +212,9 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('Hız profili:'),
+                    Text(l10n.rateProfileLabel),
                     ChoiceChip(
-                      label: const Text('Nazik (gentle)'),
+                      label: Text('${l10n.rateGentle} (gentle)'),
                       selected: _rateProfile == ScanRateProfile.gentle,
                       onSelected: _running
                           ? null
@@ -216,7 +223,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                               ),
                     ),
                     ChoiceChip(
-                      label: const Text('Dengeli (balanced)'),
+                      label: Text('${l10n.rateBalanced} (balanced)'),
                       selected: _rateProfile == ScanRateProfile.balanced,
                       onSelected: _running
                           ? null
@@ -225,7 +232,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                               ),
                     ),
                     ChoiceChip(
-                      label: const Text('Hızlı (fast_lan)'),
+                      label: Text('${l10n.rateFastLan} (fast_lan)'),
                       selected: _rateProfile == ScanRateProfile.fastLan,
                       onSelected: _running
                           ? null
@@ -241,7 +248,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Uyarı: fast_lan yalnızca kendi ağınız içindir; ağ ekipmanına daha fazla yük bindirebilir.',
+                    l10n.cameraFastLanWarning,
                     style: TextStyle(color: scheme.error),
                   ),
                 ),
@@ -250,7 +257,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Keşif katmanları:',
+                  l10n.cameraLayersLabel,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
@@ -265,7 +272,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                       FilterChip(
                         label: Text(
                           _v1SupportedLayers.contains(layer)
-                              ? '${layer.toJson()} (v1.0 aktif)'
+                              ? l10n.cameraActiveLayerSuffix(layer.toJson())
                               : '${layer.toJson()} (v1.1)',
                         ),
                         selected: _selectedLayers.contains(layer),
@@ -289,7 +296,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Katman 1 (LAN) kapsamında mDNS, SSDP, ONVIF WS-Discovery, kamera portları (37777/34567) ve HTTP/RTSP başlık analizi aktiftir. Parola denemesi yapılmaz; HTTP gövdesi okunmaz.',
+                  l10n.cameraLayer1Desc,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -297,21 +304,17 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Card(
+        Card(
           child: Padding(
-            padding: EdgeInsets.all(14),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'İzin verilen ağlarda (ev, ofis, konakladığınız otel odası vb.) kullanın.',
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Sınır: Misafir Wi-Fi, istemci izolasyonu (AP isolation) veya ayrı alt ağ/VLAN kullanılan ortamlarda diğer cihazlar bu taramada görünmeyebilir (0 cihaz bulundu ≠ ağ boş).',
-                ),
-                SizedBox(height: 4),
-                Text(kOfflineCameraNotice),
+                Text(l10n.cameraPermissionNote),
+                const SizedBox(height: 4),
+                Text(l10n.cameraIsolationLimit),
+                const SizedBox(height: 4),
+                Text(l10n.offlineCameraNotice),
               ],
             ),
           ),
@@ -324,8 +327,8 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
               padding: const EdgeInsets.all(14),
               child: Text(
                 state.activeNetworkDevices.length > 1
-                    ? 'Çoklu yayın (mDNS/SSDP) yanıtı sınırlı olabilir; ağda cihazlar görünüyor ancak yayın keşfi kısıtlı olabilir (0 bulgu ≠ ağ boş).'
-                    : 'İstemci izolasyonu tespit edildi. Aynı Wi-Fi ağındaki cihazlar gizlenebilir: 0 cihaz bulundu ≠ ağ boş.',
+                    ? l10n.cameraMulticastLimited
+                    : l10n.cameraIsolationDetected,
               ),
             ),
           ),
@@ -360,7 +363,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                         ),
                         Chip(label: Text(localizedRiskLevel(l10n, f.riskLevel))),
                         const SizedBox(width: 6),
-                        Chip(label: Text('Katman: ${f.sourceLayer.toJson()}')),
+                        Chip(label: Text(l10n.cameraLayerLan)),
                       ],
                     ),
                     if (f.falsePositiveWatchNote != null &&
@@ -373,32 +376,46 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Yanlış pozitif uyarısı: ${f.falsePositiveWatchNote!}',
+                          l10n.cameraFalsePositiveWarning(
+                            f.falsePositiveWatchNote!,
+                          ),
                           style: TextStyle(color: scheme.onTertiaryContainer),
                         ),
+                      ),
+                    ],
+                    if (f.heuristicScore == 0 && f.evidence.isEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.cameraNoIndicators,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                       ),
                     ],
                     const Divider(),
                     InfoRow(label: 'MAC', value: f.mac ?? '—'),
                     InfoRow(
-                      label: 'MAC kaynağı',
+                      label: l10n.cameraMacSource,
                       value: f.macSource?.toJson() ?? '—',
                     ),
                     InfoRow(
-                      label: 'Susturma anahtarı',
+                      label: l10n.cameraMuteKey,
                       value: f.fingerprintKey ?? '—',
                     ),
                     InfoRow(
-                      label: 'Sezgisel skor',
-                      value: formatHeuristicScore(f.heuristicScore),
+                      label: l10n.cameraHeuristicScoreLabel,
+                      value: formatHeuristicScore(f.heuristicScore, l10n: l10n),
                     ),
                     InfoRow(
-                      label: 'Kalibre edilmiş güven',
-                      value: formatCalibratedConfidence(f.calibratedConfidence),
+                      label: l10n.calibratedConfidenceLabel,
+                      value: formatCalibratedConfidence(
+                        f.calibratedConfidence,
+                        l10n: l10n,
+                      ),
                     ),
                     if (f.evidence.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      const Text('Kanıtlar:'),
+                      Text(l10n.cameraEvidenceLabel),
                       for (final ev in f.evidence)
                         Text('• ${ev.code}: ${ev.detail}'),
                     ],
