@@ -1,0 +1,61 @@
+name: Camera False Positive / Anonymized Device Header Contribution
+description: Report a camera audit false positive/negative or contribute anonymized protocol headers to help calibrate NetPulse's rule engine
+title: "[Camera Fixture]: "
+labels: ["camera-audit", "calibration"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        NetPulse keeps `calibrated_confidence: null` until its rule engine is evaluated against a real, multi-vendor labeled dataset (`>= 3` camera/NVR vendors and `>= 5` non-camera negative classes such as routers, printers, NAS, smart TVs, media servers, and IoT devices).
+
+        Your **anonymized** header contributions directly improve precision and reduce false positives!
+  - type: dropdown
+    id: ground_truth
+    attributes:
+      label: Actual Device Class (Ground Truth)
+      options:
+        - IP Camera / NVR / DVR (Positive)
+        - Media Server / Smart TV / Set-Top Box (e.g. VLC, GStreamer, Apple TV, Chromecast) (Negative)
+        - Router / Access Point / Gateway (Negative)
+        - Printer / NAS / Smart Hub (Negative)
+        - Generic IoT SoC (e.g. Espressif, Tuya, Smart Plug) (Negative)
+        - Computer / Phone / Tablet (Negative)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device_model
+    attributes:
+      label: Vendor & Model Name
+      placeholder: "e.g. Reolink RLC-810A, Tapo C200, Synology DS220+, VLC 3.0.20"
+    validations:
+      required: true
+  - type: input
+    id: oui_prefix
+    attributes:
+      label: OUI Prefix Only (First 3 Bytes / Vendor Name — NOT Full MAC)
+      placeholder: "e.g. EC:71:DB (Reolink) — DO NOT paste the last 3 bytes!"
+  - type: textarea
+    id: headers
+    attributes:
+      label: Sanitized Protocol Headers / Evidence
+      description: Paste ONLY protocol headers (HTTP `Server`, `WWW-Authenticate`, RTSP status & headers, ONVIF scopes, mDNS service types, SSDP manufacturer/model fields) and open camera ports. Replace any real IP/serial/UDN with placeholders like `<LOCAL_IP>`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: observed_result
+    attributes:
+      label: What did NetPulse report?
+      placeholder: "e.g. Reported risk_level=high with rtsp_200_or_401, expected low (media server)"
+  - type: checkboxes
+    id: privacy_checklist
+    attributes:
+      label: Privacy & Safety Confirmation
+      options:
+        - label: I removed full MAC addresses, public IPs, Wi-Fi SSIDs, serial numbers, and credentials.
+          required: true
+        - label: This capture comes from a device/network I own or have explicit permission to inspect.
+          required: true
+        - label: I agree to contribute this anonymized fixture under the project's Apache-2.0 license.
+          required: true

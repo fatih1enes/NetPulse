@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a reproducible defect in NetPulse Desktop or the local Go engine
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! **Please scrub any real MAC addresses, personal IPs, Wi-Fi SSIDs, or tokens before submitting.**
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 (24H2+)
+        - Windows 11 (22H2 / 23H2)
+        - Windows 10 (22H2)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NetPulse Version or Commit
+      placeholder: "e.g. v1.0.0 or commit hash"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly, including what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open NetPulse on a /24 home Wi-Fi network
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs / Error Message
+      description: Paste any sanitized error message or structured stderr log lines (remove personal IPs/MACs).
+      render: text

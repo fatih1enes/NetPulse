@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a capability or UX improvement aligned with NetPulse's local-first vision
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please note that NetPulse is **local-first, zero-cloud, and zero-external-RF-hardware** (ESP32, SDR/HackRF, password brute-forcing, and magnetometer "hidden camera" claims are out of scope).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or network troubleshooting problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working in NetPulse.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / References
+      description: Optional — how do other tools handle this, or what trade-offs exist?
