@@ -187,5 +187,43 @@
   "yes": "Yes",
   "no": "No",
   "uncalibrated": "Not calibrated",
-  "calibratedConfidenceLabel": "Calibrated confidence"
+  "calibratedConfidenceLabel": "Calibrated confidence",
+  "themeToggleToLight": "Switch to light theme",
+  "themeToggleToDark": "Switch to dark theme",
+  "devicesQuickFilterAll": "All",
+  "devicesQuickFilterOnline": "Online",
+  "devicesQuickFilterKnown": "Known (Mine)",
+  "devicesQuickFilterUnknown": "Unknown",
+  "devicesQuickFilterStaleOffline": "Stale / Offline",
+  "devicesSortLabel": "Sort",
+  "devicesSortIp": "IP (numeric)",
+  "devicesSortLastSeen": "Last seen (newest)",
+  "devicesSortStatus": "Status (online first)",
+  "devicesPinKnown": "Known first",
+  "devicesMacRandom": "Random MAC",
+  "devicesMacFactory": "Factory MAC",
+  "devicesGatewayBadge": "Gateway",
+  "devicesMarkKnown": "Mark as known",
+  "devicesUnmarkKnown": "Mark as unknown",
+  "devicesRenameTooltip": "Rename device",
+  "devicesRenameDialogTitle": "Rename Device",
+  "devicesLastSeenNow": "Now",
+  "devicesLastSeenMinutes": "{count}m ago",
+  "@devicesLastSeenMinutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "devicesLastSeenHours": "{count}h ago",
+  "@devicesLastSeenHours": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "devicesLastSeenDays": "{count}d ago",
+  "@devicesLastSeenDays": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

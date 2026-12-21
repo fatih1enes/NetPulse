@@ -34,11 +34,14 @@ Device _mkDevice({
   String? customName,
   String? hostname,
   DeviceClassificationCategory category = DeviceClassificationCategory.unknown,
+  DeviceStatus status = DeviceStatus.online,
+  TrustState trustState = TrustState.unknown,
+  DateTime? lastSeenAt,
 }) {
   return Device(
     deviceId: id,
     mergedInto: null,
-    trustState: TrustState.unknown,
+    trustState: trustState,
     customName: customName,
     addresses: [
       DeviceAddress(
@@ -70,9 +73,9 @@ Device _mkDevice({
     services: const [],
     openPorts: const [],
     latestMeasurement: null,
-    status: DeviceStatus.online,
+    status: status,
     firstSeenAt: DateTime.utc(2026, 12, 20),
-    lastSeenAt: DateTime.utc(2026, 12, 20),
+    lastSeenAt: lastSeenAt ?? DateTime.utc(2026, 12, 20),
   );
 }
 
@@ -259,5 +262,149 @@ void main() {
 
     // Arrived on Diagnostics with IP pre-filled.
     expect(find.text('192.168.1.55'), findsOneWidget);
+  });
+
+  testWidgets('One-click theme icon toggles System(dark) -> Light -> Dark directly',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(() {
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+      tester.view.reset();
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(
+          () => _StubController(
+            const EngineState(connectionState: EngineConnectionState.connected),
+          ),
+        ),
+        engineLocationProvider.overrideWithValue(
+          const EngineLocationResult(found: false),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const NetPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Starts in ThemeMode.system with dark platform brightness -> effective dark.
+    expect(container.read(appPreferencesProvider).themeMode, ThemeMode.system);
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+
+    // Click once -> straight to ThemeMode.light.
+    await tester.tap(find.byIcon(Icons.light_mode_outlined));
+    await tester.pumpAndSettle();
+    expect(container.read(appPreferencesProvider).themeMode, ThemeMode.light);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+
+    // Click again -> straight to ThemeMode.dark.
+    await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+    await tester.pumpAndSettle();
+    expect(container.read(appPreferencesProvider).themeMode, ThemeMode.dark);
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+  });
+
+  testWidgets('Dorm/office quick filters, Last Seen sort, and MAC tail search work',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now().toUtc();
+    final myLaptop = _mkDevice(
+      id: '33333333-3333-4333-8333-333333333301',
+      ip: '192.168.1.5',
+      mac: 'AA:BB:CC:11:22:AA',
+      hostname: 'My-Laptop',
+      category: DeviceClassificationCategory.computer,
+      status: DeviceStatus.online,
+      trustState: TrustState.known,
+      lastSeenAt: now.subtract(const Duration(minutes: 20)),
+    );
+    final phoneNew = _mkDevice(
+      id: '33333333-3333-4333-8333-333333333302',
+      ip: '192.168.1.40',
+      mac: '02:11:22:33:44:BB',
+      hostname: 'Dorm-Phone',
+      category: DeviceClassificationCategory.phone,
+      status: DeviceStatus.online,
+      trustState: TrustState.unknown,
+      lastSeenAt: now.subtract(const Duration(seconds: 30)),
+    );
+    final oldDevice = _mkDevice(
+      id: '33333333-3333-4333-8333-333333333303',
+      ip: '192.168.1.2',
+      mac: 'AA:BB:CC:99:88:77',
+      hostname: 'Old-Printer',
+      status: DeviceStatus.offline,
+      trustState: TrustState.unknown,
+      lastSeenAt: now.subtract(const Duration(days: 3)),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineControllerProvider.overrideWith(
+            () => _StubController(
+              EngineState(
+                connectionState: EngineConnectionState.connected,
+                devices: [oldDevice, myLaptop, phoneNew],
+              ),
+            ),
+          ),
+          engineLocationProvider.overrideWithValue(
+            const EngineLocationResult(found: true, path: 'C:\\np\\netpulse-engine.exe'),
+          ),
+        ],
+        child: MaterialApp.router(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: createNetPulseRouter(initialLocation: '/devices'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Quick filter: Online hides offline Old-Printer.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Online'));
+    await tester.pumpAndSettle();
+    expect(find.text('Old-Printer'), findsNothing);
+    expect(find.text('My-Laptop'), findsOneWidget);
+    expect(find.text('Dorm-Phone'), findsOneWidget);
+
+    // 2. Sort by Last seen (newest) puts Dorm-Phone above My-Laptop.
+    await tester.tap(find.byType(DropdownButton<DeviceSortMode>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last seen (newest)').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Dorm-Phone')).dy,
+      lessThan(tester.getTopLeft(find.text('My-Laptop')).dy),
+    );
+
+    // 3. Quick filter: Known (Mine) shows only My-Laptop.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Known (Mine)'));
+    await tester.pumpAndSettle();
+    expect(find.text('My-Laptop'), findsOneWidget);
+    expect(find.text('Dorm-Phone'), findsNothing);
+
+    // 4. Reset to All and search by separator-less last 4 MAC hex chars (`8877`).
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '8877');
+    await tester.pumpAndSettle();
+    expect(find.text('Old-Printer'), findsOneWidget);
+    expect(find.text('My-Laptop'), findsNothing);
+    expect(find.text('Dorm-Phone'), findsNothing);
   });
 }

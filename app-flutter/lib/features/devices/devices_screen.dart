@@ -24,13 +24,14 @@ class DevicesScreen extends ConsumerStatefulWidget {
 
 class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   String _search = '';
-  DeviceStatus? _statusFilter;
-  TrustState? _trustFilter;
+  DeviceQuickFilter _quickFilter = DeviceQuickFilter.all;
+  DeviceSortMode _sortMode = DeviceSortMode.ipNumeric;
+  bool _pinKnownFirst = false;
   DeviceClassificationCategory? _categoryFilter;
   bool _showTombstones = false;
   bool _activeNetworkOnly = true;
 
-  bool _matches(Device d, EngineState state) {
+  bool _matches(Device d, EngineState state, AppLocalizations l10n) {
     if (_activeNetworkOnly &&
         state.activeNetwork != null &&
         !state.isOnActiveNetwork(d)) {
@@ -39,32 +40,122 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     if (!_showTombstones && d.mergedInto != null) {
       return false;
     }
-    if (_statusFilter != null && d.status != _statusFilter) {
-      return false;
-    }
-    if (_trustFilter != null && d.trustState != _trustFilter) {
-      return false;
+    switch (_quickFilter) {
+      case DeviceQuickFilter.all:
+        break;
+      case DeviceQuickFilter.online:
+        if (d.status != DeviceStatus.online) return false;
+      case DeviceQuickFilter.known:
+        if (d.trustState != TrustState.known) return false;
+      case DeviceQuickFilter.unknown:
+        if (d.trustState != TrustState.unknown) return false;
+      case DeviceQuickFilter.staleOffline:
+        if (d.status != DeviceStatus.stale &&
+            d.status != DeviceStatus.offline) {
+          return false;
+        }
     }
     if (_categoryFilter != null &&
         d.classification.category != _categoryFilter) {
       return false;
     }
-    final q = _search.trim().toLowerCase();
-    if (q.isEmpty) {
-      return true;
+    return deviceMatchesSearch(d, l10n, _search);
+  }
+
+  int _compareDevices(Device a, Device b) {
+    if (_pinKnownFirst) {
+      final ka = a.trustState == TrustState.known ? 0 : 1;
+      final kb = b.trustState == TrustState.known ? 0 : 1;
+      if (ka != kb) return ka.compareTo(kb);
     }
-    final haystack = <String?>[
-      d.customName,
-      d.deviceId,
-      d.identity.hostname,
-      d.identity.vendor,
-      d.identity.mdnsName,
-      d.identity.ssdpFriendlyName,
-      d.identity.onvifModel,
-      for (final a in d.addresses) a.ip,
-      for (final a in d.addresses) a.mac,
-    ].whereType<String>().join(' ').toLowerCase();
-    return haystack.contains(q);
+    switch (_sortMode) {
+      case DeviceSortMode.ipNumeric:
+        final ipA = a.addresses.isNotEmpty ? a.addresses.first.ip : null;
+        final ipB = b.addresses.isNotEmpty ? b.addresses.first.ip : null;
+        final cmp = compareIpNumeric(ipA, ipB);
+        if (cmp != 0) return cmp;
+      case DeviceSortMode.lastSeenNewest:
+        final cmp = b.lastSeenAt.compareTo(a.lastSeenAt);
+        if (cmp != 0) return cmp;
+      case DeviceSortMode.statusOnlineFirst:
+        final cmp = statusSortRank(a.status).compareTo(statusSortRank(b.status));
+        if (cmp != 0) return cmp;
+        final timeCmp = b.lastSeenAt.compareTo(a.lastSeenAt);
+        if (timeCmp != 0) return timeCmp;
+    }
+    return a.deviceId.compareTo(b.deviceId);
+  }
+
+  Color _statusDotColor(DeviceStatus status, ColorScheme scheme) {
+    return switch (status) {
+      DeviceStatus.online => Colors.green,
+      DeviceStatus.stale => Colors.amber.shade700,
+      DeviceStatus.offline => scheme.outline,
+      DeviceStatus.unknown => scheme.onSurfaceVariant,
+    };
+  }
+
+  Future<void> _toggleKnown(Device d) async {
+    final nextTrust =
+        d.trustState == TrustState.known ? TrustState.unknown : TrustState.known;
+    try {
+      await ref.read(engineControllerProvider.notifier).updateDevice(
+            deviceId: d.deviceId,
+            trustState: nextTrust,
+          );
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$err')),
+      );
+    }
+  }
+
+  Future<void> _renameDevice(Device d, AppLocalizations l10n) async {
+    final ctrl = TextEditingController(text: d.customName ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.devicesRenameDialogTitle),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: l10n.deviceDetailCustomNameLabel,
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (_) => Navigator.of(dialogCtx).pop(true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+    final newName = ctrl.text.trim();
+    ctrl.dispose();
+    if (saved != true || !mounted) return;
+    try {
+      await ref.read(engineControllerProvider.notifier).updateDevice(
+            deviceId: d.deviceId,
+            customName: newName.isEmpty ? null : newName,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.deviceDetailSaved)),
+      );
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$err')),
+      );
+    }
   }
 
   Future<void> _showExportCsvDialog(
@@ -148,16 +239,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
+    final scheme = Theme.of(context).colorScheme;
     final filtered = state.devices
-        .where((d) => _matches(d, state))
+        .where((d) => _matches(d, state, l10n))
         .toList(growable: false)
-      ..sort((a, b) {
-        final ipA = a.addresses.isNotEmpty ? a.addresses.first.ip : null;
-        final ipB = b.addresses.isNotEmpty ? b.addresses.first.ip : null;
-        final cmp = compareIpNumeric(ipA, ipB);
-        if (cmp != 0) return cmp;
-        return a.deviceId.compareTo(b.deviceId);
-      });
+      ..sort(_compareDevices);
     final hasActiveNet = state.activeNetwork != null;
 
     return Column(
@@ -200,6 +286,28 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               ),
             ),
             const SizedBox(width: 12),
+            DropdownButton<DeviceSortMode>(
+              value: _sortMode,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                  value: DeviceSortMode.ipNumeric,
+                  child: Text(l10n.devicesSortIp),
+                ),
+                DropdownMenuItem(
+                  value: DeviceSortMode.lastSeenNewest,
+                  child: Text(l10n.devicesSortLastSeen),
+                ),
+                DropdownMenuItem(
+                  value: DeviceSortMode.statusOnlineFirst,
+                  child: Text(l10n.devicesSortStatus),
+                ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _sortMode = v);
+              },
+            ),
+            const SizedBox(width: 8),
             Row(
               children: [
                 Text(l10n.devicesShowTombstones),
@@ -228,28 +336,42 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 selected: !_activeNetworkOnly,
                 onSelected: (_) => setState(() => _activeNetworkOnly = false),
               ),
-            for (final st in DeviceStatus.values)
-              FilterChip(
-                label: Text(
-                  l10n.devicesFilterStatusPrefix(
-                    localizedDeviceStatus(l10n, st),
-                  ),
-                ),
-                selected: _statusFilter == st,
-                onSelected: (sel) =>
-                    setState(() => _statusFilter = sel ? st : null),
-              ),
-            for (final tr in TrustState.values)
-              FilterChip(
-                label: Text(
-                  l10n.devicesFilterTrustPrefix(
-                    localizedTrustState(l10n, tr),
-                  ),
-                ),
-                selected: _trustFilter == tr,
-                onSelected: (sel) =>
-                    setState(() => _trustFilter = sel ? tr : null),
-              ),
+            ChoiceChip(
+              label: Text(l10n.devicesQuickFilterAll),
+              selected: _quickFilter == DeviceQuickFilter.all,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.all),
+            ),
+            ChoiceChip(
+              label: Text(l10n.devicesQuickFilterOnline),
+              selected: _quickFilter == DeviceQuickFilter.online,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.online),
+            ),
+            ChoiceChip(
+              label: Text(l10n.devicesQuickFilterKnown),
+              selected: _quickFilter == DeviceQuickFilter.known,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.known),
+            ),
+            ChoiceChip(
+              label: Text(l10n.devicesQuickFilterUnknown),
+              selected: _quickFilter == DeviceQuickFilter.unknown,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.unknown),
+            ),
+            ChoiceChip(
+              label: Text(l10n.devicesQuickFilterStaleOffline),
+              selected: _quickFilter == DeviceQuickFilter.staleOffline,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.staleOffline),
+            ),
+            FilterChip(
+              avatar: const Icon(Icons.push_pin_outlined, size: 16),
+              label: Text(l10n.devicesPinKnown),
+              selected: _pinKnownFirst,
+              onSelected: (sel) => setState(() => _pinKnownFirst = sel),
+            ),
             for (final cat in DeviceClassificationCategory.values)
               FilterChip(
                 avatar: Icon(iconForDeviceCategory(cat), size: 16),
@@ -280,8 +402,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                     final d = filtered[index];
                     final primary =
                         d.addresses.isNotEmpty ? d.addresses.first : null;
+                    final hasMac =
+                        primary?.mac != null && primary!.mac!.trim().isNotEmpty;
                     final isLaa =
                         isLocallyAdministeredOrMulticastMac(primary?.mac);
+                    final macTail = shortMacDiscriminator(primary?.mac);
                     final custom = d.customName?.trim();
                     final displayTitle = (custom != null && custom.isNotEmpty)
                         ? custom
@@ -290,24 +415,78 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             d.identity.ssdpFriendlyName ??
                             primary?.ip ??
                             d.deviceId);
+                    final isGateway = d.classification.category ==
+                        DeviceClassificationCategory.routerGateway;
+                    final relTime = formatRelativeLastSeen(l10n, d.lastSeenAt);
+                    final dotColor = _statusDotColor(d.status, scheme);
+                    final isKnown = d.trustState == TrustState.known;
+
                     return Card(
                       child: ListTile(
-                        leading: Icon(
-                          iconForDeviceCategory(d.classification.category),
+                        leading: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              iconForDeviceCategory(d.classification.category),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: dotColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: scheme.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        title: Text(displayTitle),
+                        title: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayTitle,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (macTail != null) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                '· $macTail',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ],
+                        ),
                         subtitle: Text(
                           [
                             if (primary != null) primary.ip,
-                            if (primary?.mac != null) primary!.mac!,
+                            if (hasMac) primary.mac!,
                             if (d.identity.vendor != null) d.identity.vendor!,
+                            '${localizedDeviceStatus(l10n, d.status)} · $relTime',
                           ].join(' · '),
                         ),
                         trailing: Wrap(
                           spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
+                            if (isGateway)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(l10n.devicesGatewayBadge),
+                              ),
                             if (hasActiveNet)
                               Chip(
+                                visualDensity: VisualDensity.compact,
                                 label: Text(
                                   state.isOnActiveNetwork(d)
                                       ? l10n.devicesOnActiveNet
@@ -315,18 +494,42 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                                 ),
                               ),
                             if (d.mergedInto != null)
-                              Chip(label: Text(l10n.devicesMergedBadge)),
-                            if (isLaa)
-                              Chip(label: Text(l10n.devicesLaaBadge)),
-                            Chip(
-                              label: Text(
-                                localizedDeviceStatus(l10n, d.status),
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(l10n.devicesMergedBadge),
                               ),
-                            ),
+                            if (hasMac)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  isLaa
+                                      ? l10n.devicesMacRandom
+                                      : l10n.devicesMacFactory,
+                                ),
+                              ),
                             Chip(
+                              visualDensity: VisualDensity.compact,
                               label: Text(
                                 localizedTrustState(l10n, d.trustState),
                               ),
+                            ),
+                            IconButton(
+                              tooltip: isKnown
+                                  ? l10n.devicesUnmarkKnown
+                                  : l10n.devicesMarkKnown,
+                              icon: Icon(
+                                isKnown
+                                    ? Icons.verified_user
+                                    : Icons.verified_user_outlined,
+                                color: isKnown ? Colors.green : null,
+                                size: 20,
+                              ),
+                              onPressed: () => _toggleKnown(d),
+                            ),
+                            IconButton(
+                              tooltip: l10n.devicesRenameTooltip,
+                              icon: const Icon(Icons.edit_outlined, size: 20),
+                              onPressed: () => _renameDevice(d, l10n),
                             ),
                           ],
                         ),

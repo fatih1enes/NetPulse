@@ -1,5 +1,98 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
+import 'package:netpulse_app/generated/default_client/models/device_status.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
+
+/// Quick status/trust filter tabs designed for crowded dorm/office LANs.
+enum DeviceQuickFilter {
+  all,
+  online,
+  known,
+  unknown,
+  staleOffline,
+}
+
+/// Sort order for the device inventory list.
+enum DeviceSortMode {
+  ipNumeric,
+  lastSeenNewest,
+  statusOnlineFirst,
+}
+
+int statusSortRank(DeviceStatus status) {
+  return switch (status) {
+    DeviceStatus.online => 0,
+    DeviceStatus.stale => 1,
+    DeviceStatus.unknown => 2,
+    DeviceStatus.offline => 3,
+  };
+}
+
+/// Formats `lastSeenAt` into a compact relative label (`Now`, `5m ago`, `2h ago`, `3d ago`).
+String formatRelativeLastSeen(
+  AppLocalizations l10n,
+  DateTime lastSeenAt, {
+  DateTime? now,
+}) {
+  final ref = (now ?? DateTime.now()).toUtc();
+  final diff = ref.difference(lastSeenAt.toUtc());
+  if (diff.isNegative || diff.inSeconds < 60) {
+    return l10n.devicesLastSeenNow;
+  }
+  if (diff.inMinutes < 60) {
+    return l10n.devicesLastSeenMinutes(diff.inMinutes);
+  }
+  if (diff.inHours < 24) {
+    return l10n.devicesLastSeenHours(diff.inHours);
+  }
+  return l10n.devicesLastSeenDays(diff.inDays);
+}
+
+/// Returns the last 2 octets (`22:33`) as a compact discriminator for same-vendor hosts.
+String? shortMacDiscriminator(String? mac) {
+  if (mac == null || mac.trim().isEmpty) return null;
+  final hex = mac.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
+  if (hex.length < 4) return null;
+  final tail = hex.substring(hex.length - 4);
+  return '${tail.substring(0, 2)}:${tail.substring(2, 4)}';
+}
+
+/// Matches query against customName, IP, vendor, category (raw+localized), hostnames,
+/// and MAC (including separator-less tail hex like `2233` for `AA:BB:CC:11:22:33`).
+bool deviceMatchesSearch(Device d, AppLocalizations l10n, String rawQuery) {
+  final q = rawQuery.trim().toLowerCase();
+  if (q.isEmpty) return true;
+  final qHex = q.replaceAll(RegExp(r'[^0-9a-f]'), '');
+
+  final haystack = <String?>[
+    d.customName,
+    d.deviceId,
+    d.identity.hostname,
+    d.identity.vendor,
+    d.identity.mdnsName,
+    d.identity.ssdpFriendlyName,
+    d.identity.onvifModel,
+    d.classification.category.toJson(),
+    localizedDeviceCategory(l10n, d.classification.category),
+    for (final a in d.addresses) a.ip,
+    for (final a in d.addresses) a.mac,
+  ].whereType<String>().join(' ').toLowerCase();
+
+  if (haystack.contains(q)) return true;
+
+  if (qHex.length >= 2) {
+    for (final a in d.addresses) {
+      final mac = a.mac;
+      if (mac == null || mac.isEmpty) continue;
+      final macHex = mac.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toLowerCase();
+      if (macHex.contains(qHex)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /// Parses an IPv4 dotted-quad string into a sortable 32-bit unsigned integer.
 /// Returns null for IPv6 or malformed strings.

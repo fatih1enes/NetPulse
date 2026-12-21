@@ -464,4 +464,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calibratedConfidenceLabel => 'Calibrated confidence';
+
+  @override
+  String get themeToggleToLight => 'Switch to light theme';
+
+  @override
+  String get themeToggleToDark => 'Switch to dark theme';
+
+  @override
+  String get devicesQuickFilterAll => 'All';
+
+  @override
+  String get devicesQuickFilterOnline => 'Online';
+
+  @override
+  String get devicesQuickFilterKnown => 'Known (Mine)';
+
+  @override
+  String get devicesQuickFilterUnknown => 'Unknown';
+
+  @override
+  String get devicesQuickFilterStaleOffline => 'Stale / Offline';
+
+  @override
+  String get devicesSortLabel => 'Sort';
+
+  @override
+  String get devicesSortIp => 'IP (numeric)';
+
+  @override
+  String get devicesSortLastSeen => 'Last seen (newest)';
+
+  @override
+  String get devicesSortStatus => 'Status (online first)';
+
+  @override
+  String get devicesPinKnown => 'Known first';
+
+  @override
+  String get devicesMacRandom => 'Random MAC';
+
+  @override
+  String get devicesMacFactory => 'Factory MAC';
+
+  @override
+  String get devicesGatewayBadge => 'Gateway';
+
+  @override
+  String get devicesMarkKnown => 'Mark as known';
+
+  @override
+  String get devicesUnmarkKnown => 'Mark as unknown';
+
+  @override
+  String get devicesRenameTooltip => 'Rename device';
+
+  @override
+  String get devicesRenameDialogTitle => 'Rename Device';
+
+  @override
+  String get devicesLastSeenNow => 'Now';
+
+  @override
+  String devicesLastSeenMinutes(int count) {
+    return '${count}m ago';
+  }
+
+  @override
+  String devicesLastSeenHours(int count) {
+    return '${count}h ago';
+  }
+
+  @override
+  String devicesLastSeenDays(int count) {
+    return '${count}d ago';
+  }
 }

@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
-import 'package:netpulse_app/core/app_preferences.dart';
 import 'package:netpulse_app/core/export_writer.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
@@ -154,8 +153,6 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
-    final prefs = ref.watch(appPreferencesProvider);
-    final prefsCtrl = ref.read(appPreferencesProvider.notifier);
     final caps = state.capabilities;
     final connected = state.connectionState == EngineConnectionState.connected;
 
@@ -179,69 +176,6 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
         const SizedBox(height: 6),
         const SectionGuide(content: kGuideCapabilities),
         const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.settingsAppearanceTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('${l10n.settingsThemeLabel}:'),
-                    ChoiceChip(
-                      label: Text(l10n.themeSystem),
-                      selected: prefs.themeMode == ThemeMode.system,
-                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.system),
-                    ),
-                    ChoiceChip(
-                      label: Text(l10n.themeLight),
-                      selected: prefs.themeMode == ThemeMode.light,
-                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.light),
-                    ),
-                    ChoiceChip(
-                      label: Text(l10n.themeDark),
-                      selected: prefs.themeMode == ThemeMode.dark,
-                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.dark),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('${l10n.settingsLanguageLabel}:'),
-                    ChoiceChip(
-                      label: Text(l10n.langSystem),
-                      selected: prefs.locale == null,
-                      onSelected: (_) => prefsCtrl.setLocale(null),
-                    ),
-                    ChoiceChip(
-                      label: Text(l10n.langTurkish),
-                      selected: prefs.locale?.languageCode == 'tr',
-                      onSelected: (_) => prefsCtrl.setLocale(const Locale('tr')),
-                    ),
-                    ChoiceChip(
-                      label: Text(l10n.langEnglish),
-                      selected: prefs.locale?.languageCode == 'en',
-                      onSelected: (_) => prefsCtrl.setLocale(const Locale('en')),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

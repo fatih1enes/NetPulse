@@ -41,6 +41,14 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(themeMode: mode);
   }
 
+  /// Toggles directly between light and dark based on the currently rendered brightness.
+  void toggleBrightness(Brightness currentBrightness) {
+    final next = currentBrightness == Brightness.dark
+        ? ThemeMode.light
+        : ThemeMode.dark;
+    state = state.copyWith(themeMode: next);
+  }
+
   void setLocale(Locale? locale) {
     if (locale == null) {
       state = state.copyWith(clearLocale: true);

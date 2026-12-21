@@ -952,6 +952,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calibrated confidence'**
   String get calibratedConfidenceLabel;
+
+  /// No description provided for @themeToggleToLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to light theme'**
+  String get themeToggleToLight;
+
+  /// No description provided for @themeToggleToDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to dark theme'**
+  String get themeToggleToDark;
+
+  /// No description provided for @devicesQuickFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get devicesQuickFilterAll;
+
+  /// No description provided for @devicesQuickFilterOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get devicesQuickFilterOnline;
+
+  /// No description provided for @devicesQuickFilterKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Known (Mine)'**
+  String get devicesQuickFilterKnown;
+
+  /// No description provided for @devicesQuickFilterUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get devicesQuickFilterUnknown;
+
+  /// No description provided for @devicesQuickFilterStaleOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Stale / Offline'**
+  String get devicesQuickFilterStaleOffline;
+
+  /// No description provided for @devicesSortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get devicesSortLabel;
+
+  /// No description provided for @devicesSortIp.
+  ///
+  /// In en, this message translates to:
+  /// **'IP (numeric)'**
+  String get devicesSortIp;
+
+  /// No description provided for @devicesSortLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen (newest)'**
+  String get devicesSortLastSeen;
+
+  /// No description provided for @devicesSortStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status (online first)'**
+  String get devicesSortStatus;
+
+  /// No description provided for @devicesPinKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Known first'**
+  String get devicesPinKnown;
+
+  /// No description provided for @devicesMacRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random MAC'**
+  String get devicesMacRandom;
+
+  /// No description provided for @devicesMacFactory.
+  ///
+  /// In en, this message translates to:
+  /// **'Factory MAC'**
+  String get devicesMacFactory;
+
+  /// No description provided for @devicesGatewayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway'**
+  String get devicesGatewayBadge;
+
+  /// No description provided for @devicesMarkKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as known'**
+  String get devicesMarkKnown;
+
+  /// No description provided for @devicesUnmarkKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unknown'**
+  String get devicesUnmarkKnown;
+
+  /// No description provided for @devicesRenameTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename device'**
+  String get devicesRenameTooltip;
+
+  /// No description provided for @devicesRenameDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Device'**
+  String get devicesRenameDialogTitle;
+
+  /// No description provided for @devicesLastSeenNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get devicesLastSeenNow;
+
+  /// No description provided for @devicesLastSeenMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}m ago'**
+  String devicesLastSeenMinutes(int count);
+
+  /// No description provided for @devicesLastSeenHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h ago'**
+  String devicesLastSeenHours(int count);
+
+  /// No description provided for @devicesLastSeenDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d ago'**
+  String devicesLastSeenDays(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -464,4 +464,79 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get calibratedConfidenceLabel => 'Kalibre edilmiş güven';
+
+  @override
+  String get themeToggleToLight => 'Açık temaya geç';
+
+  @override
+  String get themeToggleToDark => 'Koyu temaya geç';
+
+  @override
+  String get devicesQuickFilterAll => 'Tümü';
+
+  @override
+  String get devicesQuickFilterOnline => 'Çevrimiçi';
+
+  @override
+  String get devicesQuickFilterKnown => 'Bilinen (Benim)';
+
+  @override
+  String get devicesQuickFilterUnknown => 'Bilinmeyen';
+
+  @override
+  String get devicesQuickFilterStaleOffline => 'Durgun / Çevrimdışı';
+
+  @override
+  String get devicesSortLabel => 'Sırala';
+
+  @override
+  String get devicesSortIp => 'IP (sayısal)';
+
+  @override
+  String get devicesSortLastSeen => 'Son görülme (en yeni)';
+
+  @override
+  String get devicesSortStatus => 'Durum (çevrimiçi önce)';
+
+  @override
+  String get devicesPinKnown => 'Bilinenler üstte';
+
+  @override
+  String get devicesMacRandom => 'Rastgele MAC';
+
+  @override
+  String get devicesMacFactory => 'Fabrika MAC';
+
+  @override
+  String get devicesGatewayBadge => 'Ağ Geçidi';
+
+  @override
+  String get devicesMarkKnown => 'Bilinen olarak işaretle';
+
+  @override
+  String get devicesUnmarkKnown => 'Bilinmeyen yap';
+
+  @override
+  String get devicesRenameTooltip => 'Yeniden adlandır';
+
+  @override
+  String get devicesRenameDialogTitle => 'Cihazı Yeniden Adlandır';
+
+  @override
+  String get devicesLastSeenNow => 'Şimdi';
+
+  @override
+  String devicesLastSeenMinutes(int count) {
+    return '$count dk önce';
+  }
+
+  @override
+  String devicesLastSeenHours(int count) {
+    return '$count saat önce';
+  }
+
+  @override
+  String devicesLastSeenDays(int count) {
+    return '$count gün önce';
+  }
 }

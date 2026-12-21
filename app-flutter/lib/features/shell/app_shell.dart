@@ -67,41 +67,27 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
-    final prefs = ref.watch(appPreferencesProvider);
     final prefsCtrl = ref.read(appPreferencesProvider.notifier);
     final location = GoRouterState.of(context).uri.path;
     final idx = _selectedIndex(location);
     final scheme = Theme.of(context).colorScheme;
+    final effectiveBrightness = Theme.of(context).brightness;
     final connText = _connLabel(l10n, state.connectionState);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
-          PopupMenuButton<ThemeMode>(
-            tooltip: l10n.themeTooltip,
+          IconButton(
+            tooltip: effectiveBrightness == Brightness.dark
+                ? l10n.themeToggleToLight
+                : l10n.themeToggleToDark,
             icon: Icon(
-              switch (prefs.themeMode) {
-                ThemeMode.light => Icons.light_mode_outlined,
-                ThemeMode.dark => Icons.dark_mode_outlined,
-                ThemeMode.system => Icons.brightness_auto_outlined,
-              },
+              effectiveBrightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
             ),
-            onSelected: prefsCtrl.setThemeMode,
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: ThemeMode.system,
-                child: Text(l10n.themeSystem),
-              ),
-              PopupMenuItem(
-                value: ThemeMode.light,
-                child: Text(l10n.themeLight),
-              ),
-              PopupMenuItem(
-                value: ThemeMode.dark,
-                child: Text(l10n.themeDark),
-              ),
-            ],
+            onPressed: () => prefsCtrl.toggleBrightness(effectiveBrightness),
           ),
           PopupMenuButton<String>(
             tooltip: l10n.languageTooltip,

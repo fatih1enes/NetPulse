@@ -187,5 +187,43 @@
   "yes": "Evet",
   "no": "Hayır",
   "uncalibrated": "Kalibre edilmedi",
-  "calibratedConfidenceLabel": "Kalibre edilmiş güven"
+  "calibratedConfidenceLabel": "Kalibre edilmiş güven",
+  "themeToggleToLight": "Açık temaya geç",
+  "themeToggleToDark": "Koyu temaya geç",
+  "devicesQuickFilterAll": "Tümü",
+  "devicesQuickFilterOnline": "Çevrimiçi",
+  "devicesQuickFilterKnown": "Bilinen (Benim)",
+  "devicesQuickFilterUnknown": "Bilinmeyen",
+  "devicesQuickFilterStaleOffline": "Durgun / Çevrimdışı",
+  "devicesSortLabel": "Sırala",
+  "devicesSortIp": "IP (sayısal)",
+  "devicesSortLastSeen": "Son görülme (en yeni)",
+  "devicesSortStatus": "Durum (çevrimiçi önce)",
+  "devicesPinKnown": "Bilinenler üstte",
+  "devicesMacRandom": "Rastgele MAC",
+  "devicesMacFactory": "Fabrika MAC",
+  "devicesGatewayBadge": "Ağ Geçidi",
+  "devicesMarkKnown": "Bilinen olarak işaretle",
+  "devicesUnmarkKnown": "Bilinmeyen yap",
+  "devicesRenameTooltip": "Yeniden adlandır",
+  "devicesRenameDialogTitle": "Cihazı Yeniden Adlandır",
+  "devicesLastSeenNow": "Şimdi",
+  "devicesLastSeenMinutes": "{count} dk önce",
+  "@devicesLastSeenMinutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "devicesLastSeenHours": "{count} saat önce",
+  "@devicesLastSeenHours": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "devicesLastSeenDays": "{count} gün önce",
+  "@devicesLastSeenDays": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }
