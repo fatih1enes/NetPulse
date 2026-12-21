@@ -4,10 +4,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "app-flutter/**"
+      - "app-flutter/android/**"
       - ".github/workflows/ci-android-gate.yml"
-  schedule:
-    - cron: "0 3 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "app-flutter/android/**"
+      - ".github/workflows/ci-android-gate.yml"
   workflow_dispatch:
 
 permissions:
