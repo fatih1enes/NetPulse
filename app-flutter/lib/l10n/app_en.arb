@@ -1,0 +1,191 @@
+{
+  "@@locale": "en",
+  "appTitle": "NetPulse",
+  "navOverview": "Overview",
+  "navNetworks": "Networks",
+  "navDevices": "Devices",
+  "navEvents": "Events",
+  "navCameraAudit": "Camera",
+  "navDiagnostics": "Diagnostics",
+  "navSettings": "Settings",
+  "connDisconnected": "Disconnected",
+  "connStarting": "Starting",
+  "connConnected": "Connected (Event stream)",
+  "connResyncing": "Resyncing",
+  "connError": "Error",
+  "statusBarEngine": "Local engine: {status}",
+  "@statusBarEngine": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "statusBarEventsCount": "{count} events",
+  "@statusBarEventsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "statusBarResyncCount": "Resync: {count}",
+  "@statusBarResyncCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "themeTooltip": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "languageTooltip": "Language",
+  "langSystem": "System",
+  "langTurkish": "Türkçe",
+  "langEnglish": "English",
+  "overviewTitle": "Overview",
+  "overviewEngineControls": "Engine & Scan Control",
+  "overviewStartEngine": "Start Engine",
+  "overviewRestartEngine": "Restart Engine",
+  "overviewStopEngine": "Stop Engine",
+  "overviewQuickScan": "Start Manual Scan",
+  "overviewAdvancedScan": "Advanced Scan Options",
+  "overviewCancelScan": "Stop Scan",
+  "overviewEngineStarting": "Starting local engine...",
+  "overviewEngineMissingTitle": "Engine binary not found",
+  "overviewHistoricalOnlyBanner": "Showing previously recorded network data (active network has not been scanned yet).",
+  "overviewMetricActiveThisNet": "Active Devices (this network)",
+  "overviewMetricActiveAllNets": "Active Devices (all networks)",
+  "overviewMetricNetworks": "Network Profiles",
+  "overviewMetricEvents": "Events",
+  "overviewMetricCameraFindings": "Camera Findings",
+  "overviewMetricIdentityConfidence": "Identity Confidence",
+  "overviewLastStatus": "Last status: {msg}",
+  "@overviewLastStatus": {
+    "placeholders": {
+      "msg": {"type": "String"}
+    }
+  },
+  "devicesTitle": "Device Inventory",
+  "devicesSearchHint": "Search name, IP, MAC, hostname, or vendor",
+  "devicesShowTombstones": "Show merged records",
+  "devicesFilterActiveNet": "Active network",
+  "devicesFilterAllNets": "All networks",
+  "devicesFilterStatusPrefix": "Status: {value}",
+  "@devicesFilterStatusPrefix": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "devicesFilterTrustPrefix": "Trust: {value}",
+  "@devicesFilterTrustPrefix": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "devicesEmptyNotice": "0 devices found ≠ empty network.\nClient isolation, firewalls, or filters may limit visibility.",
+  "devicesOnActiveNet": "This network",
+  "devicesHistoricalNet": "Past network",
+  "devicesMergedBadge": "Merged",
+  "devicesLaaBadge": "Random / LAA MAC",
+  "devicesExportCsv": "Export CSV",
+  "devicesExportCsvDialogTitle": "Export Device List (CSV)",
+  "devicesExportPrivacyWarning": "Warning: CSV exports contain sensitive local IP and MAC addresses. Review before sharing.",
+  "devicesCopyCsv": "Copy CSV",
+  "devicesSaveCsv": "Save to exports/",
+  "devicesCsvCopied": "CSV copied to clipboard.",
+  "devicesCsvSaved": "CSV saved: {path}",
+  "@devicesCsvSaved": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "deviceDetailTitle": "Device Detail",
+  "deviceDetailNotFound": "Device not found: {id}",
+  "@deviceDetailNotFound": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "deviceDetailBackToInventory": "Back to Inventory",
+  "deviceDetailQuickActions": "Quick Diagnostics",
+  "actionPing": "Ping",
+  "actionPortScan": "Port Scan",
+  "actionTraceroute": "Traceroute",
+  "actionCameraAudit": "Camera Audit",
+  "actionWol": "Wake-on-LAN",
+  "deviceDetailEditTitle": "Edit Device Info",
+  "deviceDetailCustomNameLabel": "Custom name",
+  "deviceDetailTrustLabel": "Trust state:",
+  "deviceDetailMuteAlerts": "Mute alerts",
+  "deviceDetailProxyArp": "Proxy ARP / Extender label",
+  "deviceDetailSave": "Save",
+  "deviceDetailSaving": "Saving...",
+  "deviceDetailSaved": "Device info updated.",
+  "deviceDetailAddresses": "Addresses",
+  "deviceDetailNoAddresses": "No recorded addresses.",
+  "deviceDetailMergeTitle": "Merge Devices",
+  "deviceDetailMergeWarning": "This action is irreversible.",
+  "deviceDetailMergeButton": "Merge into Target",
+  "deviceDetailMergeNoTargets": "No other active devices available to merge.",
+  "networksTitle": "Network Profiles",
+  "networksEmpty": "No saved network profiles. Start a manual scan.",
+  "networksActive": "Active now",
+  "networksPast": "Saved (past network)",
+  "networksConfidenceHigh": "Confidence: high",
+  "networksConfidenceLow": "Confidence: low",
+  "eventsTitle": "Event Center",
+  "eventsEmpty": "No events received yet.",
+  "eventsResyncing": "Resyncing event stream...",
+  "cameraTitle": "Camera & Environment Audit (Layer 1 — LAN)",
+  "cameraRunButton": "Run Camera Audit",
+  "cameraRunning": "Running...",
+  "cameraEmpty": "No Layer-1 (LAN) camera findings.\n0 devices found ≠ empty network.",
+  "cameraActiveLayerSuffix": "{layer} (active)",
+  "@cameraActiveLayerSuffix": {
+    "placeholders": {
+      "layer": {"type": "String"}
+    }
+  },
+  "settingsTitle": "Capabilities & Settings",
+  "settingsAppearanceTitle": "Appearance & Language",
+  "settingsThemeLabel": "Theme",
+  "settingsLanguageLabel": "Language",
+  "settingsGlossaryButton": "Network Glossary",
+  "settingsSafetyTitle": "Mandatory Safety Language",
+  "settingsCapabilitiesTitle": "Platform Capabilities",
+  "settingsNoCapsYet": "Engine capability data has not been loaded yet.",
+  "responsibleUseNotice": "Use only on networks you own or have explicit permission to scan.",
+  "locationPrivacyNote": "NetPulse does not collect or store location coordinates.",
+  "offlineCameraNotice": "Offline / SD-card-only cameras cannot be detected over LAN or radio scanning. No password guessing is performed.",
+  "safetyOpenPort": "Open port ≠ vulnerability",
+  "safetyRtsp": "RTSP response ≠ confirmed camera",
+  "safetyEvilTwin": "SSID/BSSID changed ≠ Evil Twin confirmed",
+  "safetyBleRssi": "High BLE RSSI ≠ guaranteed proximity",
+  "safetyOuiMatch": "OUI match ≠ confirmed model",
+  "safetyNoPing": "No ping reply ≠ device offline",
+  "safetyZeroDevices": "0 devices found ≠ empty network",
+  "statusOnline": "Online",
+  "statusStale": "Stale",
+  "statusOffline": "Offline",
+  "statusUnknown": "Unknown",
+  "trustUnknown": "Unknown",
+  "trustKnown": "Known",
+  "trustIgnored": "Ignored",
+  "rateGentle": "Gentle",
+  "rateBalanced": "Balanced",
+  "rateFastLan": "Fast LAN",
+  "riskLow": "Low",
+  "riskMedium": "Medium",
+  "riskHigh": "High",
+  "catCamera": "Camera / NVR",
+  "catRouter": "Router / Gateway",
+  "catMedia": "Media / TV",
+  "catIot": "IoT Device",
+  "catComputer": "Computer",
+  "catPhone": "Phone / Tablet",
+  "catUnknown": "Unknown",
+  "close": "Close",
+  "cancel": "Cancel",
+  "save": "Save",
+  "yes": "Yes",
+  "no": "No",
+  "uncalibrated": "Not calibrated",
+  "calibratedConfidenceLabel": "Calibrated confidence"
+}

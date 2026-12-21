@@ -1,0 +1,191 @@
+{
+  "@@locale": "tr",
+  "appTitle": "NetPulse",
+  "navOverview": "Genel Bakış",
+  "navNetworks": "Ağlar",
+  "navDevices": "Cihazlar",
+  "navEvents": "Olaylar",
+  "navCameraAudit": "Kamera",
+  "navDiagnostics": "Teşhis",
+  "navSettings": "Ayarlar",
+  "connDisconnected": "Bağlı değil",
+  "connStarting": "Başlatılıyor",
+  "connConnected": "Bağlı (Olay akışı)",
+  "connResyncing": "Yeniden eşitleniyor",
+  "connError": "Hata",
+  "statusBarEngine": "Yerel motor: {status}",
+  "@statusBarEngine": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "statusBarEventsCount": "{count} olay",
+  "@statusBarEventsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "statusBarResyncCount": "Yeniden eşitleme: {count}",
+  "@statusBarResyncCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "themeTooltip": "Tema",
+  "themeSystem": "Sistem",
+  "themeLight": "Açık",
+  "themeDark": "Koyu",
+  "languageTooltip": "Dil",
+  "langSystem": "Sistem",
+  "langTurkish": "Türkçe",
+  "langEnglish": "English",
+  "overviewTitle": "Genel Bakış",
+  "overviewEngineControls": "Motor ve Tarama Kontrolü",
+  "overviewStartEngine": "Motoru Başlat",
+  "overviewRestartEngine": "Motoru Yeniden Başlat",
+  "overviewStopEngine": "Motoru Durdur",
+  "overviewQuickScan": "Manuel Tarama Başlat",
+  "overviewAdvancedScan": "Gelişmiş Tarama Seçenekleri",
+  "overviewCancelScan": "Taramayı Durdur",
+  "overviewEngineStarting": "Yerel motor başlatılıyor...",
+  "overviewEngineMissingTitle": "Motor ikilisi bulunamadı",
+  "overviewHistoricalOnlyBanner": "Önceki kayıtlı ağ verisi gösteriliyor (aktif ağ henüz taranmadı).",
+  "overviewMetricActiveThisNet": "Aktif Cihaz (bu ağ)",
+  "overviewMetricActiveAllNets": "Aktif Cihaz (tüm ağlar)",
+  "overviewMetricNetworks": "Ağ Profili",
+  "overviewMetricEvents": "Olay Sayısı",
+  "overviewMetricCameraFindings": "Kamera Bulgusu",
+  "overviewMetricIdentityConfidence": "Kimlik Güveni",
+  "overviewLastStatus": "Son durum: {msg}",
+  "@overviewLastStatus": {
+    "placeholders": {
+      "msg": {"type": "String"}
+    }
+  },
+  "devicesTitle": "Cihaz Envanteri",
+  "devicesSearchHint": "Ad, IP, MAC, hostname veya üretici ara",
+  "devicesShowTombstones": "Birleştirilmiş kayıtları göster",
+  "devicesFilterActiveNet": "Aktif ağ",
+  "devicesFilterAllNets": "Tüm ağlar",
+  "devicesFilterStatusPrefix": "Durum: {value}",
+  "@devicesFilterStatusPrefix": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "devicesFilterTrustPrefix": "Güven: {value}",
+  "@devicesFilterTrustPrefix": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "devicesEmptyNotice": "0 cihaz bulundu ≠ ağ boş.\nİstemci izolasyonu, güvenlik duvarı veya filtreler görünürlüğü sınırlayabilir.",
+  "devicesOnActiveNet": "Bu ağda",
+  "devicesHistoricalNet": "Geçmiş ağ",
+  "devicesMergedBadge": "Birleştirilmiş",
+  "devicesLaaBadge": "Rastgele / LAA MAC",
+  "devicesExportCsv": "CSV Dışa Aktar",
+  "devicesExportCsvDialogTitle": "Cihaz Listesini Dışa Aktar (CSV)",
+  "devicesExportPrivacyWarning": "Uyarı: CSV dosyaları hassas yerel IP ve MAC adresleri içerir. Paylaşmadan önce kontrol edin.",
+  "devicesCopyCsv": "CSV Kopyala",
+  "devicesSaveCsv": "exports/ altına kaydet",
+  "devicesCsvCopied": "CSV panoya kopyalandı.",
+  "devicesCsvSaved": "CSV kaydedildi: {path}",
+  "@devicesCsvSaved": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "deviceDetailTitle": "Cihaz Detayı",
+  "deviceDetailNotFound": "Cihaz bulunamadı: {id}",
+  "@deviceDetailNotFound": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "deviceDetailBackToInventory": "Envantere Dön",
+  "deviceDetailQuickActions": "Hızlı Teşhis İşlemleri",
+  "actionPing": "Ping",
+  "actionPortScan": "Port Tara",
+  "actionTraceroute": "Traceroute",
+  "actionCameraAudit": "Kamera Denetle",
+  "actionWol": "Wake-on-LAN",
+  "deviceDetailEditTitle": "Cihaz Bilgilerini Düzenle",
+  "deviceDetailCustomNameLabel": "Özel ad",
+  "deviceDetailTrustLabel": "Güven durumu:",
+  "deviceDetailMuteAlerts": "Uyarıları sustur",
+  "deviceDetailProxyArp": "Proxy ARP / Extender etiketi",
+  "deviceDetailSave": "Kaydet",
+  "deviceDetailSaving": "Kaydediliyor...",
+  "deviceDetailSaved": "Cihaz bilgileri güncellendi.",
+  "deviceDetailAddresses": "Adresler",
+  "deviceDetailNoAddresses": "Kayıtlı adres yok.",
+  "deviceDetailMergeTitle": "Cihaz Birleştir",
+  "deviceDetailMergeWarning": "Bu işlem geri alınamaz.",
+  "deviceDetailMergeButton": "Hedefe Birleştir",
+  "deviceDetailMergeNoTargets": "Birleştirilecek başka aktif cihaz yok.",
+  "networksTitle": "Ağ Profilleri",
+  "networksEmpty": "Kayıtlı ağ profili yok. Manuel tarama başlatabilirsiniz.",
+  "networksActive": "Şu an aktif",
+  "networksPast": "Kayıtlı (geçmiş ağ)",
+  "networksConfidenceHigh": "Güven: yüksek",
+  "networksConfidenceLow": "Güven: düşük",
+  "eventsTitle": "Olay Merkezi",
+  "eventsEmpty": "Henüz olay alınmadı.",
+  "eventsResyncing": "Olay akışı yeniden eşitleniyor...",
+  "cameraTitle": "Kamera & Ortam Güvenliği (Katman 1 — LAN)",
+  "cameraRunButton": "Kamera Denetimini Çalıştır",
+  "cameraRunning": "Çalışıyor...",
+  "cameraEmpty": "Katman 1 (LAN) kamera bulgusu yok.\n0 cihaz bulundu ≠ ağ boş.",
+  "cameraActiveLayerSuffix": "{layer} (v1.0 aktif)",
+  "@cameraActiveLayerSuffix": {
+    "placeholders": {
+      "layer": {"type": "String"}
+    }
+  },
+  "settingsTitle": "Kabiliyetler & Ayarlar",
+  "settingsAppearanceTitle": "Görünüm ve Dil",
+  "settingsThemeLabel": "Tema",
+  "settingsLanguageLabel": "Dil",
+  "settingsGlossaryButton": "Ağ Terimleri Sözlüğü",
+  "settingsSafetyTitle": "Zorunlu UI Güvenlik Dili",
+  "settingsCapabilitiesTitle": "Platform Kabiliyetleri",
+  "settingsNoCapsYet": "Motor kabiliyet verisi henüz yüklenmedi.",
+  "responsibleUseNotice": "Yalnızca sahibi olduğunuz veya tarama izniniz bulunan ağlarda kullanın.",
+  "locationPrivacyNote": "Uygulama konum koordinatı toplamaz veya saklamaz.",
+  "offlineCameraNotice": "Ağa bağlı olmayan (çevrimdışı / SD kartlı) kameralar ağ veya radyo taramasıyla tespit edilemez. Parola denemesi yapılmaz.",
+  "safetyOpenPort": "Açık port ≠ güvenlik açığı",
+  "safetyRtsp": "RTSP yanıtı ≠ kamera doğrulandı",
+  "safetyEvilTwin": "SSID/BSSID değişti ≠ Evil Twin doğrulandı",
+  "safetyBleRssi": "BLE RSSI yüksek ≠ cihaz kesin yakında",
+  "safetyOuiMatch": "OUI eşleşti ≠ model tanındı",
+  "safetyNoPing": "Ping yanıtı yok ≠ cihaz kapalı",
+  "safetyZeroDevices": "0 cihaz bulundu ≠ ağ boş",
+  "statusOnline": "Çevrimiçi",
+  "statusStale": "Bayat",
+  "statusOffline": "Çevrimdışı",
+  "statusUnknown": "Bilinmiyor",
+  "trustUnknown": "Bilinmiyor",
+  "trustKnown": "Bilinen",
+  "trustIgnored": "Yoksayıldı",
+  "rateGentle": "Nazik",
+  "rateBalanced": "Dengeli",
+  "rateFastLan": "Hızlı LAN",
+  "riskLow": "Düşük",
+  "riskMedium": "Orta",
+  "riskHigh": "Yüksek",
+  "catCamera": "Kamera / NVR",
+  "catRouter": "Router / Ağ Geçidi",
+  "catMedia": "Medya / TV",
+  "catIot": "IoT Cihazı",
+  "catComputer": "Bilgisayar",
+  "catPhone": "Telefon / Tablet",
+  "catUnknown": "Bilinmiyor",
+  "close": "Kapat",
+  "cancel": "Vazgeç",
+  "save": "Kaydet",
+  "yes": "Evet",
+  "no": "Hayır",
+  "uncalibrated": "Kalibre edilmedi",
+  "calibratedConfidenceLabel": "Kalibre edilmiş güven"
+}
