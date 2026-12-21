@@ -50,6 +50,9 @@ func TestReleaseBinaryHasNoMinGWImports(t *testing.T) {
 	if _, ok := dllSet["kernel32.dll"]; !ok {
 		t.Fatalf("expected positive-control system DLL kernel32.dll in PE imports, got %v", dllSet)
 	}
+	if f.Section(".rsrc") == nil {
+		t.Fatalf("expected embedded Windows version resource (.rsrc section) in release PE %s", exePath)
+	}
 
 	dlls := make([]string, 0, len(dllSet))
 	for dll := range dllSet {

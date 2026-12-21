@@ -1,0 +1,24 @@
+{
+  "RT_VERSION": {
+    "#1": {
+      "0000": {
+        "fixed": {
+          "file_version": "1.0.0.0",
+          "product_version": "1.0.0.0"
+        },
+        "info": {
+          "0409": {
+            "CompanyName": "NetPulse Contributors",
+            "FileDescription": "NetPulse Local Network Engine",
+            "FileVersion": "1.0.0.0",
+            "InternalName": "netpulse-engine",
+            "LegalCopyright": "Copyright (C) 2026 NetPulse Contributors (Apache-2.0)",
+            "OriginalFilename": "netpulse-engine.exe",
+            "ProductName": "NetPulse",
+            "ProductVersion": "1.0.0"
+          }
+        }
+      }
+    }
+  }
+}
