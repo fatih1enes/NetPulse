@@ -864,6 +864,15 @@ func (s *Server) runScanBackground(ctx context.Context, cancel context.CancelFun
 	s.scanMu.Unlock()
 }
 
+type observationEnrichmentPayload struct {
+	Services        []discovery.ServiceInfo  `json:"services,omitempty"`
+	OpenPorts       []discovery.OpenPortInfo `json:"open_ports,omitempty"`
+	MDNSServices    []string                 `json:"mdns_services,omitempty"`
+	SSDPDeclared    string                   `json:"ssdp_declared,omitempty"`
+	ONVIFProbeMatch bool                     `json:"onvif_probe_match,omitempty"`
+	ONVIFScopes     []string                 `json:"onvif_scopes,omitempty"`
+}
+
 func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID string, report discovery.BasicScanReport, now time.Time) (string, error) {
 	subnet := derefStr(report.NetworkIdentity.Subnet)
 	gwIP := derefStr(report.NetworkIdentity.GatewayIP)
@@ -921,18 +930,75 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 			}
 		}
 		outcome, err := reconciliation.ReconcileObservation(ctx, s.store, reconciliation.Observation{
-			NetworkID: netID,
-			IP:        h.IP,
-			Family:    nonEmptyOrDefault(h.Family, "ipv4"),
-			Scope:     nonEmptyOrDefault(h.Scope, "on_link"),
-			MAC:       macStr,
-			MACSource: macSrc,
-			Vendor:    vendor,
+			NetworkID:        netID,
+			IP:               h.IP,
+			Family:           nonEmptyOrDefault(h.Family, "ipv4"),
+			Scope:            nonEmptyOrDefault(h.Scope, "on_link"),
+			MAC:              macStr,
+			MACSource:        macSrc,
+			SSDPUDN:          derefStr(h.SSDPUDN),
+			Hostname:         derefStr(h.Hostname),
+			Vendor:           vendor,
+			MDNSName:         derefStr(h.MDNSName),
+			SSDPFriendlyName: derefStr(h.SSDPFriendlyName),
+			ONVIFModel:       derefStr(h.ONVIFModel),
 		}, now)
 		if err != nil {
 			return "", err
 		}
 		seen[outcome.DeviceID] = true
+
+		openPortNums := make([]int, 0, len(h.OpenPorts))
+		for _, op := range h.OpenPorts {
+			openPortNums = append(openPortNums, op.Port)
+		}
+		inferredCat := discovery.InferDeviceCategory(discovery.CategoryInput{
+			IsGateway:       h.IsGateway,
+			Vendor:          vendor,
+			Hostname:        derefStr(h.Hostname),
+			MDNSName:        derefStr(h.MDNSName),
+			MDNSServices:    h.MDNSServices,
+			SSDPText:        derefStr(h.SSDPDeclaredText),
+			ONVIFProbeMatch: h.ONVIFProbeMatch,
+			ONVIFScopes:     h.ONVIFScopes,
+			OpenPorts:       openPortNums,
+		})
+		if inferredCat != "unknown" {
+			_, _ = s.store.Writer().ExecContext(ctx, `
+				UPDATE devices
+				SET category = ?
+				WHERE device_id = ?
+				  AND (category = 'unknown' OR ? IN ('network_camera', 'router_gateway'))`,
+				inferredCat, outcome.DeviceID, inferredCat,
+			)
+		}
+
+		if len(h.Services) > 0 || len(h.OpenPorts) > 0 || len(h.MDNSServices) > 0 ||
+			derefStr(h.SSDPDeclaredText) != "" || h.ONVIFProbeMatch || len(h.ONVIFScopes) > 0 || h.RTTMs != nil {
+			payload := observationEnrichmentPayload{
+				Services:        h.Services,
+				OpenPorts:       h.OpenPorts,
+				MDNSServices:    h.MDNSServices,
+				SSDPDeclared:    derefStr(h.SSDPDeclaredText),
+				ONVIFProbeMatch: h.ONVIFProbeMatch,
+				ONVIFScopes:     h.ONVIFScopes,
+			}
+			var rawJSON *string
+			if b, jErr := json.Marshal(payload); jErr == nil {
+				str := string(b)
+				rawJSON = &str
+			}
+			var scanRunSQL any
+			if scanID != "" {
+				scanRunSQL = scanID
+			}
+			obsSource := nonEmptyOrDefault(h.Source, "scan_enrichment")
+			_, _ = s.store.Writer().ExecContext(ctx, `
+				INSERT INTO device_observations (device_id, scan_run_id, source, rtt_ms, ttl, raw_json, observed_at)
+				VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+				outcome.DeviceID, scanRunSQL, obsSource, h.RTTMs, rawJSON, now.Format(time.RFC3339Nano),
+			)
+		}
 
 		if outcome.IsNewDevice {
 			vOut := vendor
@@ -1517,7 +1583,88 @@ func loadDevicesWithAddressesTx(ctx context.Context, tx *sql.Tx, query string, a
 			IsPrimary: isPrimary != 0,
 		})
 	}
-	return devices, addrRows.Err()
+	if err := addrRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Hydrate services[], open_ports[], and latest_measurement from the latest observation per device.
+	obsRows, obsErr := tx.QueryContext(ctx, fmt.Sprintf(`
+		SELECT device_id, rtt_ms, ttl, raw_json, observed_at
+		FROM device_observations
+		WHERE device_id IN (%s)
+		ORDER BY observed_at DESC, id DESC`, placeholders), ids...)
+	if obsErr == nil {
+		defer func() { _ = obsRows.Close() }()
+		seenObs := make(map[string]bool, len(ids))
+		for obsRows.Next() {
+			var (
+				devID   string
+				rttNull sql.NullFloat64
+				ttlNull sql.NullInt64
+				rawNull sql.NullString
+				obsStr  string
+			)
+			if err := obsRows.Scan(&devID, &rttNull, &ttlNull, &rawNull, &obsStr); err != nil {
+				break
+			}
+			if seenObs[devID] {
+				continue
+			}
+			seenObs[devID] = true
+			idx, ok := idxByID[devID]
+			if !ok {
+				continue
+			}
+			if rttNull.Valid || ttlNull.Valid {
+				var rttPtr *float32
+				if rttNull.Valid {
+					v := float32(rttNull.Float64)
+					rttPtr = &v
+				}
+				var ttlPtr *int
+				if ttlNull.Valid {
+					v := int(ttlNull.Int64)
+					ttlPtr = &v
+				}
+				measuredAt, _ := time.Parse(time.RFC3339Nano, obsStr)
+				devices[idx].LatestMeasurement = &generated.DeviceMeasurement{
+					RttMs:      rttPtr,
+					Ttl:        ttlPtr,
+					MeasuredAt: measuredAt.UTC(),
+				}
+			}
+			if rawNull.Valid && rawNull.String != "" {
+				var payload observationEnrichmentPayload
+				if json.Unmarshal([]byte(rawNull.String), &payload) == nil {
+					for _, sv := range payload.Services {
+						proto := generated.DiscoveredServiceProtocol(sv.Protocol)
+						if !proto.Valid() || sv.Port < 1 || sv.Port > 65535 {
+							continue
+						}
+						devices[idx].Services = append(devices[idx].Services, generated.DiscoveredService{
+							Protocol:    proto,
+							ServiceType: sv.ServiceType,
+							Port:        sv.Port,
+							Name:        sv.Name,
+						})
+					}
+					for _, op := range payload.OpenPorts {
+						tr := generated.OpenPortTransport(op.Transport)
+						if !tr.Valid() || op.Port < 1 || op.Port > 65535 {
+							continue
+						}
+						devices[idx].OpenPorts = append(devices[idx].OpenPorts, generated.OpenPort{
+							Port:        op.Port,
+							Transport:   tr,
+							ServiceHint: op.ServiceHint,
+							Banner:      op.Banner,
+						})
+					}
+				}
+			}
+		}
+	}
+	return devices, nil
 }
 
 func sanitizeMacSource(s string) string {
