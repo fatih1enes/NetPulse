@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/core/engine_locator.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
 import 'package:netpulse_app/features/router.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
@@ -23,6 +25,7 @@ import 'package:netpulse_app/generated/default_client/models/mac_source.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile_connection_type.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile_identity_confidence.dart';
+import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/trust_state.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
@@ -305,5 +308,127 @@ void main() {
     expect(find.text('Cisco Systems'), findsOneWidget);
     expect(find.text('Apple'), findsOneWidget);
     expect(find.text('Private-address device'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Expanded SectionGuide, Glossary, ScanConfigDialog, DeviceDetail, and error helpers have zero Turkish leaks in EN',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final dev = _mkDev(
+      id: '99999999-9999-4999-8999-999999999901',
+      ip: '192.0.2.10',
+      mac: '00:11:22:33:44:99',
+      vendor: 'Apple',
+    );
+    final state = EngineState(
+      connectionState: EngineConnectionState.connected,
+      devices: [dev],
+      scanNote: 'Tarama tamamlandı; yalnızca ağ geçidi (veya 0 ek cihaz) yanıt verdi. '
+          'Bağlı olduğunuz ağda istemci izolasyonu açık olabilir (ek cihaz yok ≠ ağ boş).',
+    );
+
+    // 1. Overview with scanNote translated + About this section expanded.
+    await tester.pumpWidget(
+      KeyedSubtree(key: const ValueKey('ov-en-full'), child: _wrapRoute('/', state)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About this section'));
+    await tester.pumpAndSettle();
+    _assertNoTurkishLeaks(tester, '/ (guide expanded)');
+
+    // 2. Advanced Scan Options dialog (large subnet + high risk).
+    await tester.tap(find.text('Advanced Scan Options'));
+    await tester.pumpAndSettle();
+    _assertNoTurkishLeaks(tester, 'ScanConfigDialog');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // 3. Capabilities + Network Glossary dialog + Reset dialog.
+    await tester.pumpWidget(
+      KeyedSubtree(key: const ValueKey('cap-en-full'), child: _wrapRoute('/capabilities', state)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About this section'));
+    await tester.pumpAndSettle();
+    _assertNoTurkishLeaks(tester, '/capabilities (guide expanded)');
+    await tester.tap(find.text('Network Glossary'));
+    await tester.pumpAndSettle();
+    _assertNoTurkishLeaks(tester, 'NetworkGlossaryDialog');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    // 4. Device Detail (must NOT leak Turkish heuristic/calibrated text!).
+    await tester.pumpWidget(
+      KeyedSubtree(
+        key: const ValueKey('dev-en-full'),
+        child: _wrapRoute('/devices/${dev.deviceId}', state),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _assertNoTurkishLeaks(tester, '/devices/:id');
+    expect(find.text('Not calibrated'), findsOneWidget);
+
+    // 5. Camera Audit & Diagnostics expanded guides.
+    for (final route in const ['/camera-audit', '/diagnostics', '/events', '/networks', '/devices']) {
+      await tester.pumpWidget(
+        KeyedSubtree(key: ValueKey('guide-$route'), child: _wrapRoute(route, state)),
+      );
+      await tester.pumpAndSettle();
+      final guideBtn = find.text('About this section');
+      if (guideBtn.evaluate().isNotEmpty) {
+        await tester.tap(guideBtn.first);
+        await tester.pumpAndSettle();
+      }
+      _assertNoTurkishLeaks(tester, '$route (guide expanded)');
+    }
+
+    // 6. Error, CIDR, and Go-message localization helpers.
+    final enMsgs = <String>[
+      formatUserFriendlyEngineError(
+        const ScanApprovalRequiredException('raw'),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const ScanHighRiskConfirmationRequiredException('raw'),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const ExternalTargetApprovalRequiredException('raw'),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const ScanInvalidCidrException('raw'),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const ScanCancelledException(),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const PurgeNotConfirmedException(),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const WolBroadcastRejectedException('raw'),
+        english: true,
+      ),
+      formatUserFriendlyEngineError(
+        const EngineCursorGapException('raw'),
+        english: true,
+      ),
+      localizeEngineMessage('Port 554 açık', english: true),
+      localizeEngineMessage('1/4: zaman aşımı', english: true),
+      localizeEngineMessage('1.1.1.1 yanıtladı (12.3 ms)', english: true),
+      localizeEngineMessage('example.com doğrulanıyor (DO=1)', english: true),
+      inspectCustomIpv4Cidr('127.0.0.0/8', null, english: true).errorText ?? '',
+      inspectCustomIpv4Cidr('::/64', null, english: true).errorText ?? '',
+      estimateDurationText(254, ScanRateProfile.gentle, english: true),
+    ];
+    for (final m in enMsgs) {
+      expect(_kTrChars.hasMatch(m), isFalse, reason: 'Helper leaked TR in EN: "$m"');
+    }
   });
 }

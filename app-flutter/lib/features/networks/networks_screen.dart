@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile_identity_confidence.dart';
@@ -69,12 +70,19 @@ class NetworksScreen extends ConsumerWidget {
           );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gateway baseline güncellendi: $targetMac')),
+        SnackBar(content: Text(l10n.networksBaselineUpdated(targetMac))),
       );
     } catch (err) {
       if (!context.mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Baseline onay hatası: $err')),
+        SnackBar(
+          content: Text(
+            l10n.networksBaselineError(
+              formatUserFriendlyEngineError(err, english: isEn),
+            ),
+          ),
+        ),
       );
     }
   }
@@ -128,8 +136,11 @@ class NetworksScreen extends ConsumerWidget {
       );
     } catch (err) {
       if (!context.mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$err')),
+        SnackBar(
+          content: Text(formatUserFriendlyEngineError(err, english: isEn)),
+        ),
       );
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/devices/device_utils.dart';
@@ -63,8 +64,9 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       );
     } catch (err) {
       if (!mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$err')),
+        SnackBar(content: Text(formatUserFriendlyEngineError(err, english: isEn))),
       );
     } finally {
       if (mounted) {
@@ -108,8 +110,9 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       context.go('/devices/${surviving.deviceId}');
     } catch (err) {
       if (!mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$err')),
+        SnackBar(content: Text(formatUserFriendlyEngineError(err, english: isEn))),
       );
     } finally {
       if (mounted) {
@@ -162,8 +165,9 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       context.go('/devices');
     } catch (err) {
       if (!mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$err')),
+        SnackBar(content: Text(formatUserFriendlyEngineError(err, english: isEn))),
       );
     }
   }
@@ -334,15 +338,17 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                   value: device.classification.ruleVersion,
                 ),
                 InfoRow(
-                  label: 'Heuristic score',
+                  label: l10n.cameraHeuristicScoreLabel,
                   value: formatHeuristicScore(
                     device.classification.heuristicScore,
+                    l10n: l10n,
                   ),
                 ),
                 InfoRow(
                   label: l10n.calibratedConfidenceLabel,
                   value: formatCalibratedConfidence(
                     device.classification.calibratedConfidence,
+                    l10n: l10n,
                   ),
                 ),
               ],

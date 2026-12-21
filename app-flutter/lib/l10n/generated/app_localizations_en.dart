@@ -1190,4 +1190,206 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDeletedExports => 'Deleted exports';
+
+  @override
+  String settingsExportError(String msg) {
+    return 'Export error: $msg';
+  }
+
+  @override
+  String settingsSaveError(String msg) {
+    return 'File save error: $msg';
+  }
+
+  @override
+  String settingsPurgeError(String msg) {
+    return 'Cleanup error: $msg';
+  }
+
+  @override
+  String settingsExportPreview(int count) {
+    return 'Export preview ($count characters):';
+  }
+
+  @override
+  String get settingsDeletedRandomDevices => 'Deleted random-MAC devices';
+
+  @override
+  String get settingsDeletedAddresses => 'Deleted addresses';
+
+  @override
+  String get settingsRetainedBackups => 'Retained backups';
+
+  @override
+  String get settingsRetentionNote => 'Retention note';
+
+  @override
+  String get settingsNoneValue => 'None';
+
+  @override
+  String settingsPurgeBody(int days) {
+    return 'This action does not wipe the entire database; it only removes expired records:\n• Events, device observations, scan runs, and camera findings older than $days days\n• Unreferenced unknown random-MAC devices older than 7 days\n\nRecent records, known/ignored devices, network profiles, and active merge tombstones are kept. Backup .db files are not deleted by this button.';
+  }
+
+  @override
+  String settingsPurgePreviewBlock(
+    int events,
+    int obs,
+    int scans,
+    int camera,
+    int random,
+  ) {
+    return '\n\nEstimated records to remove:\n• Events: $events\n• Device observations: $obs\n• Scan runs: $scans\n• Camera findings: $camera\n• Unknown random-MAC devices: $random';
+  }
+
+  @override
+  String get overviewEngineNotFoundFallback =>
+      'netpulse-engine.exe was not found.';
+
+  @override
+  String overviewSearchedPaths(String paths) {
+    return 'Searched paths: $paths';
+  }
+
+  @override
+  String overviewProgressLine(
+    int blocksDone,
+    int blocksTotal,
+    int hostsDone,
+    int hostsTotal,
+    int found,
+    String rate,
+    String elapsed,
+  ) {
+    return 'Block: $blocksDone/$blocksTotal · Processed: $hostsDone/$hostsTotal · Found: $found · $rate · Time: $elapsed';
+  }
+
+  @override
+  String networksBaselineUpdated(String mac) {
+    return 'Gateway baseline updated: $mac';
+  }
+
+  @override
+  String networksBaselineError(String msg) {
+    return 'Baseline approval error: $msg';
+  }
+
+  @override
+  String get diagnosticsControlPlaneNoteBody =>
+      'Control-plane ICMP rate limiting may delay or drop intermediate hop replies.';
+
+  @override
+  String get scanDialogTitle => 'Advanced Scan Options';
+
+  @override
+  String scanDialogDetectedSubnet(String subnet, int bits) {
+    return 'Detected subnet: $subnet (/$bits)';
+  }
+
+  @override
+  String get scanDialogNoSubnet =>
+      'Active subnet has not been detected yet; the default safe profile is recommended.';
+
+  @override
+  String get scanDialogModeHeading => 'Scan Mode';
+
+  @override
+  String get scanDialogModePassiveTitle => 'Passive Discovery (passive_only)';
+
+  @override
+  String get scanDialogModePassiveDesc =>
+      'Neighbor table and local announcements only; no active IP sweep.';
+
+  @override
+  String get scanDialogModeOwn24Title => 'My /24 Block (own_24)';
+
+  @override
+  String get scanDialogModeOwn24Desc =>
+      'Scans only ~254 IPs in your current /24 block.';
+
+  @override
+  String get scanDialogModeSampleTitle => 'Light Sampling (sample)';
+
+  @override
+  String get scanDialogModeSampleDesc =>
+      'Passive entries + rate-limited up to 16 neighbor targets.';
+
+  @override
+  String get scanDialogModeFullTitle => 'Staged Full Subnet (full)';
+
+  @override
+  String get scanDialogModeFullDesc =>
+      'Passive → own /24 → remaining /24 blocks sequentially.';
+
+  @override
+  String get scanDialogModeCustomTitle => 'Custom IPv4 CIDR (custom_cidr)';
+
+  @override
+  String get scanDialogModeCustomDesc =>
+      'Scans your specified IPv4 range (/16–/32) in staged /24 blocks.';
+
+  @override
+  String scanDialogModeSubtitle(String desc, int hosts, String duration) {
+    return '$desc (~$hosts hosts · est. $duration)';
+  }
+
+  @override
+  String get scanDialogCustomCidrLabel =>
+      'Custom IPv4 CIDR range (e.g. 192.168.10.0/24)';
+
+  @override
+  String scanDialogCustomCidrHelper(int hosts, String scope) {
+    return 'Estimated hosts: $hosts · $scope';
+  }
+
+  @override
+  String get scanDialogScopeExternal => 'External / off-link range';
+
+  @override
+  String get scanDialogScopePrivate => 'Private local range';
+
+  @override
+  String get scanDialogAllowExternalTitle =>
+      'Allow external / off-link target (explicit_external_target)';
+
+  @override
+  String get scanDialogAllowExternalSub =>
+      'Disabled by default. Enable only for ranges you are explicitly authorized to scan.';
+
+  @override
+  String get scanDialogRateHeading => 'Rate / Network Load Profile';
+
+  @override
+  String get scanDialogRateGentleDesc =>
+      'Gentle profile: recommended low-load setting for corporate, campus, hotel, and sensitive networks.';
+
+  @override
+  String get scanDialogRateBalancedDesc =>
+      'Balanced profile: medium speed for home and small office networks.';
+
+  @override
+  String get scanDialogRateFastDesc =>
+      'Fast LAN profile: use only on your own network; requires extra confirmation.';
+
+  @override
+  String get scanDialogHighRiskTitle => 'High Load / Large Network Warning';
+
+  @override
+  String get scanDialogHighRiskBody =>
+      'This choice may trigger switch/NAC/IDS security alerts, temporarily throttle your connection, and take longer. If client isolation is enabled, only the gateway or allowed servers will reply. You can stop anytime with \"Stop Scan\".';
+
+  @override
+  String get scanDialogHighRiskAccept =>
+      'I accept the high load, estimated duration, and potential NAC/IDS risk.';
+
+  @override
+  String get scanDialogLargeAuthTitle =>
+      'I have authorization/permission to scan this network.';
+
+  @override
+  String get scanDialogLargeAuthSub =>
+      'Explicit approval is required for subnets larger than /24.';
+
+  @override
+  String get scanDialogStartButton => 'Start Scan';
 }

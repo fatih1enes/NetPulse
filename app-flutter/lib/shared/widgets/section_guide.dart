@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
+import 'package:netpulse_app/shared/content/network_glossary_en.dart';
 
 /// Structured term-definition entry shared between SectionGuide and the full glossary.
 class GlossaryTerm {
@@ -54,7 +55,7 @@ class _SectionGuideState extends State<SectionGuide> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final c = widget.content;
+    final c = localizedSectionGuide(widget.content, l10n);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

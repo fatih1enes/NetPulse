@@ -553,5 +553,186 @@
   "settingsDeletedCameraFindings": "Silinen kamera bulguları",
   "settingsDeletedNetworks": "Silinen ağlar",
   "settingsDeletedBackups": "Silinen yedekler",
-  "settingsDeletedExports": "Silinen dışa aktarımlar"
+  "settingsDeletedExports": "Silinen dışa aktarımlar",
+  "settingsExportError": "Dışa aktarma hatası: {msg}",
+  "@settingsExportError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSaveError": "Dosya kaydetme hatası: {msg}",
+  "@settingsSaveError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsPurgeError": "Temizleme hatası: {msg}",
+  "@settingsPurgeError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportPreview": "Dışa aktarma önizlemesi ({count} karakter):",
+  "@settingsExportPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDeletedRandomDevices": "Silinen rastgele MAC cihazları",
+  "settingsDeletedAddresses": "Silinen adresler",
+  "settingsRetainedBackups": "Korunan yedekler",
+  "settingsRetentionNote": "Koruma notu",
+  "settingsNoneValue": "Yok",
+  "settingsPurgeBody": "Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• {days} günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).",
+  "@settingsPurgeBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPurgePreviewBlock": "\n\nTahmini silinecek kayıt sayıları:\n• Olaylar: {events}\n• Cihaz gözlemleri: {obs}\n• Tarama kayıtları: {scans}\n• Kamera bulguları: {camera}\n• Bilinmeyen rastgele MAC cihazları: {random}",
+  "@settingsPurgePreviewBlock": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "obs": {
+        "type": "int"
+      },
+      "scans": {
+        "type": "int"
+      },
+      "camera": {
+        "type": "int"
+      },
+      "random": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewEngineNotFoundFallback": "netpulse-engine.exe bulunamadı.",
+  "overviewSearchedPaths": "Aranan yollar: {paths}",
+  "@overviewSearchedPaths": {
+    "placeholders": {
+      "paths": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewProgressLine": "Blok: {blocksDone}/{blocksTotal} · İşlenen: {hostsDone}/{hostsTotal} · Bulunan: {found} · {rate} · Süre: {elapsed}",
+  "@overviewProgressLine": {
+    "placeholders": {
+      "blocksDone": {
+        "type": "int"
+      },
+      "blocksTotal": {
+        "type": "int"
+      },
+      "hostsDone": {
+        "type": "int"
+      },
+      "hostsTotal": {
+        "type": "int"
+      },
+      "found": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "networksBaselineUpdated": "Gateway baseline güncellendi: {mac}",
+  "@networksBaselineUpdated": {
+    "placeholders": {
+      "mac": {
+        "type": "String"
+      }
+    }
+  },
+  "networksBaselineError": "Baseline onay hatası: {msg}",
+  "@networksBaselineError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsControlPlaneNoteBody": "Kontrol düzlemi ICMP hız sınırlaması ara hop yanıtlarını geciktirebilir veya düşürebilir.",
+  "scanDialogTitle": "Gelişmiş Tarama Seçenekleri",
+  "scanDialogDetectedSubnet": "Algılanan alt ağ: {subnet} (/ {bits})",
+  "@scanDialogDetectedSubnet": {
+    "placeholders": {
+      "subnet": {
+        "type": "String"
+      },
+      "bits": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDialogNoSubnet": "Aktif alt ağ bilgisi henüz alınmadı; varsayılan güvenli profil önerilir.",
+  "scanDialogModeHeading": "Tarama Modu",
+  "scanDialogModePassiveTitle": "Pasif Keşif (passive_only)",
+  "scanDialogModePassiveDesc": "Yalnızca komşu tablosu ve yerel duyurular; aktif IP süpürme yok.",
+  "scanDialogModeOwn24Title": "Kendi /24 Bloğum (own_24)",
+  "scanDialogModeOwn24Desc": "Yalnızca bulunduğunuz /24 bloğundaki ~254 IP taranır.",
+  "scanDialogModeSampleTitle": "Hafif Örnekleme (sample)",
+  "scanDialogModeSampleDesc": "Pasif kayıtlar + oran-limitli en fazla 16 komşu hedef.",
+  "scanDialogModeFullTitle": "Kademeli Tam Alt Ağ (full)",
+  "scanDialogModeFullDesc": "Önce pasif → kendi /24 → kalan /24 blokları sıralı taranır.",
+  "scanDialogModeCustomTitle": "Özel IPv4 CIDR (custom_cidr)",
+  "scanDialogModeCustomDesc": "Belirttiğiniz IPv4 aralığı (/16–/32) kademeli /24 bloklarla taranır.",
+  "scanDialogModeSubtitle": "{desc} (~{hosts} host · tahmini {duration})",
+  "@scanDialogModeSubtitle": {
+    "placeholders": {
+      "desc": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "scanDialogCustomCidrLabel": "Özel IPv4 CIDR aralığı (ör. 192.168.10.0/24)",
+  "scanDialogCustomCidrHelper": "Tahmini host: {hosts} · {scope}",
+  "@scanDialogCustomCidrHelper": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      },
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "scanDialogScopeExternal": "Dış / yerel-dışı aralık",
+  "scanDialogScopePrivate": "Yerel özel aralık",
+  "scanDialogAllowExternalTitle": "Dış / yerel-dışı hedefe izin ver (explicit_external_target)",
+  "scanDialogAllowExternalSub": "Varsayılan kapalıdır. Yalnızca açık yetkiniz olan ağ bloklarında açın.",
+  "scanDialogRateHeading": "Hız / Ağ Yükü Profili",
+  "scanDialogRateGentleDesc": "Nazik profil: kurumsal, kampüs, otel ve hassas ağlar için önerilen düşük yük ayarı.",
+  "scanDialogRateBalancedDesc": "Dengeli profil: ev ve küçük ofis ağları için orta hız.",
+  "scanDialogRateFastDesc": "Hızlı profil: yalnızca kendi ağınızda kullanın; ek onay gerektirir.",
+  "scanDialogHighRiskTitle": "Yüksek Yük / Geniş Ağ Uyarısı",
+  "scanDialogHighRiskBody": "Bu seçim switch/NAC/IDS güvenlik alarmlarını tetikleyebilir, bağlantınızı geçici olarak kısıtlayabilir ve uzun sürebilir. İstemci izolasyonu aktifse yalnızca ağ geçidi veya izinli sunucular yanıt verir. İstediğiniz an \"Taramayı Durdur\" düğmesiyle kesebilirsiniz.",
+  "scanDialogHighRiskAccept": "Yüksek yük, tahmini süre ve olası NAC/IDS riskini kabul ediyorum.",
+  "scanDialogLargeAuthTitle": "Bu ağda tarama yetkim/iznim var.",
+  "scanDialogLargeAuthSub": "/24 üstü ağlarda bu açık onay zorunludur.",
+  "scanDialogStartButton": "Taramayı Başlat"
 }

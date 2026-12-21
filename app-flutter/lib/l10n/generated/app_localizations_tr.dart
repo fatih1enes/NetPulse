@@ -1188,4 +1188,205 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsDeletedExports => 'Silinen dışa aktarımlar';
+
+  @override
+  String settingsExportError(String msg) {
+    return 'Dışa aktarma hatası: $msg';
+  }
+
+  @override
+  String settingsSaveError(String msg) {
+    return 'Dosya kaydetme hatası: $msg';
+  }
+
+  @override
+  String settingsPurgeError(String msg) {
+    return 'Temizleme hatası: $msg';
+  }
+
+  @override
+  String settingsExportPreview(int count) {
+    return 'Dışa aktarma önizlemesi ($count karakter):';
+  }
+
+  @override
+  String get settingsDeletedRandomDevices => 'Silinen rastgele MAC cihazları';
+
+  @override
+  String get settingsDeletedAddresses => 'Silinen adresler';
+
+  @override
+  String get settingsRetainedBackups => 'Korunan yedekler';
+
+  @override
+  String get settingsRetentionNote => 'Koruma notu';
+
+  @override
+  String get settingsNoneValue => 'Yok';
+
+  @override
+  String settingsPurgeBody(int days) {
+    return 'Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• $days günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).';
+  }
+
+  @override
+  String settingsPurgePreviewBlock(
+    int events,
+    int obs,
+    int scans,
+    int camera,
+    int random,
+  ) {
+    return '\n\nTahmini silinecek kayıt sayıları:\n• Olaylar: $events\n• Cihaz gözlemleri: $obs\n• Tarama kayıtları: $scans\n• Kamera bulguları: $camera\n• Bilinmeyen rastgele MAC cihazları: $random';
+  }
+
+  @override
+  String get overviewEngineNotFoundFallback =>
+      'netpulse-engine.exe bulunamadı.';
+
+  @override
+  String overviewSearchedPaths(String paths) {
+    return 'Aranan yollar: $paths';
+  }
+
+  @override
+  String overviewProgressLine(
+    int blocksDone,
+    int blocksTotal,
+    int hostsDone,
+    int hostsTotal,
+    int found,
+    String rate,
+    String elapsed,
+  ) {
+    return 'Blok: $blocksDone/$blocksTotal · İşlenen: $hostsDone/$hostsTotal · Bulunan: $found · $rate · Süre: $elapsed';
+  }
+
+  @override
+  String networksBaselineUpdated(String mac) {
+    return 'Gateway baseline güncellendi: $mac';
+  }
+
+  @override
+  String networksBaselineError(String msg) {
+    return 'Baseline onay hatası: $msg';
+  }
+
+  @override
+  String get diagnosticsControlPlaneNoteBody =>
+      'Kontrol düzlemi ICMP hız sınırlaması ara hop yanıtlarını geciktirebilir veya düşürebilir.';
+
+  @override
+  String get scanDialogTitle => 'Gelişmiş Tarama Seçenekleri';
+
+  @override
+  String scanDialogDetectedSubnet(String subnet, int bits) {
+    return 'Algılanan alt ağ: $subnet (/ $bits)';
+  }
+
+  @override
+  String get scanDialogNoSubnet =>
+      'Aktif alt ağ bilgisi henüz alınmadı; varsayılan güvenli profil önerilir.';
+
+  @override
+  String get scanDialogModeHeading => 'Tarama Modu';
+
+  @override
+  String get scanDialogModePassiveTitle => 'Pasif Keşif (passive_only)';
+
+  @override
+  String get scanDialogModePassiveDesc =>
+      'Yalnızca komşu tablosu ve yerel duyurular; aktif IP süpürme yok.';
+
+  @override
+  String get scanDialogModeOwn24Title => 'Kendi /24 Bloğum (own_24)';
+
+  @override
+  String get scanDialogModeOwn24Desc =>
+      'Yalnızca bulunduğunuz /24 bloğundaki ~254 IP taranır.';
+
+  @override
+  String get scanDialogModeSampleTitle => 'Hafif Örnekleme (sample)';
+
+  @override
+  String get scanDialogModeSampleDesc =>
+      'Pasif kayıtlar + oran-limitli en fazla 16 komşu hedef.';
+
+  @override
+  String get scanDialogModeFullTitle => 'Kademeli Tam Alt Ağ (full)';
+
+  @override
+  String get scanDialogModeFullDesc =>
+      'Önce pasif → kendi /24 → kalan /24 blokları sıralı taranır.';
+
+  @override
+  String get scanDialogModeCustomTitle => 'Özel IPv4 CIDR (custom_cidr)';
+
+  @override
+  String get scanDialogModeCustomDesc =>
+      'Belirttiğiniz IPv4 aralığı (/16–/32) kademeli /24 bloklarla taranır.';
+
+  @override
+  String scanDialogModeSubtitle(String desc, int hosts, String duration) {
+    return '$desc (~$hosts host · tahmini $duration)';
+  }
+
+  @override
+  String get scanDialogCustomCidrLabel =>
+      'Özel IPv4 CIDR aralığı (ör. 192.168.10.0/24)';
+
+  @override
+  String scanDialogCustomCidrHelper(int hosts, String scope) {
+    return 'Tahmini host: $hosts · $scope';
+  }
+
+  @override
+  String get scanDialogScopeExternal => 'Dış / yerel-dışı aralık';
+
+  @override
+  String get scanDialogScopePrivate => 'Yerel özel aralık';
+
+  @override
+  String get scanDialogAllowExternalTitle =>
+      'Dış / yerel-dışı hedefe izin ver (explicit_external_target)';
+
+  @override
+  String get scanDialogAllowExternalSub =>
+      'Varsayılan kapalıdır. Yalnızca açık yetkiniz olan ağ bloklarında açın.';
+
+  @override
+  String get scanDialogRateHeading => 'Hız / Ağ Yükü Profili';
+
+  @override
+  String get scanDialogRateGentleDesc =>
+      'Nazik profil: kurumsal, kampüs, otel ve hassas ağlar için önerilen düşük yük ayarı.';
+
+  @override
+  String get scanDialogRateBalancedDesc =>
+      'Dengeli profil: ev ve küçük ofis ağları için orta hız.';
+
+  @override
+  String get scanDialogRateFastDesc =>
+      'Hızlı profil: yalnızca kendi ağınızda kullanın; ek onay gerektirir.';
+
+  @override
+  String get scanDialogHighRiskTitle => 'Yüksek Yük / Geniş Ağ Uyarısı';
+
+  @override
+  String get scanDialogHighRiskBody =>
+      'Bu seçim switch/NAC/IDS güvenlik alarmlarını tetikleyebilir, bağlantınızı geçici olarak kısıtlayabilir ve uzun sürebilir. İstemci izolasyonu aktifse yalnızca ağ geçidi veya izinli sunucular yanıt verir. İstediğiniz an \"Taramayı Durdur\" düğmesiyle kesebilirsiniz.';
+
+  @override
+  String get scanDialogHighRiskAccept =>
+      'Yüksek yük, tahmini süre ve olası NAC/IDS riskini kabul ediyorum.';
+
+  @override
+  String get scanDialogLargeAuthTitle => 'Bu ağda tarama yetkim/iznim var.';
+
+  @override
+  String get scanDialogLargeAuthSub =>
+      '/24 üstü ağlarda bu açık onay zorunludur.';
+
+  @override
+  String get scanDialogStartButton => 'Taramayı Başlat';
 }

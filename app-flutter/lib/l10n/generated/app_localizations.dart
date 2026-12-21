@@ -2265,6 +2265,308 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted exports'**
   String get settingsDeletedExports;
+
+  /// No description provided for @settingsExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Export error: {msg}'**
+  String settingsExportError(String msg);
+
+  /// No description provided for @settingsSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'File save error: {msg}'**
+  String settingsSaveError(String msg);
+
+  /// No description provided for @settingsPurgeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleanup error: {msg}'**
+  String settingsPurgeError(String msg);
+
+  /// No description provided for @settingsExportPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Export preview ({count} characters):'**
+  String settingsExportPreview(int count);
+
+  /// No description provided for @settingsDeletedRandomDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted random-MAC devices'**
+  String get settingsDeletedRandomDevices;
+
+  /// No description provided for @settingsDeletedAddresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted addresses'**
+  String get settingsDeletedAddresses;
+
+  /// No description provided for @settingsRetainedBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Retained backups'**
+  String get settingsRetainedBackups;
+
+  /// No description provided for @settingsRetentionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention note'**
+  String get settingsRetentionNote;
+
+  /// No description provided for @settingsNoneValue.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get settingsNoneValue;
+
+  /// No description provided for @settingsPurgeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This action does not wipe the entire database; it only removes expired records:\n• Events, device observations, scan runs, and camera findings older than {days} days\n• Unreferenced unknown random-MAC devices older than 7 days\n\nRecent records, known/ignored devices, network profiles, and active merge tombstones are kept. Backup .db files are not deleted by this button.'**
+  String settingsPurgeBody(int days);
+
+  /// No description provided for @settingsPurgePreviewBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'\n\nEstimated records to remove:\n• Events: {events}\n• Device observations: {obs}\n• Scan runs: {scans}\n• Camera findings: {camera}\n• Unknown random-MAC devices: {random}'**
+  String settingsPurgePreviewBlock(
+    int events,
+    int obs,
+    int scans,
+    int camera,
+    int random,
+  );
+
+  /// No description provided for @overviewEngineNotFoundFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'netpulse-engine.exe was not found.'**
+  String get overviewEngineNotFoundFallback;
+
+  /// No description provided for @overviewSearchedPaths.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched paths: {paths}'**
+  String overviewSearchedPaths(String paths);
+
+  /// No description provided for @overviewProgressLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Block: {blocksDone}/{blocksTotal} · Processed: {hostsDone}/{hostsTotal} · Found: {found} · {rate} · Time: {elapsed}'**
+  String overviewProgressLine(
+    int blocksDone,
+    int blocksTotal,
+    int hostsDone,
+    int hostsTotal,
+    int found,
+    String rate,
+    String elapsed,
+  );
+
+  /// No description provided for @networksBaselineUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway baseline updated: {mac}'**
+  String networksBaselineUpdated(String mac);
+
+  /// No description provided for @networksBaselineError.
+  ///
+  /// In en, this message translates to:
+  /// **'Baseline approval error: {msg}'**
+  String networksBaselineError(String msg);
+
+  /// No description provided for @diagnosticsControlPlaneNoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Control-plane ICMP rate limiting may delay or drop intermediate hop replies.'**
+  String get diagnosticsControlPlaneNoteBody;
+
+  /// No description provided for @scanDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced Scan Options'**
+  String get scanDialogTitle;
+
+  /// No description provided for @scanDialogDetectedSubnet.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected subnet: {subnet} (/{bits})'**
+  String scanDialogDetectedSubnet(String subnet, int bits);
+
+  /// No description provided for @scanDialogNoSubnet.
+  ///
+  /// In en, this message translates to:
+  /// **'Active subnet has not been detected yet; the default safe profile is recommended.'**
+  String get scanDialogNoSubnet;
+
+  /// No description provided for @scanDialogModeHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Mode'**
+  String get scanDialogModeHeading;
+
+  /// No description provided for @scanDialogModePassiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passive Discovery (passive_only)'**
+  String get scanDialogModePassiveTitle;
+
+  /// No description provided for @scanDialogModePassiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Neighbor table and local announcements only; no active IP sweep.'**
+  String get scanDialogModePassiveDesc;
+
+  /// No description provided for @scanDialogModeOwn24Title.
+  ///
+  /// In en, this message translates to:
+  /// **'My /24 Block (own_24)'**
+  String get scanDialogModeOwn24Title;
+
+  /// No description provided for @scanDialogModeOwn24Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scans only ~254 IPs in your current /24 block.'**
+  String get scanDialogModeOwn24Desc;
+
+  /// No description provided for @scanDialogModeSampleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Sampling (sample)'**
+  String get scanDialogModeSampleTitle;
+
+  /// No description provided for @scanDialogModeSampleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Passive entries + rate-limited up to 16 neighbor targets.'**
+  String get scanDialogModeSampleDesc;
+
+  /// No description provided for @scanDialogModeFullTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged Full Subnet (full)'**
+  String get scanDialogModeFullTitle;
+
+  /// No description provided for @scanDialogModeFullDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Passive → own /24 → remaining /24 blocks sequentially.'**
+  String get scanDialogModeFullDesc;
+
+  /// No description provided for @scanDialogModeCustomTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom IPv4 CIDR (custom_cidr)'**
+  String get scanDialogModeCustomTitle;
+
+  /// No description provided for @scanDialogModeCustomDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scans your specified IPv4 range (/16–/32) in staged /24 blocks.'**
+  String get scanDialogModeCustomDesc;
+
+  /// No description provided for @scanDialogModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{desc} (~{hosts} hosts · est. {duration})'**
+  String scanDialogModeSubtitle(String desc, int hosts, String duration);
+
+  /// No description provided for @scanDialogCustomCidrLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom IPv4 CIDR range (e.g. 192.168.10.0/24)'**
+  String get scanDialogCustomCidrLabel;
+
+  /// No description provided for @scanDialogCustomCidrHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated hosts: {hosts} · {scope}'**
+  String scanDialogCustomCidrHelper(int hosts, String scope);
+
+  /// No description provided for @scanDialogScopeExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'External / off-link range'**
+  String get scanDialogScopeExternal;
+
+  /// No description provided for @scanDialogScopePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private local range'**
+  String get scanDialogScopePrivate;
+
+  /// No description provided for @scanDialogAllowExternalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow external / off-link target (explicit_external_target)'**
+  String get scanDialogAllowExternalTitle;
+
+  /// No description provided for @scanDialogAllowExternalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled by default. Enable only for ranges you are explicitly authorized to scan.'**
+  String get scanDialogAllowExternalSub;
+
+  /// No description provided for @scanDialogRateHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate / Network Load Profile'**
+  String get scanDialogRateHeading;
+
+  /// No description provided for @scanDialogRateGentleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Gentle profile: recommended low-load setting for corporate, campus, hotel, and sensitive networks.'**
+  String get scanDialogRateGentleDesc;
+
+  /// No description provided for @scanDialogRateBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced profile: medium speed for home and small office networks.'**
+  String get scanDialogRateBalancedDesc;
+
+  /// No description provided for @scanDialogRateFastDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast LAN profile: use only on your own network; requires extra confirmation.'**
+  String get scanDialogRateFastDesc;
+
+  /// No description provided for @scanDialogHighRiskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'High Load / Large Network Warning'**
+  String get scanDialogHighRiskTitle;
+
+  /// No description provided for @scanDialogHighRiskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This choice may trigger switch/NAC/IDS security alerts, temporarily throttle your connection, and take longer. If client isolation is enabled, only the gateway or allowed servers will reply. You can stop anytime with \"Stop Scan\".'**
+  String get scanDialogHighRiskBody;
+
+  /// No description provided for @scanDialogHighRiskAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'I accept the high load, estimated duration, and potential NAC/IDS risk.'**
+  String get scanDialogHighRiskAccept;
+
+  /// No description provided for @scanDialogLargeAuthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I have authorization/permission to scan this network.'**
+  String get scanDialogLargeAuthTitle;
+
+  /// No description provided for @scanDialogLargeAuthSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Explicit approval is required for subnets larger than /24.'**
+  String get scanDialogLargeAuthSub;
+
+  /// No description provided for @scanDialogStartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Scan'**
+  String get scanDialogStartButton;
 }
 
 class _AppLocalizationsDelegate

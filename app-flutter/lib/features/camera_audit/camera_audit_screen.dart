@@ -96,7 +96,8 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         if (token.isCancelled) {
           setState(() => _statusMsg = l10n.stoppedByUser);
         } else {
-          setState(() => _error = formatUserFriendlyEngineError(err));
+          final isEn = l10n.localeName.startsWith('en');
+          setState(() => _error = formatUserFriendlyEngineError(err, english: isEn));
         }
       }
     } finally {

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/core/app_preferences.dart';
 import 'package:netpulse_app/core/export_writer.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
@@ -45,7 +46,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _kvkkError = 'Dışa aktarma hatası: $err');
+        final l10n = AppLocalizations.of(context);
+        final isEn = l10n.localeName.startsWith('en');
+        setState(() => _kvkkError = l10n.settingsExportError(
+              formatUserFriendlyEngineError(err, english: isEn),
+            ));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -64,7 +69,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _kvkkError = 'Dosya kaydetme hatası: $err');
+        final l10n = AppLocalizations.of(context);
+        final isEn = l10n.localeName.startsWith('en');
+        setState(() => _kvkkError = l10n.settingsSaveError(
+              formatUserFriendlyEngineError(err, english: isEn),
+            ));
       }
     }
   }
@@ -79,27 +88,22 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       preview = null;
     }
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     final previewBlock = preview == null
         ? ''
-        : '\n\nTahmini silinecek kayıt sayıları:\n'
-            '• Olaylar: ${preview.expiredEvents}\n'
-            '• Cihaz gözlemleri: ${preview.expiredObservations}\n'
-            '• Tarama kayıtları: ${preview.expiredScanRuns}\n'
-            '• Kamera bulguları: ${preview.expiredCameraFindings}\n'
-            '• Bilinmeyen rastgele MAC cihazları: ${preview.expiredRandomDevices}';
-
-    final l10n = AppLocalizations.of(context);
+        : l10n.settingsPurgePreviewBlock(
+            preview.expiredEvents,
+            preview.expiredObservations,
+            preview.expiredScanRuns,
+            preview.expiredCameraFindings,
+            preview.expiredRandomDevices,
+          );
+    final bodyDays = standardDays ?? 30;
     final first = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.settingsPurgeStep1Title),
-        content: Text(
-          'Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n'
-          '• 30 günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n'
-          '• 7 günden eski, referanssız ve bilinmeyen (unknown) rastgele MAC cihazları\n\n'
-          'Güncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).'
-          '$previewBlock',
-        ),
+        content: Text('${l10n.settingsPurgeBody(bodyDays)}$previewBlock'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -150,7 +154,10 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _kvkkError = 'Temizleme hatası: $err');
+        final isEn = l10n.localeName.startsWith('en');
+        setState(() => _kvkkError = l10n.settingsPurgeError(
+              formatUserFriendlyEngineError(err, english: isEn),
+            ));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -189,7 +196,8 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _kvkkError = '$err');
+        final isEn = l10n.localeName.startsWith('en');
+        setState(() => _kvkkError = formatUserFriendlyEngineError(err, english: isEn));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -255,7 +263,8 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _kvkkError = '$err');
+        final isEn = l10n.localeName.startsWith('en');
+        setState(() => _kvkkError = formatUserFriendlyEngineError(err, english: isEn));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -401,11 +410,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                 ],
                 if (_savedPath != null) ...[
                   const SizedBox(height: 8),
-                  Text('Kaydedildi: $_savedPath'),
+                  Text(l10n.settingsSavedLabel(_savedPath!)),
                 ],
                 if (_exportedJson != null) ...[
                   const SizedBox(height: 8),
-                  Text('Dışa aktarma önizlemesi (${_exportedJson!.length} karakter):'),
+                  Text(l10n.settingsExportPreview(_exportedJson!.length)),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.all(8),
@@ -437,27 +446,27 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     value: '${_lastPurgeReport!.deletedScanRuns}',
                   ),
                   InfoRow(
-                    label: 'Silinen kamera bulguları',
+                    label: l10n.settingsDeletedCameraFindings,
                     value: '${_lastPurgeReport!.deletedCameraFindings}',
                   ),
                   InfoRow(
-                    label: 'Silinen rastgele MAC cihazları',
+                    label: l10n.settingsDeletedRandomDevices,
                     value: '${_lastPurgeReport!.deletedRandomDevices}',
                   ),
                   InfoRow(
-                    label: 'Silinen yedekler',
+                    label: l10n.settingsDeletedBackups,
                     value: _lastPurgeReport!.deletedBackupFiles.isEmpty
-                        ? 'Yok'
+                        ? l10n.settingsNoneValue
                         : _lastPurgeReport!.deletedBackupFiles.join(', '),
                   ),
                   InfoRow(
-                    label: 'Korunan yedekler',
+                    label: l10n.settingsRetainedBackups,
                     value: _lastPurgeReport!.retainedBackupFiles.isEmpty
-                        ? 'Yok'
+                        ? l10n.settingsNoneValue
                         : _lastPurgeReport!.retainedBackupFiles.join(', '),
                   ),
                   InfoRow(
-                    label: 'Koruma notu',
+                    label: l10n.settingsRetentionNote,
                     value: _lastPurgeReport!.retainedTablesNote,
                   ),
                 ],
@@ -468,15 +477,15 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   InfoRow(
-                    label: 'Silinen cihazlar',
+                    label: l10n.settingsDeletedDevices,
                     value: '${_lastStaleReport!.deletedDevices}',
                   ),
                   InfoRow(
-                    label: 'Silinen adresler',
+                    label: l10n.settingsDeletedAddresses,
                     value: '${_lastStaleReport!.deletedAddresses}',
                   ),
                   InfoRow(
-                    label: 'Silinen gözlemler',
+                    label: l10n.settingsDeletedObservations,
                     value: '${_lastStaleReport!.deletedObservations}',
                   ),
                 ],
@@ -487,7 +496,7 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   InfoRow(
-                    label: 'Silinen ağlar',
+                    label: l10n.settingsDeletedNetworks,
                     value: '${_lastResetReport!.deletedNetworks}',
                   ),
                   InfoRow(

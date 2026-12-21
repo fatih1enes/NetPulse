@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
-import 'package:netpulse_app/shared/content/network_glossary.dart';
+import 'package:netpulse_app/shared/content/network_glossary_en.dart';
 
 /// Opens the single centralized, searchable, category-filterable Network Terms Glossary.
 Future<void> showNetworkGlossaryDialog(BuildContext context) {
@@ -24,7 +24,7 @@ class _NetworkGlossaryDialogState extends State<NetworkGlossaryDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final all = kAllGlossaryTerms;
+    final all = glossaryTermsForLocale(l10n);
     final categories = <String>{'__all__', ...all.map((t) => t.category)}.toList();
     final q = _query.trim().toLowerCase();
     final filtered = all.where((t) {

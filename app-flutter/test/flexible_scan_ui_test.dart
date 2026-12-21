@@ -137,7 +137,7 @@ void main() {
     expect(find.textContaining('custom_cidr'), findsOneWidget);
     expect(find.text('Nazik (gentle)'), findsOneWidget);
     expect(find.text('Dengeli (balanced)'), findsOneWidget);
-    expect(find.text('Hızlı (fast_lan)'), findsOneWidget);
+    expect(find.text('Hızlı LAN (fast_lan)'), findsOneWidget);
 
     // Start button disabled on /20 until permission checkbox checked
     FilledButton startBtn() => tester.widget<FilledButton>(

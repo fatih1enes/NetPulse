@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/core/export_writer.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
@@ -201,8 +202,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       );
     } catch (err) {
       if (!mounted) return;
+      final isEn = l10n.localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$err')),
+        SnackBar(
+          content: Text(formatUserFriendlyEngineError(err, english: isEn)),
+        ),
       );
     }
   }

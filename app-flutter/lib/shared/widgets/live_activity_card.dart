@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
@@ -212,7 +213,7 @@ class LiveActivityCard extends StatelessWidget {
               const SizedBox(height: 6),
               for (final line in shownItems)
                 Text(
-                  '• $line',
+                  '• ${localizeEngineMessage(line, english: isEn)}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],

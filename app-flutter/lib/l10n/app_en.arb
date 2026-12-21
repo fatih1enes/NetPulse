@@ -553,5 +553,186 @@
   "settingsDeletedCameraFindings": "Deleted camera findings",
   "settingsDeletedNetworks": "Deleted networks",
   "settingsDeletedBackups": "Deleted backups",
-  "settingsDeletedExports": "Deleted exports"
+  "settingsDeletedExports": "Deleted exports",
+  "settingsExportError": "Export error: {msg}",
+  "@settingsExportError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSaveError": "File save error: {msg}",
+  "@settingsSaveError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsPurgeError": "Cleanup error: {msg}",
+  "@settingsPurgeError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportPreview": "Export preview ({count} characters):",
+  "@settingsExportPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDeletedRandomDevices": "Deleted random-MAC devices",
+  "settingsDeletedAddresses": "Deleted addresses",
+  "settingsRetainedBackups": "Retained backups",
+  "settingsRetentionNote": "Retention note",
+  "settingsNoneValue": "None",
+  "settingsPurgeBody": "This action does not wipe the entire database; it only removes expired records:\n• Events, device observations, scan runs, and camera findings older than {days} days\n• Unreferenced unknown random-MAC devices older than 7 days\n\nRecent records, known/ignored devices, network profiles, and active merge tombstones are kept. Backup .db files are not deleted by this button.",
+  "@settingsPurgeBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPurgePreviewBlock": "\n\nEstimated records to remove:\n• Events: {events}\n• Device observations: {obs}\n• Scan runs: {scans}\n• Camera findings: {camera}\n• Unknown random-MAC devices: {random}",
+  "@settingsPurgePreviewBlock": {
+    "placeholders": {
+      "events": {
+        "type": "int"
+      },
+      "obs": {
+        "type": "int"
+      },
+      "scans": {
+        "type": "int"
+      },
+      "camera": {
+        "type": "int"
+      },
+      "random": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewEngineNotFoundFallback": "netpulse-engine.exe was not found.",
+  "overviewSearchedPaths": "Searched paths: {paths}",
+  "@overviewSearchedPaths": {
+    "placeholders": {
+      "paths": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewProgressLine": "Block: {blocksDone}/{blocksTotal} · Processed: {hostsDone}/{hostsTotal} · Found: {found} · {rate} · Time: {elapsed}",
+  "@overviewProgressLine": {
+    "placeholders": {
+      "blocksDone": {
+        "type": "int"
+      },
+      "blocksTotal": {
+        "type": "int"
+      },
+      "hostsDone": {
+        "type": "int"
+      },
+      "hostsTotal": {
+        "type": "int"
+      },
+      "found": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "networksBaselineUpdated": "Gateway baseline updated: {mac}",
+  "@networksBaselineUpdated": {
+    "placeholders": {
+      "mac": {
+        "type": "String"
+      }
+    }
+  },
+  "networksBaselineError": "Baseline approval error: {msg}",
+  "@networksBaselineError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsControlPlaneNoteBody": "Control-plane ICMP rate limiting may delay or drop intermediate hop replies.",
+  "scanDialogTitle": "Advanced Scan Options",
+  "scanDialogDetectedSubnet": "Detected subnet: {subnet} (/{bits})",
+  "@scanDialogDetectedSubnet": {
+    "placeholders": {
+      "subnet": {
+        "type": "String"
+      },
+      "bits": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDialogNoSubnet": "Active subnet has not been detected yet; the default safe profile is recommended.",
+  "scanDialogModeHeading": "Scan Mode",
+  "scanDialogModePassiveTitle": "Passive Discovery (passive_only)",
+  "scanDialogModePassiveDesc": "Neighbor table and local announcements only; no active IP sweep.",
+  "scanDialogModeOwn24Title": "My /24 Block (own_24)",
+  "scanDialogModeOwn24Desc": "Scans only ~254 IPs in your current /24 block.",
+  "scanDialogModeSampleTitle": "Light Sampling (sample)",
+  "scanDialogModeSampleDesc": "Passive entries + rate-limited up to 16 neighbor targets.",
+  "scanDialogModeFullTitle": "Staged Full Subnet (full)",
+  "scanDialogModeFullDesc": "Passive → own /24 → remaining /24 blocks sequentially.",
+  "scanDialogModeCustomTitle": "Custom IPv4 CIDR (custom_cidr)",
+  "scanDialogModeCustomDesc": "Scans your specified IPv4 range (/16–/32) in staged /24 blocks.",
+  "scanDialogModeSubtitle": "{desc} (~{hosts} hosts · est. {duration})",
+  "@scanDialogModeSubtitle": {
+    "placeholders": {
+      "desc": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "scanDialogCustomCidrLabel": "Custom IPv4 CIDR range (e.g. 192.168.10.0/24)",
+  "scanDialogCustomCidrHelper": "Estimated hosts: {hosts} · {scope}",
+  "@scanDialogCustomCidrHelper": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      },
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "scanDialogScopeExternal": "External / off-link range",
+  "scanDialogScopePrivate": "Private local range",
+  "scanDialogAllowExternalTitle": "Allow external / off-link target (explicit_external_target)",
+  "scanDialogAllowExternalSub": "Disabled by default. Enable only for ranges you are explicitly authorized to scan.",
+  "scanDialogRateHeading": "Rate / Network Load Profile",
+  "scanDialogRateGentleDesc": "Gentle profile: recommended low-load setting for corporate, campus, hotel, and sensitive networks.",
+  "scanDialogRateBalancedDesc": "Balanced profile: medium speed for home and small office networks.",
+  "scanDialogRateFastDesc": "Fast LAN profile: use only on your own network; requires extra confirmation.",
+  "scanDialogHighRiskTitle": "High Load / Large Network Warning",
+  "scanDialogHighRiskBody": "This choice may trigger switch/NAC/IDS security alerts, temporarily throttle your connection, and take longer. If client isolation is enabled, only the gateway or allowed servers will reply. You can stop anytime with \"Stop Scan\".",
+  "scanDialogHighRiskAccept": "I accept the high load, estimated duration, and potential NAC/IDS risk.",
+  "scanDialogLargeAuthTitle": "I have authorization/permission to scan this network.",
+  "scanDialogLargeAuthSub": "Explicit approval is required for subnets larger than /24.",
+  "scanDialogStartButton": "Start Scan"
 }

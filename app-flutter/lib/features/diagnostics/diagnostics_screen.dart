@@ -67,17 +67,20 @@ bool isNetworkAddressPrefix(String prefixText) {
 }
 
 /// Returns a real hint string derived from an active IPv4 subnet (never fake host IP).
-String wolPrefixHint(String? activeSubnet) {
+String wolPrefixHint(String? activeSubnet, {bool english = false}) {
+  final ex = english ? 'e.g.' : 'ör.';
+  final ipPh = english ? '<local-ip>' : '<yerel-ip>';
+  final octPh = english ? '<local-last-octet>' : '<yerel-son-oktet>';
   if (activeSubnet == null || activeSubnet.trim().isEmpty) {
-    return 'ör. <yerel-ip>/24';
+    return '$ex $ipPh/24';
   }
   final parts = activeSubnet.trim().split('/');
-  if (parts.length != 2) return 'ör. <yerel-ip>/24';
+  if (parts.length != 2) return '$ex $ipPh/24';
   final octets = parts[0].split('.');
   if (octets.length == 4) {
-    return 'ör. ${octets[0]}.${octets[1]}.${octets[2]}.<yerel-son-oktet>/${parts[1]}';
+    return '$ex ${octets[0]}.${octets[1]}.${octets[2]}.$octPh/${parts[1]}';
   }
-  return 'ör. <yerel-ip>/${parts[1]}';
+  return '$ex $ipPh/${parts[1]}';
 }
 
 /// Parses comma-separated ports and inclusive ranges (e.g. `80,443,8000-8005`).
@@ -381,20 +384,26 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       await action(token);
       if (mounted) {
         final elapsedMs = DateTime.now().difference(started).inMilliseconds;
+        final l10n = AppLocalizations.of(context);
+        final isEn = l10n.localeName.startsWith('en');
         setState(() {
           _statusKind = kind;
-          _statusMsg = 'Tamamlandı (${formatElapsedDurationTr(elapsedMs)}).';
+          _statusMsg = l10n.completedInLabel(
+            formatElapsedDuration(elapsedMs, english: isEn),
+          );
         });
       }
     } catch (err) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        final isEn = l10n.localeName.startsWith('en');
         if (token.isCancelled) {
           setState(() {
             _statusKind = kind;
-            _statusMsg = 'Kullanıcı tarafından durduruldu.';
+            _statusMsg = l10n.stoppedByUser;
           });
         } else {
-          setState(() => _error = formatUserFriendlyEngineError(err));
+          setState(() => _error = formatUserFriendlyEngineError(err, english: isEn));
         }
       }
     } finally {
@@ -627,7 +636,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                     ? '—'
                                     : _pingRep!.jitterMs!.toStringAsFixed(2),
                               ),
-                              InfoRow(label: l10n.diagnosticsNoteLabel, value: _pingRep!.notice),
+                              InfoRow(
+                                label: l10n.diagnosticsNoteLabel,
+                                value: isEn ? l10n.safetyNoPing : _pingRep!.notice,
+                              ),
                             ],
                           ),
                         ),
@@ -727,7 +739,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                               ),
                               InfoRow(
                                 label: l10n.diagnosticsControlPlaneNote,
-                                value: _trRep!.controlPlaneNote,
+                                value: isEn
+                                    ? l10n.diagnosticsControlPlaneNoteBody
+                                    : _trRep!.controlPlaneNote,
                               ),
                               const Divider(),
                               for (final h in _trRep!.hops)
@@ -1068,7 +1082,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              Text(_psRep!.notice),
+                              Text(isEn ? l10n.safetyOpenPort : _psRep!.notice),
                             ],
                           ),
                         ),
@@ -1118,7 +1132,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                       controller: _wolPrefix,
                       decoration: InputDecoration(
                         labelText: l10n.diagnosticsLocalPrefix,
-                        hintText: wolPrefixHint(activeSubnet),
+                        hintText: wolPrefixHint(activeSubnet, english: isEn),
                         helperText: activeSubnet != null
                             ? l10n.diagnosticsActiveSubnet(activeSubnet)
                             : null,

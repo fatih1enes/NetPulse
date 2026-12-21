@@ -78,8 +78,9 @@ class OverviewScreen extends ConsumerWidget {
       );
     } catch (err) {
       if (!context.mounted) return;
+      final isEn = AppLocalizations.of(context).localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(formatUserFriendlyEngineError(err))),
+        SnackBar(content: Text(formatUserFriendlyEngineError(err, english: isEn))),
       );
     }
   }
@@ -137,8 +138,9 @@ class OverviewScreen extends ConsumerWidget {
       );
     } catch (err) {
       if (!context.mounted) return;
+      final isEn = AppLocalizations.of(context).localeName.startsWith('en');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(formatUserFriendlyEngineError(err))),
+        SnackBar(content: Text(formatUserFriendlyEngineError(err, english: isEn))),
       );
     }
   }
@@ -146,6 +148,7 @@ class OverviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final isEn = l10n.localeName.startsWith('en');
     final loc = ref.watch(engineLocationProvider);
     final state = ref.watch(engineControllerProvider);
     final ctrl = ref.read(engineControllerProvider.notifier);
@@ -186,7 +189,9 @@ class OverviewScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    loc.errorMessage ?? 'netpulse-engine.exe bulunamadı.',
+                    loc.errorMessage != null
+                        ? localizeEngineMessage(loc.errorMessage!, english: isEn)
+                        : l10n.overviewEngineNotFoundFallback,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onErrorContainer,
                     ),
@@ -194,7 +199,7 @@ class OverviewScreen extends ConsumerWidget {
                   if (loc.searchedPaths.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Aranan yollar: ${loc.searchedPaths.join(', ')}',
+                      l10n.overviewSearchedPaths(loc.searchedPaths.join(', ')),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color:
                                 Theme.of(context).colorScheme.onErrorContainer,
@@ -317,11 +322,15 @@ class OverviewScreen extends ConsumerWidget {
                           if (state.scanProgress != null) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Blok: ${state.scanProgress!.blocksCompleted}/${state.scanProgress!.blocksTotal} · '
-                              'İşlenen: ${state.scanProgress!.hostsProcessed}/${state.scanProgress!.hostsTotalEstimate} · '
-                              'Bulunan: ${state.scanProgress!.hostsFound} · '
-                              '${localizedRateProfile(l10n, state.scanProgress!.rateProfile)} · '
-                              'Süre: ${(state.scanProgress!.elapsedMs / 1000.0).toStringAsFixed(1)} sn',
+                              l10n.overviewProgressLine(
+                                state.scanProgress!.blocksCompleted,
+                                state.scanProgress!.blocksTotal,
+                                state.scanProgress!.hostsProcessed,
+                                state.scanProgress!.hostsTotalEstimate,
+                                state.scanProgress!.hostsFound,
+                                localizedRateProfile(l10n, state.scanProgress!.rateProfile),
+                                '${(state.scanProgress!.elapsedMs / 1000.0).toStringAsFixed(1)} ${isEn ? 's' : 'sn'}',
+                              ),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -333,7 +342,9 @@ class OverviewScreen extends ConsumerWidget {
                 if (state.scanNote != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    l10n.overviewLastStatus(state.scanNote!),
+                    l10n.overviewLastStatus(
+                      localizeEngineMessage(state.scanNote!, english: isEn),
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -341,7 +352,7 @@ class OverviewScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     l10n.overviewLastStatus(
-                      formatUserFriendlyEngineError(state.lastError!),
+                      formatUserFriendlyEngineError(state.lastError!, english: isEn),
                     ),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
