@@ -23,6 +23,10 @@ class CameraAuditScreen extends ConsumerStatefulWidget {
 
 class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
   static const Set<CameraAuditLayer> _v1SupportedLayers = {
+    CameraAuditLayer.mdns,
+    CameraAuditLayer.ssdp,
+    CameraAuditLayer.onvif,
+    CameraAuditLayer.portProbe,
     CameraAuditLayer.httpRtspBanner,
   };
 
@@ -31,6 +35,10 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
   ActivityProgress? _activity;
   ScanRateProfile _rateProfile = ScanRateProfile.gentle;
   final Set<CameraAuditLayer> _selectedLayers = {
+    CameraAuditLayer.mdns,
+    CameraAuditLayer.ssdp,
+    CameraAuditLayer.onvif,
+    CameraAuditLayer.portProbe,
     CameraAuditLayer.httpRtspBanner,
   };
   bool _running = false;
@@ -278,7 +286,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'v1.0 masaüstü sürümünde yalnızca http_rtsp_banner (HTTP/RTSP başlık) katmanı çalıştırılır; v1.1 etiketli katmanlar sonraki sürümde etkinleştirilecektir.',
+                  'Katman 1 (LAN) kapsamında mDNS, SSDP, ONVIF WS-Discovery, kamera portları (37777/34567) ve HTTP/RTSP başlık analizi aktiftir. Parola denemesi yapılmaz; HTTP gövdesi okunmaz.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),

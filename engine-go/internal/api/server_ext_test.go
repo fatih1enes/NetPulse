@@ -522,16 +522,33 @@ func TestSecurityGuardsAndValidationBounds(t *testing.T) {
 	}
 
 	// 3. Camera audit layer enforcement & target_ips cap with active scope.
-	_, _, scopedSrv := newExtTestServer(t, fakeToolsRunner{}, &fakeScanner{
+	var capturedTargets []camera_audit.Target
+	_, _, scopedSrv := newExtTestServer(t, fakeToolsRunner{
+		auditFn: func(_ context.Context, targets []camera_audit.Target, _ camera_audit.Options) (camera_audit.AuditReport, error) {
+			capturedTargets = targets
+			return camera_audit.AuditReport{RuleVersion: "v0", Findings: []camera_audit.Finding{}}, nil
+		},
+	}, &fakeScanner{
 		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.10.0/24")},
 	})
 	scopedMux := scopedSrv.Handler()
 
 	rec = httptest.NewRecorder()
 	scopedMux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
-		strings.NewReader(`{"layers":["mdns","ssdp"]}`)))
+		strings.NewReader(`{"layers":["bogus_layer"]}`)))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unsupported_layers") {
-		t.Fatalf("expected 400 unsupported_layers, got %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("expected 400 unsupported_layers for unknown layer, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// All 5 wired Layer-1 layers are accepted and port_probe populates Dahua 37777 / XMeye 34567.
+	rec = httptest.NewRecorder()
+	scopedMux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
+		strings.NewReader(`{"target_ips":["192.168.10.20"],"layers":["mdns","ssdp","onvif","port_probe","http_rtsp_banner"]}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for all 5 wired layers, got %d %s", rec.Code, rec.Body.String())
+	}
+	if len(capturedTargets) != 1 || len(capturedTargets[0].VendorPorts) != 2 || capturedTargets[0].VendorPorts[0] != 37777 || capturedTargets[0].VendorPorts[1] != 34567 {
+		t.Fatalf("expected VendorPorts [37777 34567] for port_probe, got %+v", capturedTargets)
 	}
 
 	ips := make([]string, 65)

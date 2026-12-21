@@ -35,6 +35,7 @@ type Target struct {
 	SSDPDeclaredText string
 	RTSPPorts        []int
 	HTTPPorts        []int
+	VendorPorts      []int
 	ExtraOpenPorts   []int
 }
 
@@ -193,6 +194,21 @@ func AuditTargets(ctx context.Context, engine *fingerprint.RuleEngine, targets [
 			openPorts := make([]int, 0)
 			if enablePortProbe {
 				openPorts = append(openPorts, target.ExtraOpenPorts...)
+				for _, port := range target.VendorPorts {
+					if ctx.Err() != nil {
+						return
+					}
+					if port < 1 || port > 65535 {
+						continue
+					}
+					urlStr := "http://" + net.JoinHostPort(target.IP.String(), strconv.Itoa(port)) + "/"
+					if _, err := opts.SSRFPolicy.ValidateDiscoveryURL(urlStr); err != nil {
+						continue
+					}
+					if probeTCPPortOpen(ctx, target.IP, port, timeout) {
+						openPorts = append(openPorts, port)
+					}
+				}
 			}
 			var headers fingerprint.HeaderSet
 			var rtspStatus *int
@@ -423,4 +439,16 @@ func probeHTTPHeadersOnly(ctx context.Context, policy discovery.SSRFPolicy, rawU
 	}
 
 	return strings.TrimSpace(resp.Header.Get("Server")), strings.TrimSpace(resp.Header.Get("WWW-Authenticate")), true
+}
+
+// probeTCPPortOpen checks whether a proprietary camera/NVR TCP port (e.g. 37777, 34567)
+// accepts a connection without sending credentials or payload bytes.
+func probeTCPPortOpen(ctx context.Context, ip netip.Addr, port int, timeout time.Duration) bool {
+	dialer := net.Dialer{Timeout: timeout}
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
 }

@@ -318,7 +318,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ctrl.lastWolPort, 7);
 
-    // 4. Camera audit fast_lan warning + honest v1.0 http_rtsp_banner-only layer state
+    // 4. Camera audit fast_lan warning + all 5 Layer-1 chips active and selectable.
     final camSpy = _UxSpyController(
       const EngineState(connectionState: EngineConnectionState.connected),
     );
@@ -332,15 +332,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('fast_lan yalnızca kendi ağınız içindir'), findsOneWidget);
     final ssdpChip = tester.widget<FilterChip>(
-      find.widgetWithText(FilterChip, 'ssdp (v1.1)'),
+      find.widgetWithText(FilterChip, 'ssdp (v1.0 aktif)'),
     );
-    expect(ssdpChip.onSelected, isNull);
-    expect(ssdpChip.selected, isFalse);
+    expect(ssdpChip.onSelected, isNotNull);
+    expect(ssdpChip.selected, isTrue);
     expect(find.widgetWithText(FilterChip, 'http_rtsp_banner (v1.0 aktif)'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'onvif (v1.0 aktif)'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'port_probe (v1.0 aktif)'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'mdns (v1.0 aktif)'), findsOneWidget);
     await tester.tap(find.text('Kamera Denetimini Çalıştır'));
     await tester.pumpAndSettle();
     expect(camSpy.lastCamRate, ScanRateProfile.fastLan);
-    expect(camSpy.lastCamLayers, [CameraAuditLayer.httpRtspBanner]);
+    expect(
+      camSpy.lastCamLayers,
+      containsAll([
+        CameraAuditLayer.mdns,
+        CameraAuditLayer.ssdp,
+        CameraAuditLayer.onvif,
+        CameraAuditLayer.portProbe,
+        CameraAuditLayer.httpRtspBanner,
+      ]),
+    );
 
     // 5. Camera audit no_on_link_scope error renders clear Turkish warning.
     camSpy.cameraAuditError = const EngineApiException(

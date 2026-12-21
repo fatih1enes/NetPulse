@@ -546,25 +546,26 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Enforce v1.0.0 sidecar supported layer scope (http_rtsp_banner only).
-	supportedLayers := []string{"http_rtsp_banner"}
+	// Enforce valid v1.0.0 contract layer scope (all 5 Layer-1 LAN layers are wired).
+	allSupportedLayers := []string{"mdns", "ssdp", "onvif", "port_probe", "http_rtsp_banner"}
+	supportedLayers := allSupportedLayers
 	if req.Layers != nil && len(*req.Layers) > 0 {
-		hasSupported := false
+		selected := make([]string, 0, len(*req.Layers))
+		seenLayer := make(map[string]bool, len(*req.Layers))
 		for _, l := range *req.Layers {
 			if !l.Valid() {
-				writeAPIError(w, http.StatusBadRequest, generated.BadRequest, fmt.Sprintf("invalid camera audit layer: %q", l), nil)
+				writeAPIError(w, http.StatusBadRequest, generated.BadRequest,
+					fmt.Sprintf("unsupported camera audit layer: %q", l),
+					map[string]any{"reason": "unsupported_layers", "supported_layers": allSupportedLayers})
 				return
 			}
-			if l == generated.CameraAuditLayerHttpRtspBanner {
-				hasSupported = true
+			ls := string(l)
+			if !seenLayer[ls] {
+				seenLayer[ls] = true
+				selected = append(selected, ls)
 			}
 		}
-		if !hasSupported {
-			writeAPIError(w, http.StatusBadRequest, generated.BadRequest,
-				"only http_rtsp_banner layer is supported in v1.0.0 sidecar camera audit",
-				map[string]any{"reason": "unsupported_layers", "supported_layers": supportedLayers})
-			return
-		}
+		supportedLayers = selected
 	}
 
 	allowedPrefixes := s.activeOnLinkPrefixes(r.Context())
@@ -596,6 +597,20 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		_ = mRows.Close()
 	}
 
+	layerEnabled := func(name string) bool {
+		for _, l := range supportedLayers {
+			if l == name {
+				return true
+			}
+		}
+		return false
+	}
+	wantPortProbe := layerEnabled("port_probe")
+	vendorCamPorts := []int{}
+	if wantPortProbe {
+		vendorCamPorts = []int{37777, 34567}
+	}
+
 	targets := make([]camera_audit.Target, 0)
 	if req.TargetIps != nil {
 		for _, ipStr := range *req.TargetIps {
@@ -605,10 +620,11 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			targets = append(targets, camera_audit.Target{
-				IP:         addr,
-				TrustState: "unknown",
-				RTSPPorts:  []int{554, 8554},
-				HTTPPorts:  []int{80, 8080, 8000, 8899},
+				IP:          addr,
+				TrustState:  "unknown",
+				RTSPPorts:   []int{554, 8554},
+				HTTPPorts:   []int{80, 8080, 8000, 8899},
+				VendorPorts: vendorCamPorts,
 			})
 		}
 	}
@@ -647,17 +663,61 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 				seenIP[ipStr] = true
 				devIDCopy := devID
 				targets = append(targets, camera_audit.Target{
-					DeviceID:   &devIDCopy,
-					IP:         addr,
-					MAC:        nullStrPtr(macNull),
-					MACSource:  nullStrPtr(macSrcNull),
-					Vendor:     vendorNull.String,
-					TrustState: trustState,
-					RTSPPorts:  []int{554, 8554},
-					HTTPPorts:  []int{80, 8080, 8000, 8899},
+					DeviceID:    &devIDCopy,
+					IP:          addr,
+					MAC:         nullStrPtr(macNull),
+					MACSource:   nullStrPtr(macSrcNull),
+					Vendor:      vendorNull.String,
+					TrustState:  trustState,
+					RTSPPorts:   []int{554, 8554},
+					HTTPPorts:   []int{80, 8080, 8000, 8899},
+					VendorPorts: vendorCamPorts,
 				})
 			}
 			_ = tRows.Close()
+		}
+	}
+
+	// Hydrate cached mDNS/SSDP/ONVIF/open_ports metadata from the latest device_observations row
+	// for any target matching a known device_id (so scan enrichment feeds directly into camera audit).
+	if len(targets) > 0 && (layerEnabled("mdns") || layerEnabled("ssdp") || layerEnabled("onvif") || wantPortProbe) {
+		for i := range targets {
+			if targets[i].DeviceID == nil || *targets[i].DeviceID == "" {
+				continue
+			}
+			var rawJSON sql.NullString
+			err := s.store.Reader().QueryRowContext(r.Context(), `
+				SELECT raw_json FROM device_observations
+				WHERE device_id = ? AND raw_json IS NOT NULL
+				ORDER BY observed_at DESC, id DESC LIMIT 1`,
+				*targets[i].DeviceID,
+			).Scan(&rawJSON)
+			if err != nil || !rawJSON.Valid || rawJSON.String == "" {
+				continue
+			}
+			var payload observationEnrichmentPayload
+			if json.Unmarshal([]byte(rawJSON.String), &payload) != nil {
+				continue
+			}
+			if layerEnabled("mdns") && len(payload.MDNSServices) > 0 {
+				targets[i].MDNSServices = append(targets[i].MDNSServices, payload.MDNSServices...)
+			}
+			if layerEnabled("ssdp") && payload.SSDPDeclared != "" {
+				targets[i].SSDPDeclaredText = payload.SSDPDeclared
+			}
+			if layerEnabled("onvif") {
+				if payload.ONVIFProbeMatch {
+					targets[i].ONVIFProbeMatch = true
+				}
+				if len(payload.ONVIFScopes) > 0 {
+					targets[i].ONVIFScopes = append(targets[i].ONVIFScopes, payload.ONVIFScopes...)
+				}
+			}
+			if wantPortProbe && len(payload.OpenPorts) > 0 {
+				for _, op := range payload.OpenPorts {
+					targets[i].ExtraOpenPorts = append(targets[i].ExtraOpenPorts, op.Port)
+				}
+			}
 		}
 	}
 
