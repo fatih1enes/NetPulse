@@ -4,13 +4,16 @@ import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/features/devices/device_utils.dart';
 import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
+import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_mode_strategy.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress_stage.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/start_scan_request_mode.dart';
+import 'package:netpulse_app/generated/default_client/models/trust_state.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
@@ -349,6 +352,43 @@ class OverviewScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        Builder(
+          builder: (context) {
+            final pool = activeNet != null
+                ? state.activeNetworkDevices
+                : state.activeDevices;
+            if (pool.isEmpty) return const SizedBox.shrink();
+            var onlineCnt = 0;
+            var knownCnt = 0;
+            var privateCnt = 0;
+            for (final d in pool) {
+              if (d.status == DeviceStatus.online) onlineCnt++;
+              if (d.trustState == TrustState.known) knownCnt++;
+              final mac =
+                  d.addresses.isNotEmpty ? d.addresses.first.mac : null;
+              if (isPrivateAddressDevice(
+                d,
+                isLocallyAdministeredOrMulticastMac(mac),
+              )) {
+                privateCnt++;
+              }
+            }
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                l10n.overviewSimpleSummary(
+                  pool.length,
+                  onlineCnt,
+                  knownCnt,
+                  privateCnt,
+                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            );
+          },
+        ),
         if (showingHistoricalOnly)
           Card(
             color: Theme.of(context).colorScheme.tertiaryContainer,

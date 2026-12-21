@@ -13,6 +13,9 @@ import 'package:netpulse_app/generated/default_client/models/activity_progress.d
 import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_report.dart';
 import 'package:netpulse_app/generated/default_client/models/capabilities.dart';
+import 'package:netpulse_app/generated/default_client/models/cleanup_stale_devices_report.dart';
+import 'package:netpulse_app/generated/default_client/models/delete_device_response.dart';
+import 'package:netpulse_app/generated/default_client/models/delete_network_report.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
 import 'package:netpulse_app/generated/default_client/models/dns_record_type.dart';
 import 'package:netpulse_app/generated/default_client/models/dns_tool_report.dart';
@@ -23,6 +26,7 @@ import 'package:netpulse_app/generated/default_client/models/ping_tool_report.da
 import 'package:netpulse_app/generated/default_client/models/port_scan_tool_report.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_preview.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_report.dart';
+import 'package:netpulse_app/generated/default_client/models/reset_storage_report.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_job_status.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_mode_strategy.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress.dart';
@@ -723,6 +727,72 @@ class EngineController extends Notifier<EngineState> {
     _seenSeqs.clear();
     if (ref.mounted) {
       state = state.copyWith(events: const [], clearError: true);
+    }
+    await _performSnapshotAndOpenStream(isResync: true);
+    return report;
+  }
+
+  /// Removes unknown unnamed stale/offline devices (never touches known/custom-named) and resyncs.
+  Future<CleanupStaleDevicesReport> cleanupStaleDevices({
+    required bool confirm,
+  }) async {
+    if (!confirm) {
+      throw const PurgeNotConfirmedException();
+    }
+    final report = await _requireClient().cleanupStaleDevices(confirm: confirm);
+    await _performSnapshotAndOpenStream(isResync: true);
+    return report;
+  }
+
+  /// Deletes a single non-known device and resyncs the inventory snapshot.
+  Future<DeleteDeviceResponse> deleteDevice(String deviceId) async {
+    final res = await _requireClient().deleteDevice(deviceId);
+    await _performSnapshotAndOpenStream(isResync: true);
+    return res;
+  }
+
+  /// Deletes a network profile and all associated history, then resyncs state.
+  Future<DeleteNetworkReport> deleteNetworkProfile(
+    String networkId, {
+    bool allowActive = false,
+  }) async {
+    final rep = await _requireClient().deleteNetworkProfile(
+      networkId,
+      allowActive: allowActive,
+    );
+    _seenSeqs.clear();
+    if (ref.mounted) {
+      state = state.copyWith(events: const [], clearError: true);
+    }
+    await _performSnapshotAndOpenStream(isResync: true);
+    return rep;
+  }
+
+  /// Erases all scan data (and optional backup/export files) and resyncs against empty DB.
+  Future<ResetStorageReport> resetStorage({
+    required bool confirm,
+    bool deleteBackups = false,
+    bool deleteExports = false,
+  }) async {
+    if (!confirm) {
+      throw const PurgeNotConfirmedException();
+    }
+    final report = await _requireClient().resetStorage(
+      confirm: confirm,
+      deleteBackups: deleteBackups,
+      deleteExports: deleteExports,
+    );
+    _seenSeqs.clear();
+    if (ref.mounted) {
+      state = state.copyWith(
+        networks: const [],
+        devices: const [],
+        events: const [],
+        snapshotSeq: 0,
+        lastEventSeq: 0,
+        clearError: true,
+        clearScanNote: true,
+      );
     }
     await _performSnapshotAndOpenStream(isResync: true);
     return report;

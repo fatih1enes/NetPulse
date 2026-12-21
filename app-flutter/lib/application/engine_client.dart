@@ -12,6 +12,10 @@ import 'package:netpulse_app/generated/default_client/models/approve_gateway_bas
 import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_report.dart';
 import 'package:netpulse_app/generated/default_client/models/capabilities.dart';
+import 'package:netpulse_app/generated/default_client/models/cleanup_stale_devices_report.dart';
+import 'package:netpulse_app/generated/default_client/models/cleanup_stale_devices_request.dart';
+import 'package:netpulse_app/generated/default_client/models/delete_device_response.dart';
+import 'package:netpulse_app/generated/default_client/models/delete_network_report.dart';
 import 'package:netpulse_app/generated/default_client/models/device.dart';
 import 'package:netpulse_app/generated/default_client/models/device_snapshot.dart';
 import 'package:netpulse_app/generated/default_client/models/device_status.dart';
@@ -32,6 +36,8 @@ import 'package:netpulse_app/generated/default_client/models/purge_preview.dart'
 import 'package:netpulse_app/generated/default_client/models/purge_report.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_storage_request.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_storage_request_confirm.dart';
+import 'package:netpulse_app/generated/default_client/models/reset_storage_report.dart';
+import 'package:netpulse_app/generated/default_client/models/reset_storage_request.dart';
 import 'package:netpulse_app/generated/default_client/models/run_camera_audit_request.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_job.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_mode_strategy.dart';
@@ -304,6 +310,70 @@ class EngineClient {
         }
       }
       throw mapped;
+    }
+  }
+
+  Future<DeleteDeviceResponse> deleteDevice(
+    String deviceId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await _api.deleteDevice(
+        deviceId: deviceId,
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (err) {
+      throw _mapDioError(err);
+    }
+  }
+
+  Future<DeleteNetworkReport> deleteNetworkProfile(
+    String networkId, {
+    bool allowActive = false,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await _api.deleteNetworkProfile(
+        networkId: networkId,
+        allowActive: allowActive,
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (err) {
+      throw _mapDioError(err);
+    }
+  }
+
+  Future<CleanupStaleDevicesReport> cleanupStaleDevices({
+    required bool confirm,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await _api.cleanupStaleDevices(
+        body: CleanupStaleDevicesRequest(confirm: confirm),
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (err) {
+      throw _mapDioError(err);
+    }
+  }
+
+  Future<ResetStorageReport> resetStorage({
+    required bool confirm,
+    bool deleteBackups = false,
+    bool deleteExports = false,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await _api.resetStorage(
+        body: ResetStorageRequest(
+          confirm: confirm,
+          deleteBackups: deleteBackups,
+          deleteExports: deleteExports,
+        ),
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (err) {
+      throw _mapDioError(err);
     }
   }
 

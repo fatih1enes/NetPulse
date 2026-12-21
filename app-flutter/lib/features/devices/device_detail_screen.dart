@@ -129,6 +129,45 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     context.go('/diagnostics');
   }
 
+  Future<void> _confirmAndDeleteDevice(
+    Device device,
+    AppLocalizations l10n,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.devicesDeleteConfirmTitle),
+        content: Text(l10n.devicesDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(l10n.devicesDeleteButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(engineControllerProvider.notifier).deleteDevice(
+            device.deviceId,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.devicesDeletedToast)),
+      );
+      context.go('/devices');
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$err')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -243,6 +282,12 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                         onPressed: () => _openDiagnostic(4, mac: validMac),
                         icon: const Icon(Icons.power_settings_new_outlined),
                         label: Text(l10n.actionWol),
+                      ),
+                    if (device.trustState != TrustState.known)
+                      OutlinedButton.icon(
+                        onPressed: () => _confirmAndDeleteDevice(device, l10n),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.devicesDeleteButton),
                       ),
                   ],
                 ),

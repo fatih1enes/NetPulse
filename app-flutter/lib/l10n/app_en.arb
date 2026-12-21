@@ -225,5 +225,51 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "devicesQuickFilterBranded": "Branded",
+  "devicesQuickFilterPrivateAddr": "Private-address",
+  "devicesPrivateAddrTitle": "Private-address device",
+  "devicesPrivateAddrTooltip": "Modern phones and laptops hide their brand for privacy",
+  "devicesNetworkGearBadge": "Possible network gear",
+  "devicesNetworkGearTooltip": "Deterministic vendor name match only — exact model/role is not guaranteed",
+  "devicesPrivateAddrBanner": "Tip: If your own device does not show a brand name, search by its IP or the last 4 characters of its MAC address from Wi-Fi settings.",
+  "devicesChipWithCount": "{label} ({count})",
+  "@devicesChipWithCount": {
+    "placeholders": {
+      "label": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "overviewSimpleSummary": "{total} devices found · {online} online · {known} known · {privateCount} private-address",
+  "@overviewSimpleSummary": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "online": {"type": "int"},
+      "known": {"type": "int"},
+      "privateCount": {"type": "int"}
+    }
+  },
+  "devicesDeleteButton": "Delete Device",
+  "devicesDeleteConfirmTitle": "Delete Device",
+  "devicesDeleteConfirmBody": "Remove this device record and its local observations? Known devices are protected.",
+  "devicesDeletedToast": "Device deleted.",
+  "networksDeleteButton": "Delete Network",
+  "networksDeleteConfirmTitle": "Delete Network Profile",
+  "networksDeleteConfirmBody": "Delete this network profile along with its devices, scan runs, events, and camera findings? This cannot be undone.",
+  "networksDeleteActiveWarning": "Warning: This is your currently active network profile.",
+  "networksDeletedToast": "Network profile deleted.",
+  "dataCleanupTitle": "Data & Privacy Cleanup",
+  "dataCleanupPurge7d": "Clean older than 7 days",
+  "dataCleanupPurge30d": "Clean older than 30 days",
+  "dataCleanupStaleButton": "Remove stale unknown devices",
+  "dataCleanupStaleTitle": "Remove Stale / Offline Unknown Devices",
+  "dataCleanupStaleBody": "Only unknown, unnamed devices that are stale or offline will be deleted. Known and custom-named devices are always kept.",
+  "dataCleanupResetButton": "Start Fresh (Reset All Data)",
+  "dataCleanupResetTitle": "Reset All Scan Data",
+  "dataCleanupResetBody": "Erase all networks, devices, scans, events, and camera findings from local storage. This cannot be undone.",
+  "dataCleanupDeleteBackups": "Also delete local backup (.db) files",
+  "dataCleanupDeleteExports": "Also delete local export (.json / .csv) files",
+  "dataCleanupConfirmReset": "Erase Everything",
+  "dataCleanupConfirmAction": "Clean Up",
+  "dataCleanupWarningsLabel": "Warnings"
 }

@@ -4,13 +4,55 @@ import 'package:netpulse_app/generated/default_client/models/device.dart';
 import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
-/// Quick status/trust filter tabs designed for crowded dorm/office LANs.
+/// Quick status/trust/type filter tabs designed for crowded dorm/office LANs.
 enum DeviceQuickFilter {
   all,
   online,
   known,
+  branded,
+  privateAddress,
   unknown,
   staleOffline,
+}
+
+const List<String> _kNetworkGearVendorHints = <String>[
+  'ubiquiti',
+  'unifi',
+  'ruijie',
+  'cisco',
+  'aruba',
+  'mikrotik',
+  'tp-link',
+  'netgear',
+  'zyxel',
+  'huawei',
+  'juniper',
+  'fortinet',
+  'd-link',
+  'ruckus',
+];
+
+/// Deterministic vendor-name hint for common LAN infrastructure gear.
+/// Never implies exact model or confirmed role (`OUI match != confirmed model`).
+bool isNetworkGearVendor(String? vendor) {
+  if (vendor == null || vendor.trim().isEmpty) return false;
+  final lower = vendor.toLowerCase();
+  for (final hint in _kNetworkGearVendorHints) {
+    if (lower.contains(hint)) return true;
+  }
+  return false;
+}
+
+/// True when a device uses a locally administered (randomized) MAC and has
+/// no custom name, hostname, or vendor identity yet.
+bool isPrivateAddressDevice(Device d, bool isLaa) {
+  if (!isLaa) return false;
+  final hasCustom = (d.customName?.trim().isNotEmpty ?? false);
+  final hasHost = (d.identity.hostname?.trim().isNotEmpty ?? false) ||
+      (d.identity.mdnsName?.trim().isNotEmpty ?? false) ||
+      (d.identity.ssdpFriendlyName?.trim().isNotEmpty ?? false);
+  final hasVendor = (d.identity.vendor?.trim().isNotEmpty ?? false);
+  return !hasCustom && !hasHost && !hasVendor;
 }
 
 /// Sort order for the device inventory list.

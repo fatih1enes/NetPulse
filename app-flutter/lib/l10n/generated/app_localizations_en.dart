@@ -539,4 +539,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String devicesLastSeenDays(int count) {
     return '${count}d ago';
   }
+
+  @override
+  String get devicesQuickFilterBranded => 'Branded';
+
+  @override
+  String get devicesQuickFilterPrivateAddr => 'Private-address';
+
+  @override
+  String get devicesPrivateAddrTitle => 'Private-address device';
+
+  @override
+  String get devicesPrivateAddrTooltip =>
+      'Modern phones and laptops hide their brand for privacy';
+
+  @override
+  String get devicesNetworkGearBadge => 'Possible network gear';
+
+  @override
+  String get devicesNetworkGearTooltip =>
+      'Deterministic vendor name match only — exact model/role is not guaranteed';
+
+  @override
+  String get devicesPrivateAddrBanner =>
+      'Tip: If your own device does not show a brand name, search by its IP or the last 4 characters of its MAC address from Wi-Fi settings.';
+
+  @override
+  String devicesChipWithCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String overviewSimpleSummary(
+    int total,
+    int online,
+    int known,
+    int privateCount,
+  ) {
+    return '$total devices found · $online online · $known known · $privateCount private-address';
+  }
+
+  @override
+  String get devicesDeleteButton => 'Delete Device';
+
+  @override
+  String get devicesDeleteConfirmTitle => 'Delete Device';
+
+  @override
+  String get devicesDeleteConfirmBody =>
+      'Remove this device record and its local observations? Known devices are protected.';
+
+  @override
+  String get devicesDeletedToast => 'Device deleted.';
+
+  @override
+  String get networksDeleteButton => 'Delete Network';
+
+  @override
+  String get networksDeleteConfirmTitle => 'Delete Network Profile';
+
+  @override
+  String get networksDeleteConfirmBody =>
+      'Delete this network profile along with its devices, scan runs, events, and camera findings? This cannot be undone.';
+
+  @override
+  String get networksDeleteActiveWarning =>
+      'Warning: This is your currently active network profile.';
+
+  @override
+  String get networksDeletedToast => 'Network profile deleted.';
+
+  @override
+  String get dataCleanupTitle => 'Data & Privacy Cleanup';
+
+  @override
+  String get dataCleanupPurge7d => 'Clean older than 7 days';
+
+  @override
+  String get dataCleanupPurge30d => 'Clean older than 30 days';
+
+  @override
+  String get dataCleanupStaleButton => 'Remove stale unknown devices';
+
+  @override
+  String get dataCleanupStaleTitle => 'Remove Stale / Offline Unknown Devices';
+
+  @override
+  String get dataCleanupStaleBody =>
+      'Only unknown, unnamed devices that are stale or offline will be deleted. Known and custom-named devices are always kept.';
+
+  @override
+  String get dataCleanupResetButton => 'Start Fresh (Reset All Data)';
+
+  @override
+  String get dataCleanupResetTitle => 'Reset All Scan Data';
+
+  @override
+  String get dataCleanupResetBody =>
+      'Erase all networks, devices, scans, events, and camera findings from local storage. This cannot be undone.';
+
+  @override
+  String get dataCleanupDeleteBackups => 'Also delete local backup (.db) files';
+
+  @override
+  String get dataCleanupDeleteExports =>
+      'Also delete local export (.json / .csv) files';
+
+  @override
+  String get dataCleanupConfirmReset => 'Erase Everything';
+
+  @override
+  String get dataCleanupConfirmAction => 'Clean Up';
+
+  @override
+  String get dataCleanupWarningsLabel => 'Warnings';
 }

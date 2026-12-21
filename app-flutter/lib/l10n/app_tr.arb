@@ -225,5 +225,51 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "devicesQuickFilterBranded": "Markalı",
+  "devicesQuickFilterPrivateAddr": "Gizli adresli",
+  "devicesPrivateAddrTitle": "Gizli adresli cihaz",
+  "devicesPrivateAddrTooltip": "Modern telefon ve bilgisayarlar gizlilik için markasını gizler",
+  "devicesNetworkGearBadge": "Ağ ekipmanı adayı",
+  "devicesNetworkGearTooltip": "Yalnızca deterministik üretici eşleşmesidir — kesin model veya rol iddiası değildir",
+  "devicesPrivateAddrBanner": "Kendi cihazınız marka olarak çıkmıyorsa, Wi-Fi ayarlarındaki IP veya MAC'in son 4 karakterini aramaya yazın.",
+  "devicesChipWithCount": "{label} ({count})",
+  "@devicesChipWithCount": {
+    "placeholders": {
+      "label": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "overviewSimpleSummary": "{total} cihaz · {online} çevrimiçi · {known} bilinen · {privateCount} gizli adresli",
+  "@overviewSimpleSummary": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "online": {"type": "int"},
+      "known": {"type": "int"},
+      "privateCount": {"type": "int"}
+    }
+  },
+  "devicesDeleteButton": "Cihazı Sil",
+  "devicesDeleteConfirmTitle": "Cihazı Sil",
+  "devicesDeleteConfirmBody": "Bu cihaz kaydı ve yerel gözlemleri silinsin mi? Bilinen cihazlar korumalıdır.",
+  "devicesDeletedToast": "Cihaz silindi.",
+  "networksDeleteButton": "Ağı Sil",
+  "networksDeleteConfirmTitle": "Ağ Profilini Sil",
+  "networksDeleteConfirmBody": "Bu ağ profili ve içindeki cihazlar, tarama geçmişi, olaylar ve kamera bulguları kalıcı olarak silinecek. Devam edilsin mi?",
+  "networksDeleteActiveWarning": "Uyarı: Bu şu an aktif olan ağ profilinizdir.",
+  "networksDeletedToast": "Ağ profili silindi.",
+  "dataCleanupTitle": "Veri ve Gizlilik Temizliği",
+  "dataCleanupPurge7d": "7 günden eskileri temizle",
+  "dataCleanupPurge30d": "30 günden eskileri temizle",
+  "dataCleanupStaleButton": "Durgun/çevrimdışı bilinmeyenleri temizle",
+  "dataCleanupStaleTitle": "Durgun / Çevrimdışı Bilinmeyen Cihazları Temizle",
+  "dataCleanupStaleBody": "Yalnızca bilinmeyen (unknown), özel adı olmayan ve durgun/çevrimdışı cihazlar silinir. Bilinen ve özel adlı cihazlar her zaman korunur.",
+  "dataCleanupResetButton": "Sıfırdan Başla (Tüm Verileri Sıfırla)",
+  "dataCleanupResetTitle": "Tüm Tarama Verilerini Sıfırla",
+  "dataCleanupResetBody": "Tüm ağlar, cihazlar, tarama geçmişi, olaylar ve kamera bulguları yerel depodan kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+  "dataCleanupDeleteBackups": "Yerel yedek (.db) dosyalarını da sil",
+  "dataCleanupDeleteExports": "Yerel dışa aktarım (.json / .csv) dosyalarını da sil",
+  "dataCleanupConfirmReset": "Tümünü Sil",
+  "dataCleanupConfirmAction": "Temizle",
+  "dataCleanupWarningsLabel": "Uyarılar"
 }

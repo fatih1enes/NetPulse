@@ -539,4 +539,120 @@ class AppLocalizationsTr extends AppLocalizations {
   String devicesLastSeenDays(int count) {
     return '$count gün önce';
   }
+
+  @override
+  String get devicesQuickFilterBranded => 'Markalı';
+
+  @override
+  String get devicesQuickFilterPrivateAddr => 'Gizli adresli';
+
+  @override
+  String get devicesPrivateAddrTitle => 'Gizli adresli cihaz';
+
+  @override
+  String get devicesPrivateAddrTooltip =>
+      'Modern telefon ve bilgisayarlar gizlilik için markasını gizler';
+
+  @override
+  String get devicesNetworkGearBadge => 'Ağ ekipmanı adayı';
+
+  @override
+  String get devicesNetworkGearTooltip =>
+      'Yalnızca deterministik üretici eşleşmesidir — kesin model veya rol iddiası değildir';
+
+  @override
+  String get devicesPrivateAddrBanner =>
+      'Kendi cihazınız marka olarak çıkmıyorsa, Wi-Fi ayarlarındaki IP veya MAC\'in son 4 karakterini aramaya yazın.';
+
+  @override
+  String devicesChipWithCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String overviewSimpleSummary(
+    int total,
+    int online,
+    int known,
+    int privateCount,
+  ) {
+    return '$total cihaz · $online çevrimiçi · $known bilinen · $privateCount gizli adresli';
+  }
+
+  @override
+  String get devicesDeleteButton => 'Cihazı Sil';
+
+  @override
+  String get devicesDeleteConfirmTitle => 'Cihazı Sil';
+
+  @override
+  String get devicesDeleteConfirmBody =>
+      'Bu cihaz kaydı ve yerel gözlemleri silinsin mi? Bilinen cihazlar korumalıdır.';
+
+  @override
+  String get devicesDeletedToast => 'Cihaz silindi.';
+
+  @override
+  String get networksDeleteButton => 'Ağı Sil';
+
+  @override
+  String get networksDeleteConfirmTitle => 'Ağ Profilini Sil';
+
+  @override
+  String get networksDeleteConfirmBody =>
+      'Bu ağ profili ve içindeki cihazlar, tarama geçmişi, olaylar ve kamera bulguları kalıcı olarak silinecek. Devam edilsin mi?';
+
+  @override
+  String get networksDeleteActiveWarning =>
+      'Uyarı: Bu şu an aktif olan ağ profilinizdir.';
+
+  @override
+  String get networksDeletedToast => 'Ağ profili silindi.';
+
+  @override
+  String get dataCleanupTitle => 'Veri ve Gizlilik Temizliği';
+
+  @override
+  String get dataCleanupPurge7d => '7 günden eskileri temizle';
+
+  @override
+  String get dataCleanupPurge30d => '30 günden eskileri temizle';
+
+  @override
+  String get dataCleanupStaleButton =>
+      'Durgun/çevrimdışı bilinmeyenleri temizle';
+
+  @override
+  String get dataCleanupStaleTitle =>
+      'Durgun / Çevrimdışı Bilinmeyen Cihazları Temizle';
+
+  @override
+  String get dataCleanupStaleBody =>
+      'Yalnızca bilinmeyen (unknown), özel adı olmayan ve durgun/çevrimdışı cihazlar silinir. Bilinen ve özel adlı cihazlar her zaman korunur.';
+
+  @override
+  String get dataCleanupResetButton => 'Sıfırdan Başla (Tüm Verileri Sıfırla)';
+
+  @override
+  String get dataCleanupResetTitle => 'Tüm Tarama Verilerini Sıfırla';
+
+  @override
+  String get dataCleanupResetBody =>
+      'Tüm ağlar, cihazlar, tarama geçmişi, olaylar ve kamera bulguları yerel depodan kalıcı olarak silinecek. Bu işlem geri alınamaz.';
+
+  @override
+  String get dataCleanupDeleteBackups => 'Yerel yedek (.db) dosyalarını da sil';
+
+  @override
+  String get dataCleanupDeleteExports =>
+      'Yerel dışa aktarım (.json / .csv) dosyalarını da sil';
+
+  @override
+  String get dataCleanupConfirmReset => 'Tümünü Sil';
+
+  @override
+  String get dataCleanupConfirmAction => 'Temizle';
+
+  @override
+  String get dataCleanupWarningsLabel => 'Uyarılar';
 }

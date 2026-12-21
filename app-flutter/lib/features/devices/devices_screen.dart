@@ -30,8 +30,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   DeviceClassificationCategory? _categoryFilter;
   bool _showTombstones = false;
   bool _activeNetworkOnly = true;
+  bool _privateBannerDismissed = false;
 
-  bool _matches(Device d, EngineState state, AppLocalizations l10n) {
+  bool _isBaseVisible(Device d, EngineState state) {
     if (_activeNetworkOnly &&
         state.activeNetwork != null &&
         !state.isOnActiveNetwork(d)) {
@@ -40,6 +41,20 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     if (!_showTombstones && d.mergedInto != null) {
       return false;
     }
+    return true;
+  }
+
+  bool _isLaa(Device d) {
+    final primary = d.addresses.isNotEmpty ? d.addresses.first : null;
+    return isLocallyAdministeredOrMulticastMac(primary?.mac);
+  }
+
+  bool _matches(Device d, EngineState state, AppLocalizations l10n) {
+    if (!_isBaseVisible(d, state)) return false;
+    final isLaa = _isLaa(d);
+    final isPrivate = isPrivateAddressDevice(d, isLaa);
+    final hasVendor = (d.identity.vendor?.trim().isNotEmpty ?? false);
+
     switch (_quickFilter) {
       case DeviceQuickFilter.all:
         break;
@@ -47,6 +62,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
         if (d.status != DeviceStatus.online) return false;
       case DeviceQuickFilter.known:
         if (d.trustState != TrustState.known) return false;
+      case DeviceQuickFilter.branded:
+        if (!hasVendor) return false;
+      case DeviceQuickFilter.privateAddress:
+        if (!isPrivate) return false;
       case DeviceQuickFilter.unknown:
         if (d.trustState != TrustState.unknown) return false;
       case DeviceQuickFilter.staleOffline:
@@ -240,6 +259,29 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
     final scheme = Theme.of(context).colorScheme;
+
+    final basePool = state.devices
+        .where((d) => _isBaseVisible(d, state))
+        .toList(growable: false);
+
+    final countAll = basePool.length;
+    var countOnline = 0;
+    var countKnown = 0;
+    var countBranded = 0;
+    var countPrivate = 0;
+    var countUnknown = 0;
+    var countStaleOff = 0;
+    for (final d in basePool) {
+      if (d.status == DeviceStatus.online) countOnline++;
+      if (d.status == DeviceStatus.stale || d.status == DeviceStatus.offline) {
+        countStaleOff++;
+      }
+      if (d.trustState == TrustState.known) countKnown++;
+      if (d.trustState == TrustState.unknown) countUnknown++;
+      if (d.identity.vendor?.trim().isNotEmpty ?? false) countBranded++;
+      if (isPrivateAddressDevice(d, _isLaa(d))) countPrivate++;
+    }
+
     final filtered = state.devices
         .where((d) => _matches(d, state, l10n))
         .toList(growable: false)
@@ -271,6 +313,45 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           alignment: Alignment.centerLeft,
           child: SectionGuide(content: kGuideDevices),
         ),
+        if (!_privateBannerDismissed && countPrivate > 5) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.lightbulb_outline,
+                  size: 18,
+                  color: scheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.devicesPrivateAddrBanner,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSecondaryContainer,
+                        ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.close,
+                  icon: Icon(
+                    Icons.close,
+                    size: 18,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                  onPressed: () =>
+                      setState(() => _privateBannerDismissed = true),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         Row(
           children: [
@@ -337,31 +418,76 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 onSelected: (_) => setState(() => _activeNetworkOnly = false),
               ),
             ChoiceChip(
-              label: Text(l10n.devicesQuickFilterAll),
+              label: Text(
+                l10n.devicesChipWithCount(l10n.devicesQuickFilterAll, countAll),
+              ),
               selected: _quickFilter == DeviceQuickFilter.all,
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.all),
             ),
             ChoiceChip(
-              label: Text(l10n.devicesQuickFilterOnline),
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterOnline,
+                  countOnline,
+                ),
+              ),
               selected: _quickFilter == DeviceQuickFilter.online,
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.online),
             ),
             ChoiceChip(
-              label: Text(l10n.devicesQuickFilterKnown),
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterKnown,
+                  countKnown,
+                ),
+              ),
               selected: _quickFilter == DeviceQuickFilter.known,
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.known),
             ),
             ChoiceChip(
-              label: Text(l10n.devicesQuickFilterUnknown),
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterBranded,
+                  countBranded,
+                ),
+              ),
+              selected: _quickFilter == DeviceQuickFilter.branded,
+              onSelected: (_) =>
+                  setState(() => _quickFilter = DeviceQuickFilter.branded),
+            ),
+            ChoiceChip(
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterPrivateAddr,
+                  countPrivate,
+                ),
+              ),
+              selected: _quickFilter == DeviceQuickFilter.privateAddress,
+              onSelected: (_) => setState(
+                () => _quickFilter = DeviceQuickFilter.privateAddress,
+              ),
+            ),
+            ChoiceChip(
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterUnknown,
+                  countUnknown,
+                ),
+              ),
               selected: _quickFilter == DeviceQuickFilter.unknown,
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.unknown),
             ),
             ChoiceChip(
-              label: Text(l10n.devicesQuickFilterStaleOffline),
+              label: Text(
+                l10n.devicesChipWithCount(
+                  l10n.devicesQuickFilterStaleOffline,
+                  countStaleOff,
+                ),
+              ),
               selected: _quickFilter == DeviceQuickFilter.staleOffline,
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.staleOffline),
@@ -402,24 +528,61 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                     final d = filtered[index];
                     final primary =
                         d.addresses.isNotEmpty ? d.addresses.first : null;
-                    final hasMac =
-                        primary?.mac != null && primary!.mac!.trim().isNotEmpty;
-                    final isLaa =
-                        isLocallyAdministeredOrMulticastMac(primary?.mac);
+                    final isLaa = _isLaa(d);
+                    final isPrivate = isPrivateAddressDevice(d, isLaa);
                     final macTail = shortMacDiscriminator(primary?.mac);
                     final custom = d.customName?.trim();
+                    final isGateway = d.classification.category ==
+                        DeviceClassificationCategory.routerGateway;
+                    final isGearCandidate = !isGateway &&
+                        isNetworkGearVendor(d.identity.vendor);
+
                     final displayTitle = (custom != null && custom.isNotEmpty)
                         ? custom
                         : (d.identity.hostname ??
                             d.identity.mdnsName ??
                             d.identity.ssdpFriendlyName ??
-                            primary?.ip ??
-                            d.deviceId);
-                    final isGateway = d.classification.category ==
-                        DeviceClassificationCategory.routerGateway;
+                            (isPrivate
+                                ? l10n.devicesPrivateAddrTitle
+                                : (d.identity.vendor ??
+                                    primary?.ip ??
+                                    d.deviceId)));
+
                     final relTime = formatRelativeLastSeen(l10n, d.lastSeenAt);
                     final dotColor = _statusDotColor(d.status, scheme);
                     final isKnown = d.trustState == TrustState.known;
+
+                    final titleWidget = Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            displayTitle,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (isPrivate && custom == null) ...[
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: l10n.devicesPrivateAddrTooltip,
+                            child: Icon(
+                              Icons.visibility_off_outlined,
+                              size: 15,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        if (macTail != null) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '· $macTail',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ],
+                    );
 
                     return Card(
                       child: ListTile(
@@ -427,7 +590,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                           clipBehavior: Clip.none,
                           children: [
                             Icon(
-                              iconForDeviceCategory(d.classification.category),
+                              isPrivate
+                                  ? Icons.devices_other_outlined
+                                  : iconForDeviceCategory(
+                                      d.classification.category,
+                                    ),
                             ),
                             Positioned(
                               right: -2,
@@ -447,32 +614,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             ),
                           ],
                         ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                displayTitle,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (macTail != null) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                '· $macTail',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ],
-                        ),
+                        title: titleWidget,
                         subtitle: Text(
                           [
                             if (primary != null) primary.ip,
-                            if (hasMac) primary.mac!,
-                            if (d.identity.vendor != null) d.identity.vendor!,
-                            '${localizedDeviceStatus(l10n, d.status)} · $relTime',
+                            if (d.identity.vendor != null &&
+                                displayTitle != d.identity.vendor)
+                              d.identity.vendor!,
+                            relTime,
                           ].join(' · '),
                         ),
                         trailing: Wrap(
@@ -482,15 +631,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             if (isGateway)
                               Chip(
                                 visualDensity: VisualDensity.compact,
-                                label: Text(l10n.devicesGatewayBadge),
-                              ),
-                            if (hasActiveNet)
-                              Chip(
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
-                                  state.isOnActiveNetwork(d)
-                                      ? l10n.devicesOnActiveNet
-                                      : l10n.devicesHistoricalNet,
+                                label: Text(l10n.catRouter),
+                              )
+                            else if (isGearCandidate)
+                              Tooltip(
+                                message: l10n.devicesNetworkGearTooltip,
+                                child: Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(l10n.devicesNetworkGearBadge),
                                 ),
                               ),
                             if (d.mergedInto != null)
@@ -498,21 +646,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                                 visualDensity: VisualDensity.compact,
                                 label: Text(l10n.devicesMergedBadge),
                               ),
-                            if (hasMac)
-                              Chip(
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
-                                  isLaa
-                                      ? l10n.devicesMacRandom
-                                      : l10n.devicesMacFactory,
-                                ),
-                              ),
-                            Chip(
-                              visualDensity: VisualDensity.compact,
-                              label: Text(
-                                localizedTrustState(l10n, d.trustState),
-                              ),
-                            ),
                             IconButton(
                               tooltip: isKnown
                                   ? l10n.devicesUnmarkKnown

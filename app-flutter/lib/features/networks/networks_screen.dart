@@ -78,6 +78,61 @@ class NetworksScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _deleteNetwork(
+    BuildContext context,
+    WidgetRef ref,
+    NetworkProfile net,
+    bool isActive,
+    AppLocalizations l10n,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.networksDeleteConfirmTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.networksDeleteConfirmBody),
+            if (isActive) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.networksDeleteActiveWarning,
+                style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(l10n.networksDeleteButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(engineControllerProvider.notifier).deleteNetworkProfile(
+            net.networkId,
+            allowActive: isActive,
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.networksDeletedToast)),
+      );
+    } catch (err) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$err')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -179,14 +234,29 @@ class NetworksScreen extends ConsumerWidget {
                           value: net.currentGatewayMac ?? '—',
                         ),
                         const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _approveBaseline(context, ref, net),
-                            icon: const Icon(Icons.verified_outlined),
-                            label: const Text('Gateway Baseline Onayla'),
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _deleteNetwork(
+                                context,
+                                ref,
+                                net,
+                                isActive,
+                                l10n,
+                              ),
+                              icon: const Icon(Icons.delete_outline),
+                              label: Text(l10n.networksDeleteButton),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _approveBaseline(context, ref, net),
+                              icon: const Icon(Icons.verified_outlined),
+                              label: const Text('Gateway Baseline Onayla'),
+                            ),
+                          ],
                         ),
                       ],
                     ),

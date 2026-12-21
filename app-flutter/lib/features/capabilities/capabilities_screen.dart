@@ -2,11 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/core/app_preferences.dart';
 import 'package:netpulse_app/core/export_writer.dart';
 import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
+import 'package:netpulse_app/generated/default_client/models/cleanup_stale_devices_report.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_preview.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_report.dart';
+import 'package:netpulse_app/generated/default_client/models/reset_storage_report.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/glossary_dialog.dart';
@@ -23,6 +26,8 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
   String? _exportedJson;
   String? _savedPath;
   PurgeReport? _lastPurgeReport;
+  CleanupStaleDevicesReport? _lastStaleReport;
+  ResetStorageReport? _lastResetReport;
   String? _kvkkError;
   bool _busy = false;
 
@@ -64,12 +69,12 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
     }
   }
 
-  Future<void> _confirmAndPurge() async {
+  Future<void> _confirmAndPurge({int? standardDays}) async {
     PurgePreview? preview;
     try {
       preview = await ref
           .read(engineControllerProvider.notifier)
-          .previewPurgeStorage();
+          .previewPurgeStorage(standardDays: standardDays);
     } catch (_) {
       preview = null;
     }
@@ -136,7 +141,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
     try {
       final rep = await ref
           .read(engineControllerProvider.notifier)
-          .purgeStorage(confirm: true, deleteBackups: false);
+          .purgeStorage(
+            confirm: true,
+            deleteBackups: false,
+            standardDays: standardDays,
+          );
       if (mounted) {
         setState(() => _lastPurgeReport = rep);
       }
@@ -149,10 +158,117 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
     }
   }
 
+  Future<void> _confirmAndCleanupStale(AppLocalizations l10n) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.dataCleanupStaleTitle),
+        content: Text(l10n.dataCleanupStaleBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.dataCleanupConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _kvkkError = null;
+    });
+    try {
+      final rep = await ref
+          .read(engineControllerProvider.notifier)
+          .cleanupStaleDevices(confirm: true);
+      if (mounted) {
+        setState(() => _lastStaleReport = rep);
+      }
+    } catch (err) {
+      if (mounted) {
+        setState(() => _kvkkError = '$err');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmAndResetAll(AppLocalizations l10n) async {
+    var delBackups = false;
+    var delExports = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setLocal) => AlertDialog(
+          title: Text(l10n.dataCleanupResetTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.dataCleanupResetBody),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: delBackups,
+                onChanged: (v) => setLocal(() => delBackups = v ?? false),
+                title: Text(l10n.dataCleanupDeleteBackups),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: delExports,
+                onChanged: (v) => setLocal(() => delExports = v ?? false),
+                title: Text(l10n.dataCleanupDeleteExports),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: Text(l10n.dataCleanupConfirmReset),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _kvkkError = null;
+    });
+    try {
+      final rep = await ref
+          .read(engineControllerProvider.notifier)
+          .resetStorage(
+            confirm: true,
+            deleteBackups: delBackups,
+            deleteExports: delExports,
+          );
+      if (mounted) {
+        setState(() => _lastResetReport = rep);
+      }
+    } catch (err) {
+      if (mounted) {
+        setState(() => _kvkkError = '$err');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
+    final prefs = ref.watch(appPreferencesProvider);
+    final prefsCtrl = ref.read(appPreferencesProvider.notifier);
     final caps = state.capabilities;
     final connected = state.connectionState == EngineConnectionState.connected;
 
@@ -179,11 +295,43 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${l10n.settingsThemeLabel}:',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                ChoiceChip(
+                  label: Text(l10n.themeSystem),
+                  selected: prefs.themeMode == ThemeMode.system,
+                  onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.system),
+                ),
+                ChoiceChip(
+                  label: Text(l10n.themeLight),
+                  selected: prefs.themeMode == ThemeMode.light,
+                  onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.light),
+                ),
+                ChoiceChip(
+                  label: Text(l10n.themeDark),
+                  selected: prefs.themeMode == ThemeMode.dark,
+                  onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.dark),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Gizlilik ve KVKK Veri Yönetimi',
+                  l10n.dataCleanupTitle,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
@@ -220,9 +368,30 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                       ),
                     ],
                     OutlinedButton.icon(
+                      onPressed: connected && !_busy
+                          ? () => _confirmAndPurge(standardDays: 7)
+                          : null,
+                      icon: const Icon(Icons.cleaning_services_outlined),
+                      label: Text(l10n.dataCleanupPurge7d),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: connected && !_busy ? _confirmAndPurge : null,
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Verileri Temizle'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: connected && !_busy
+                          ? () => _confirmAndCleanupStale(l10n)
+                          : null,
+                      icon: const Icon(Icons.person_remove_outlined),
+                      label: Text(l10n.dataCleanupStaleButton),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: connected && !_busy
+                          ? () => _confirmAndResetAll(l10n)
+                          : null,
+                      icon: const Icon(Icons.restart_alt_outlined),
+                      label: Text(l10n.dataCleanupResetButton),
                     ),
                   ],
                 ),
@@ -294,6 +463,67 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                     label: 'Koruma notu',
                     value: _lastPurgeReport!.retainedTablesNote,
                   ),
+                ],
+                if (_lastStaleReport != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    l10n.dataCleanupStaleTitle,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  InfoRow(
+                    label: 'Silinen cihazlar',
+                    value: '${_lastStaleReport!.deletedDevices}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen adresler',
+                    value: '${_lastStaleReport!.deletedAddresses}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen gözlemler',
+                    value: '${_lastStaleReport!.deletedObservations}',
+                  ),
+                ],
+                if (_lastResetReport != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    l10n.dataCleanupResetTitle,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  InfoRow(
+                    label: 'Silinen ağlar',
+                    value: '${_lastResetReport!.deletedNetworks}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen cihazlar',
+                    value: '${_lastResetReport!.deletedDevices}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen taramalar',
+                    value: '${_lastResetReport!.deletedScanRuns}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen olaylar',
+                    value: '${_lastResetReport!.deletedEvents}',
+                  ),
+                  InfoRow(
+                    label: 'Silinen kamera bulguları',
+                    value: '${_lastResetReport!.deletedCameraFindings}',
+                  ),
+                  if (_lastResetReport!.deletedBackupFiles.isNotEmpty)
+                    InfoRow(
+                      label: 'Silinen yedekler',
+                      value: _lastResetReport!.deletedBackupFiles.join(', '),
+                    ),
+                  if (_lastResetReport!.deletedExportFiles.isNotEmpty)
+                    InfoRow(
+                      label: 'Silinen dışa aktarımlar',
+                      value: _lastResetReport!.deletedExportFiles.join(', '),
+                    ),
+                  if (_lastResetReport!.warnings.isNotEmpty)
+                    InfoRow(
+                      label: l10n.dataCleanupWarningsLabel,
+                      value: _lastResetReport!.warnings.join(' | '),
+                    ),
                 ],
               ],
             ),

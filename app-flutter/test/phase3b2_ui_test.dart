@@ -540,8 +540,20 @@ void main() {
     await tester.tap(find.text('Verileri Temizle'));
     await tester.pumpAndSettle();
     expect(find.textContaining('tüm veritabanını silmez'), findsOneWidget);
-    expect(find.textContaining('30 günden eski'), findsOneWidget);
-    expect(find.textContaining('7 günden eski'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('30 günden eski'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('7 günden eski'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Devam Et'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kalıcı Olarak Temizle'));
@@ -971,12 +983,12 @@ void main() {
       KeyedSubtree(key: UniqueKey(), child: _wrap('/devices', _FullFakeController(mixed))),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Bu ağda'), findsOneWidget);
-    expect(find.text('Geçmiş ağ'), findsNothing); // default filter hides past-network devices
+    expect(find.textContaining('10.20.0.1'), findsOneWidget);
+    expect(find.textContaining('192.168.10.1'), findsNothing); // default filter hides past-network devices
     await tester.tap(find.text('Tüm ağlar'));
     await tester.pumpAndSettle();
-    expect(find.text('Bu ağda'), findsOneWidget);
-    expect(find.text('Geçmiş ağ'), findsOneWidget);
+    expect(find.textContaining('10.20.0.1'), findsOneWidget);
+    expect(find.textContaining('192.168.10.1'), findsOneWidget);
 
     // No active network known -> all devices labelled as such.
     await pumpOverview(base);

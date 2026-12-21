@@ -376,7 +376,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Quick filter: Online hides offline Old-Printer.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Online'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Online (2)'));
     await tester.pumpAndSettle();
     expect(find.text('Old-Printer'), findsNothing);
     expect(find.text('My-Laptop'), findsOneWidget);
@@ -393,13 +393,13 @@ void main() {
     );
 
     // 3. Quick filter: Known (Mine) shows only My-Laptop.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Known (Mine)'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Known (Mine) (1)'));
     await tester.pumpAndSettle();
     expect(find.text('My-Laptop'), findsOneWidget);
     expect(find.text('Dorm-Phone'), findsNothing);
 
     // 4. Reset to All and search by separator-less last 4 MAC hex chars (`8877`).
-    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All (3)'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '8877');
     await tester.pumpAndSettle();

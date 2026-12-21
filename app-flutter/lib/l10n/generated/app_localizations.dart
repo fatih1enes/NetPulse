@@ -1090,6 +1090,203 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count}d ago'**
   String devicesLastSeenDays(int count);
+
+  /// No description provided for @devicesQuickFilterBranded.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded'**
+  String get devicesQuickFilterBranded;
+
+  /// No description provided for @devicesQuickFilterPrivateAddr.
+  ///
+  /// In en, this message translates to:
+  /// **'Private-address'**
+  String get devicesQuickFilterPrivateAddr;
+
+  /// No description provided for @devicesPrivateAddrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Private-address device'**
+  String get devicesPrivateAddrTitle;
+
+  /// No description provided for @devicesPrivateAddrTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Modern phones and laptops hide their brand for privacy'**
+  String get devicesPrivateAddrTooltip;
+
+  /// No description provided for @devicesNetworkGearBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible network gear'**
+  String get devicesNetworkGearBadge;
+
+  /// No description provided for @devicesNetworkGearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Deterministic vendor name match only — exact model/role is not guaranteed'**
+  String get devicesNetworkGearTooltip;
+
+  /// No description provided for @devicesPrivateAddrBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: If your own device does not show a brand name, search by its IP or the last 4 characters of its MAC address from Wi-Fi settings.'**
+  String get devicesPrivateAddrBanner;
+
+  /// No description provided for @devicesChipWithCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String devicesChipWithCount(String label, int count);
+
+  /// No description provided for @overviewSimpleSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} devices found · {online} online · {known} known · {privateCount} private-address'**
+  String overviewSimpleSummary(
+    int total,
+    int online,
+    int known,
+    int privateCount,
+  );
+
+  /// No description provided for @devicesDeleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Device'**
+  String get devicesDeleteButton;
+
+  /// No description provided for @devicesDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Device'**
+  String get devicesDeleteConfirmTitle;
+
+  /// No description provided for @devicesDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this device record and its local observations? Known devices are protected.'**
+  String get devicesDeleteConfirmBody;
+
+  /// No description provided for @devicesDeletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Device deleted.'**
+  String get devicesDeletedToast;
+
+  /// No description provided for @networksDeleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Network'**
+  String get networksDeleteButton;
+
+  /// No description provided for @networksDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Network Profile'**
+  String get networksDeleteConfirmTitle;
+
+  /// No description provided for @networksDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this network profile along with its devices, scan runs, events, and camera findings? This cannot be undone.'**
+  String get networksDeleteConfirmBody;
+
+  /// No description provided for @networksDeleteActiveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: This is your currently active network profile.'**
+  String get networksDeleteActiveWarning;
+
+  /// No description provided for @networksDeletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Network profile deleted.'**
+  String get networksDeletedToast;
+
+  /// No description provided for @dataCleanupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Privacy Cleanup'**
+  String get dataCleanupTitle;
+
+  /// No description provided for @dataCleanupPurge7d.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean older than 7 days'**
+  String get dataCleanupPurge7d;
+
+  /// No description provided for @dataCleanupPurge30d.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean older than 30 days'**
+  String get dataCleanupPurge30d;
+
+  /// No description provided for @dataCleanupStaleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove stale unknown devices'**
+  String get dataCleanupStaleButton;
+
+  /// No description provided for @dataCleanupStaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Stale / Offline Unknown Devices'**
+  String get dataCleanupStaleTitle;
+
+  /// No description provided for @dataCleanupStaleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only unknown, unnamed devices that are stale or offline will be deleted. Known and custom-named devices are always kept.'**
+  String get dataCleanupStaleBody;
+
+  /// No description provided for @dataCleanupResetButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Fresh (Reset All Data)'**
+  String get dataCleanupResetButton;
+
+  /// No description provided for @dataCleanupResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset All Scan Data'**
+  String get dataCleanupResetTitle;
+
+  /// No description provided for @dataCleanupResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase all networks, devices, scans, events, and camera findings from local storage. This cannot be undone.'**
+  String get dataCleanupResetBody;
+
+  /// No description provided for @dataCleanupDeleteBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete local backup (.db) files'**
+  String get dataCleanupDeleteBackups;
+
+  /// No description provided for @dataCleanupDeleteExports.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete local export (.json / .csv) files'**
+  String get dataCleanupDeleteExports;
+
+  /// No description provided for @dataCleanupConfirmReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase Everything'**
+  String get dataCleanupConfirmReset;
+
+  /// No description provided for @dataCleanupConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean Up'**
+  String get dataCleanupConfirmAction;
+
+  /// No description provided for @dataCleanupWarningsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
+  String get dataCleanupWarningsLabel;
 }
 
 class _AppLocalizationsDelegate
