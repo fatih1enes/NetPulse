@@ -2,28 +2,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/core/app_preferences.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
 class _NavItem {
-  const _NavItem(this.path, this.label, this.icon);
+  const _NavItem(this.path, this.icon);
 
   final String path;
-  final String label;
   final IconData icon;
 }
 
 const List<_NavItem> _navItems = <_NavItem>[
-  _NavItem('/', 'Genel Bakış', Icons.dashboard_outlined),
-  _NavItem('/networks', 'Ağlar', Icons.router_outlined),
-  _NavItem('/devices', 'Cihazlar', Icons.devices_outlined),
-  _NavItem('/events', 'Olaylar', Icons.notifications_outlined),
-  _NavItem('/camera-audit', 'Kamera', Icons.videocam_outlined),
-  _NavItem('/diagnostics', 'Teşhis', Icons.troubleshoot_outlined),
-  _NavItem('/capabilities', 'Ayarlar', Icons.tune_outlined),
+  _NavItem('/', Icons.dashboard_outlined),
+  _NavItem('/networks', Icons.router_outlined),
+  _NavItem('/devices', Icons.devices_outlined),
+  _NavItem('/events', Icons.notifications_outlined),
+  _NavItem('/camera-audit', Icons.videocam_outlined),
+  _NavItem('/diagnostics', Icons.troubleshoot_outlined),
+  _NavItem('/capabilities', Icons.tune_outlined),
 ];
 
-/// Desktop shell with left NavigationRail and live status bar.
+/// Desktop shell with left NavigationRail, quick theme/language switchers, and status bar.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
 
@@ -39,32 +40,94 @@ class AppShell extends ConsumerWidget {
     return 0;
   }
 
-  String _connLabel(EngineConnectionState st) {
-    switch (st) {
-      case EngineConnectionState.disconnected:
-        return 'Bağlı değil';
-      case EngineConnectionState.starting:
-        return 'Başlatılıyor';
-      case EngineConnectionState.connected:
-        return 'Bağlı (Olay akışı)';
-      case EngineConnectionState.resyncing:
-        return 'Yeniden eşitleniyor';
-      case EngineConnectionState.error:
-        return 'Hata';
-    }
+  String _navLabel(AppLocalizations l10n, String path) {
+    return switch (path) {
+      '/' => l10n.navOverview,
+      '/networks' => l10n.navNetworks,
+      '/devices' => l10n.navDevices,
+      '/events' => l10n.navEvents,
+      '/camera-audit' => l10n.navCameraAudit,
+      '/diagnostics' => l10n.navDiagnostics,
+      '/capabilities' => l10n.navSettings,
+      _ => l10n.navOverview,
+    };
+  }
+
+  String _connLabel(AppLocalizations l10n, EngineConnectionState st) {
+    return switch (st) {
+      EngineConnectionState.disconnected => l10n.connDisconnected,
+      EngineConnectionState.starting => l10n.connStarting,
+      EngineConnectionState.connected => l10n.connConnected,
+      EngineConnectionState.resyncing => l10n.connResyncing,
+      EngineConnectionState.error => l10n.connError,
+    };
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
+    final prefs = ref.watch(appPreferencesProvider);
+    final prefsCtrl = ref.read(appPreferencesProvider.notifier);
     final location = GoRouterState.of(context).uri.path;
     final idx = _selectedIndex(location);
     final scheme = Theme.of(context).colorScheme;
+    final connText = _connLabel(l10n, state.connectionState);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NetPulse'),
+        title: Text(l10n.appTitle),
         actions: [
+          PopupMenuButton<ThemeMode>(
+            tooltip: l10n.themeTooltip,
+            icon: Icon(
+              switch (prefs.themeMode) {
+                ThemeMode.light => Icons.light_mode_outlined,
+                ThemeMode.dark => Icons.dark_mode_outlined,
+                ThemeMode.system => Icons.brightness_auto_outlined,
+              },
+            ),
+            onSelected: prefsCtrl.setThemeMode,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: ThemeMode.system,
+                child: Text(l10n.themeSystem),
+              ),
+              PopupMenuItem(
+                value: ThemeMode.light,
+                child: Text(l10n.themeLight),
+              ),
+              PopupMenuItem(
+                value: ThemeMode.dark,
+                child: Text(l10n.themeDark),
+              ),
+            ],
+          ),
+          PopupMenuButton<String>(
+            tooltip: l10n.languageTooltip,
+            icon: const Icon(Icons.translate_outlined),
+            onSelected: (code) {
+              if (code == 'system') {
+                prefsCtrl.setLocale(null);
+              } else {
+                prefsCtrl.setLocale(Locale(code));
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'system',
+                child: Text(l10n.langSystem),
+              ),
+              PopupMenuItem(
+                value: 'tr',
+                child: Text(l10n.langTurkish),
+              ),
+              PopupMenuItem(
+                value: 'en',
+                child: Text(l10n.langEnglish),
+              ),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Chip(
@@ -79,7 +142,7 @@ class AppShell extends ConsumerWidget {
                         ? scheme.error
                         : scheme.onSurfaceVariant,
               ),
-              label: Text(_connLabel(state.connectionState)),
+              label: Text(connText),
             ),
           ),
         ],
@@ -94,7 +157,7 @@ class AppShell extends ConsumerWidget {
               for (final item in _navItems)
                 NavigationRailDestination(
                   icon: Icon(item.icon),
-                  label: Text(item.label),
+                  label: Text(_navLabel(l10n, item.path)),
                 ),
             ],
           ),
@@ -120,9 +183,13 @@ class AppShell extends ConsumerWidget {
         color: scheme.surfaceContainerHighest,
         alignment: Alignment.centerLeft,
         child: Text(
-          'Yerel motor: ${_connLabel(state.connectionState)}'
-          '${state.events.isNotEmpty ? ' · ${state.events.length} olay' : ''}'
-          '${state.resyncCount > 0 ? ' · Yeniden eşitleme: ${state.resyncCount}' : ''}',
+          [
+            l10n.statusBarEngine(connText),
+            if (state.events.isNotEmpty)
+              l10n.statusBarEventsCount(state.events.length),
+            if (state.resyncCount > 0)
+              l10n.statusBarResyncCount(state.resyncCount),
+          ].join(' · '),
           style: Theme.of(context).textTheme.labelSmall,
         ),
       ),

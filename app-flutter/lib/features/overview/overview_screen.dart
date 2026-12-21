@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
@@ -10,6 +11,7 @@ import 'package:netpulse_app/generated/default_client/models/scan_progress.dart'
 import 'package:netpulse_app/generated/default_client/models/scan_progress_stage.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/start_scan_request_mode.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -141,6 +143,7 @@ class OverviewScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final loc = ref.watch(engineLocationProvider);
     final state = ref.watch(engineControllerProvider);
     final ctrl = ref.read(engineControllerProvider.notifier);
@@ -161,7 +164,7 @@ class OverviewScreen extends ConsumerWidget {
 
     return ListView(
       children: [
-        Text('Genel Bakış', style: Theme.of(context).textTheme.headlineSmall),
+        Text(l10n.overviewTitle, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 6),
         const SectionGuide(content: kGuideOverview),
         const SizedBox(height: 12),
@@ -174,7 +177,7 @@ class OverviewScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Motor ikilisi bulunamadı',
+                    l10n.overviewEngineMissingTitle,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onErrorContainer,
                         ),
@@ -207,11 +210,11 @@ class OverviewScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Motor ve Tarama Kontrolü',
+                  l10n.overviewEngineControls,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                const Text(kResponsibleUseNotice),
+                Text(l10n.responsibleUseNotice),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -230,8 +233,8 @@ class OverviewScreen extends ConsumerWidget {
                       icon: const Icon(Icons.play_arrow),
                       label: Text(
                         state.connectionState == EngineConnectionState.error
-                            ? 'Motoru Yeniden Başlat'
-                            : 'Motoru Başlat',
+                            ? l10n.overviewRestartEngine
+                            : l10n.overviewStartEngine,
                       ),
                     ),
                     OutlinedButton.icon(
@@ -240,7 +243,7 @@ class OverviewScreen extends ConsumerWidget {
                           ? () => ctrl.stop()
                           : null,
                       icon: const Icon(Icons.stop),
-                      label: const Text('Motoru Durdur'),
+                      label: Text(l10n.overviewStopEngine),
                     ),
                     FilledButton.tonalIcon(
                       onPressed: isConnected && !state.isScanning
@@ -251,7 +254,7 @@ class OverviewScreen extends ConsumerWidget {
                               )
                           : null,
                       icon: const Icon(Icons.radar),
-                      label: const Text('Manuel Tarama Başlat'),
+                      label: Text(l10n.overviewQuickScan),
                     ),
                     OutlinedButton.icon(
                       onPressed: isConnected && !state.isScanning
@@ -262,27 +265,27 @@ class OverviewScreen extends ConsumerWidget {
                               )
                           : null,
                       icon: const Icon(Icons.tune),
-                      label: const Text('Gelişmiş Tarama Seçenekleri'),
+                      label: Text(l10n.overviewAdvancedScan),
                     ),
                     if (state.isScanning)
                       FilledButton.icon(
                         onPressed: ctrl.cancelScan,
                         icon: const Icon(Icons.stop_circle_outlined),
-                        label: const Text('Taramayı Durdur'),
+                        label: Text(l10n.overviewCancelScan),
                       ),
                   ],
                 ),
                 if (state.connectionState == EngineConnectionState.starting) ...[
                   const SizedBox(height: 10),
-                  const Row(
+                  Row(
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      SizedBox(width: 8),
-                      Text('Yerel motor başlatılıyor...'),
+                      const SizedBox(width: 8),
+                      Text(l10n.overviewEngineStarting),
                     ],
                   ),
                 ],
@@ -315,7 +318,7 @@ class OverviewScreen extends ConsumerWidget {
                               'Blok: ${state.scanProgress!.blocksCompleted}/${state.scanProgress!.blocksTotal} · '
                               'İşlenen: ${state.scanProgress!.hostsProcessed}/${state.scanProgress!.hostsTotalEstimate} · '
                               'Bulunan: ${state.scanProgress!.hostsFound} · '
-                              'Hız: ${state.scanProgress!.rateProfile.toJson()} · '
+                              '${localizedRateProfile(l10n, state.scanProgress!.rateProfile)} · '
                               'Süre: ${(state.scanProgress!.elapsedMs / 1000.0).toStringAsFixed(1)} sn',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
@@ -361,7 +364,7 @@ class OverviewScreen extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Önceki kayıtlı ağ verisi gösteriliyor (aktif ağ henüz taranmadı).',
+                      l10n.overviewHistoricalOnlyBanner,
                       style: TextStyle(
                         color:
                             Theme.of(context).colorScheme.onTertiaryContainer,
@@ -378,30 +381,30 @@ class OverviewScreen extends ConsumerWidget {
           children: [
             _MetricCard(
               title: activeNet != null
-                  ? 'Aktif Cihaz (bu ağ)'
-                  : 'Aktif Cihaz (tüm ağlar)',
+                  ? l10n.overviewMetricActiveThisNet
+                  : l10n.overviewMetricActiveAllNets,
               value: activeNet != null
                   ? '${state.activeNetworkDevices.length}'
                   : '${state.activeDevices.length}',
               icon: Icons.devices_outlined,
             ),
             _MetricCard(
-              title: 'Ağ Profili',
+              title: l10n.overviewMetricNetworks,
               value: '${state.networks.length}',
               icon: Icons.router_outlined,
             ),
             _MetricCard(
-              title: 'Olay Sayısı',
+              title: l10n.overviewMetricEvents,
               value: '${state.events.length}',
               icon: Icons.notifications_outlined,
             ),
             _MetricCard(
-              title: 'Kamera Bulgusu',
+              title: l10n.overviewMetricCameraFindings,
               value: '$cameraFindingsCount',
               icon: Icons.videocam_outlined,
             ),
             _MetricCard(
-              title: 'Kimlik Güveni',
+              title: l10n.overviewMetricIdentityConfidence,
               value: activeNet?.identityConfidence.toJson() ?? '—',
               icon: Icons.verified_user_outlined,
             ),

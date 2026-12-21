@@ -7,6 +7,7 @@ import 'package:netpulse_app/generated/default_client/models/device.dart';
 import 'package:netpulse_app/generated/default_client/models/event_envelope.dart';
 import 'package:netpulse_app/generated/default_client/models/event_severity.dart';
 import 'package:netpulse_app/generated/default_client/models/event_type.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -124,6 +125,7 @@ class EventsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
     final events = state.events.reversed.toList(growable: false);
     final devicesById = {for (final d in state.devices) d.deviceId: d};
@@ -133,7 +135,7 @@ class EventsScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Olay Merkezi', style: Theme.of(context).textTheme.headlineSmall),
+        Text(l10n.eventsTitle, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 6),
         const Align(
           alignment: Alignment.centerLeft,
@@ -159,11 +161,11 @@ class EventsScreen extends ConsumerWidget {
         const SizedBox(height: 8),
         Expanded(
           child: items.isEmpty
-              ? const Card(
+              ? Card(
                   child: Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('Henüz olay alınmadı.'),
+                      padding: const EdgeInsets.all(24),
+                      child: Text(l10n.eventsEmpty),
                     ),
                   ),
                 )

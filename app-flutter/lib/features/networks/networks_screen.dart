@@ -4,6 +4,7 @@ import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile_identity_confidence.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -79,6 +80,7 @@ class NetworksScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
     final networks = state.networks;
     final currentNetId = state.health?.currentNetworkId;
@@ -86,15 +88,15 @@ class NetworksScreen extends ConsumerWidget {
 
     return ListView(
       children: [
-        Text('Ağ Profilleri', style: Theme.of(context).textTheme.headlineSmall),
+        Text(l10n.networksTitle, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 6),
         const SectionGuide(content: kGuideNetworks),
         const SizedBox(height: 12),
         if (networks.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Kayıtlı ağ profili yok. Manuel tarama başlatabilirsiniz.'),
+              padding: const EdgeInsets.all(16),
+              child: Text(l10n.networksEmpty),
             ),
           )
         else

@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.dart';
 import 'package:netpulse_app/generated/default_client/models/device_status.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/live_activity_card.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
@@ -113,6 +115,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
     final report = state.cameraAudit;
     final findings = report?.findings ?? const [];
@@ -141,14 +144,14 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
           children: [
             Expanded(
               child: Text(
-                'Kamera & Ortam Güvenliği (Katman 1 — LAN)',
+                l10n.cameraTitle,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
             if (_running)
-              const OutlinedButton(
+              OutlinedButton(
                 onPressed: null,
-                child: Text('Çalışıyor...'),
+                child: Text(l10n.cameraRunning),
               )
             else
               FilledButton.icon(
@@ -157,7 +160,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                         ? _runAudit
                         : null,
                 icon: const Icon(Icons.security_outlined),
-                label: const Text('Kamera Denetimini Çalıştır'),
+                label: Text(l10n.cameraRunButton),
               ),
           ],
         ),
@@ -329,11 +332,11 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
         ],
         const SizedBox(height: 12),
         if (findings.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Text(
-                'Katman 1 (LAN) kamera bulgusu yok.\n0 cihaz bulundu ≠ ağ boş.',
+                l10n.cameraEmpty,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -355,7 +358,7 @@ class _CameraAuditScreenState extends ConsumerState<CameraAuditScreen> {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
-                        Chip(label: Text('Risk: ${f.riskLevel.toJson()}')),
+                        Chip(label: Text(localizedRiskLevel(l10n, f.riskLevel))),
                         const SizedBox(width: 6),
                         Chip(label: Text('Katman: ${f.sourceLayer.toJson()}')),
                       ],

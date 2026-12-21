@@ -1,12 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
+import 'package:netpulse_app/core/app_preferences.dart';
+import 'package:netpulse_app/core/export_writer.dart';
+import 'package:netpulse_app/features/common/enum_labels.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_preview.dart';
 import 'package:netpulse_app/generated/default_client/models/purge_report.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/glossary_dialog.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
@@ -48,22 +50,13 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
 
   Future<void> _saveExportLocally(String jsonStr) async {
     try {
-      final base = Platform.environment['LOCALAPPDATA'] ??
-          Platform.environment['XDG_DATA_HOME'] ??
-          Directory.systemTemp.path;
-      final dir = Directory(
-        '$base${Platform.pathSeparator}NetPulse${Platform.pathSeparator}exports',
+      final path = await writeLocalExportFile(
+        prefix: 'netpulse-export',
+        extension: 'json',
+        contents: jsonStr,
       );
-      await dir.create(recursive: true);
-      final ts = DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .replaceAll(':', '-')
-          .replaceAll('.', '-');
-      final file = File('${dir.path}${Platform.pathSeparator}netpulse-export-$ts.json');
-      await file.writeAsString(jsonStr, flush: true);
       if (mounted) {
-        setState(() => _savedPath = file.path);
+        setState(() => _savedPath = path);
       }
     } catch (err) {
       if (mounted) {
@@ -159,7 +152,10 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(engineControllerProvider);
+    final prefs = ref.watch(appPreferencesProvider);
+    final prefsCtrl = ref.read(appPreferencesProvider.notifier);
     final caps = state.capabilities;
     final connected = state.connectionState == EngineConnectionState.connected;
 
@@ -169,20 +165,83 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
           children: [
             Expanded(
               child: Text(
-                'Kabiliyetler & Ayarlar',
+                l10n.settingsTitle,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
             OutlinedButton.icon(
               onPressed: () => showNetworkGlossaryDialog(context),
               icon: const Icon(Icons.menu_book_outlined),
-              label: const Text('Ağ Terimleri Sözlüğü'),
+              label: Text(l10n.settingsGlossaryButton),
             ),
           ],
         ),
         const SizedBox(height: 6),
         const SectionGuide(content: kGuideCapabilities),
         const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.settingsAppearanceTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('${l10n.settingsThemeLabel}:'),
+                    ChoiceChip(
+                      label: Text(l10n.themeSystem),
+                      selected: prefs.themeMode == ThemeMode.system,
+                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.system),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.themeLight),
+                      selected: prefs.themeMode == ThemeMode.light,
+                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.light),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.themeDark),
+                      selected: prefs.themeMode == ThemeMode.dark,
+                      onSelected: (_) => prefsCtrl.setThemeMode(ThemeMode.dark),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('${l10n.settingsLanguageLabel}:'),
+                    ChoiceChip(
+                      label: Text(l10n.langSystem),
+                      selected: prefs.locale == null,
+                      onSelected: (_) => prefsCtrl.setLocale(null),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.langTurkish),
+                      selected: prefs.locale?.languageCode == 'tr',
+                      onSelected: (_) => prefsCtrl.setLocale(const Locale('tr')),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.langEnglish),
+                      selected: prefs.locale?.languageCode == 'en',
+                      onSelected: (_) => prefsCtrl.setLocale(const Locale('en')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -314,11 +373,11 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Zorunlu UI Güvenlik Dili',
+                  l10n.settingsSafetyTitle,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                for (final notice in kMandatorySafetyNotices)
+                for (final notice in localizedMandatorySafetyNotices(l10n))
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text('• $notice'),
