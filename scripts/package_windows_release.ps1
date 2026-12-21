@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$Version = "1.0.0",
     [switch]$SkipSmokeTest
@@ -48,6 +48,11 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "pe_verify failed with exit code $LASTEXITCODE"
     }
+    $engVerInfo = (Get-Item $engineOut).VersionInfo
+    if ($engVerInfo.ProductName -ne "NetPulse") {
+        throw "Expected embedded PE ProductName 'NetPulse' in netpulse-engine.exe, got '$($engVerInfo.ProductName)'"
+    }
+    Write-Host "ENGINE_PE_META=ProductName=$($engVerInfo.ProductName) FileVersion=$($engVerInfo.FileVersion)"
 }
 finally {
     if ($null -eq $prevCgo) { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue } else { $env:CGO_ENABLED = $prevCgo }
@@ -79,7 +84,9 @@ if (-not (Test-Path (Join-Path $flutterReleaseDir "netpulse_app.exe"))) {
 Write-Host "[3/4] Assembling portable package '$pkgName'..."
 Copy-Item -Path (Join-Path $flutterReleaseDir "*") -Destination $stageDir -Recurse -Force
 Copy-Item -Path $ouiSource -Destination (Join-Path $stageDir "ieee_prefixes.db") -Force
+Copy-Item -Path (Join-Path $repoRoot "LICENSE") -Destination (Join-Path $stageDir "LICENSE") -Force
 Copy-Item -Path (Join-Path $repoRoot "README.md") -Destination (Join-Path $stageDir "README.md") -Force
+Copy-Item -Path (Join-Path $repoRoot "README.tr.md") -Destination (Join-Path $stageDir "README.tr.md") -Force
 Copy-Item -Path (Join-Path $repoRoot "THIRD_PARTY_NOTICES.md") -Destination (Join-Path $stageDir "THIRD_PARTY_NOTICES.md") -Force
 
 # 4. Create ZIP + POSIX-compatible LF SHA256 checksum file.

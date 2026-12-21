@@ -1,0 +1,137 @@
+name: Release - Windows x64 Portable
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading 'v' (dry-run build; does not publish a GitHub Release)"
+        required: false
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build-and-release-windows:
+    name: Build, Verify, Attest & Draft Release (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: meta
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF_NAME
+            $ver = $tag.Substring(1)
+            $isTag = "true"
+          } else {
+            $ver = "${{ inputs.version }}".Trim()
+            if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.0" }
+            $tag = "v$ver"
+            $isTag = "false"
+          }
+          if ($ver -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') {
+            throw "Invalid semantic version: '$ver'"
+          }
+          $isPrerelease = if ($ver -match '-') { "true" } else { "false" }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_tag=$isTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved release: tag=$tag version=$ver is_tag=$isTag prerelease=$isPrerelease"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate contract/golden fixtures and build live IEEE OUI database
+        run: |
+          python -m pip install -r scripts/requirements.txt
+          python scripts/validate_openapi.py
+          python scripts/validate_golden.py
+          python -m unittest discover -s scripts -p "test_oui_db.py" -v
+          python scripts/build_oui_db.py --fetch-live --output data/ieee_prefixes.db --timeout 45
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: engine-go/go.sum
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: Run static checks (go vet + flutter analyze)
+        run: |
+          Push-Location engine-go
+          try {
+            go vet -unsafeptr ./...
+            if ($LASTEXITCODE -ne 0) { throw "go vet failed" }
+          } finally {
+            Pop-Location
+          }
+          Push-Location app-flutter
+          try {
+            flutter pub get
+            if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed" }
+            flutter analyze
+            if ($LASTEXITCODE -ne 0) { throw "flutter analyze failed" }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Build portable Windows x64 package (CGO=0 + pe_verify + smoke test)
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows_release.ps1 -Version "${{ steps.meta.outputs.version }}"
+
+      - name: Upload portable release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetPulse-v${{ steps.meta.outputs.version }}-windows-x64
+          path: |
+            dist/NetPulse-v${{ steps.meta.outputs.version }}-windows-x64.zip
+            dist/NetPulse-v${{ steps.meta.outputs.version }}-windows-x64.zip.sha256
+          retention-days: 14
+
+      - name: Attest build provenance for ZIP and SHA256
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/NetPulse-v${{ steps.meta.outputs.version }}-windows-x64.zip
+            dist/NetPulse-v${{ steps.meta.outputs.version }}-windows-x64.zip.sha256
+
+      - name: Create draft GitHub Release on version tag
+        if: steps.meta.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zip = "dist/NetPulse-v$ver-windows-x64.zip"
+          $sha = "dist/NetPulse-v$ver-windows-x64.zip.sha256"
+          $argsList = @(
+            "release", "create", $tag,
+            $zip, $sha,
+            "--title", "NetPulse $tag (Windows x64 Portable)",
+            "--draft",
+            "--generate-notes"
+          )
+          if ("${{ steps.meta.outputs.is_prerelease }}" -eq "true") {
+            $argsList += "--prerelease"
+          }
+          & gh @argsList
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create failed with exit code $LASTEXITCODE"
+          }
