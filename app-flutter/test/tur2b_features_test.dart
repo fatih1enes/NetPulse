@@ -392,8 +392,8 @@ void main() {
       lessThan(tester.getTopLeft(find.text('My-Laptop')).dy),
     );
 
-    // 3. Quick filter: Known (Mine) shows only My-Laptop.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Known (Mine) (1)'));
+    // 3. Quick filter: Known shows only My-Laptop.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Known (1)'));
     await tester.pumpAndSettle();
     expect(find.text('My-Laptop'), findsOneWidget);
     expect(find.text('Dorm-Phone'), findsNothing);

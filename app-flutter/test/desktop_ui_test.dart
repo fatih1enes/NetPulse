@@ -444,8 +444,10 @@ void main() {
     expect(find.text('Alpha-Host'), findsOneWidget);
     expect(find.text('Tombstone-Host'), findsNothing);
 
-    // Reveal tombstones via switch
-    await tester.tap(find.byType(Switch));
+    // Reveal tombstones via the More menu
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Birleştirilmiş kayıtları göster'));
     await tester.pumpAndSettle();
     expect(find.text('Tombstone-Host'), findsOneWidget);
 

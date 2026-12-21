@@ -643,7 +643,7 @@ void main() {
     expect(find.textContaining('192.168.1.255:9'), findsOneWidget);
     await tester.tap(find.text('WoL Magic Packet Gönder'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('102 bayt -> 192.168.1.255:9'), findsOneWidget);
+    expect(find.textContaining('102 B -> 192.168.1.255:9'), findsOneWidget);
   });
 
   testWidgets('Diagnostics dynamic hotspot gateway, DNSSEC NOERROR note, and local-time Turkish events',
@@ -821,7 +821,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('İz sürme modu (traceroute_mode)'),
+      find.text('traceroute_mode'),
       300,
       scrollable: find
           .descendant(
@@ -830,7 +830,7 @@ void main() {
           )
           .first,
     );
-    expect(find.text('İz sürme modu (traceroute_mode)'), findsOneWidget);
+    expect(find.text('traceroute_mode'), findsOneWidget);
 
     // Case D: Camera screen updated permitted-network and client-isolation text
     await tester.pumpWidget(

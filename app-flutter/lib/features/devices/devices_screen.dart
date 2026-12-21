@@ -28,9 +28,33 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   DeviceSortMode _sortMode = DeviceSortMode.ipNumeric;
   bool _pinKnownFirst = false;
   DeviceClassificationCategory? _categoryFilter;
+  bool _networkGearOnly = false;
   bool _showTombstones = false;
   bool _activeNetworkOnly = true;
   bool _privateBannerDismissed = false;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool get _hasActiveFilters =>
+      _search.trim().isNotEmpty ||
+      _quickFilter != DeviceQuickFilter.all ||
+      _categoryFilter != null ||
+      _networkGearOnly;
+
+  void _clearFilters() {
+    setState(() {
+      _search = '';
+      _searchController.clear();
+      _quickFilter = DeviceQuickFilter.all;
+      _categoryFilter = null;
+      _networkGearOnly = false;
+    });
+  }
 
   bool _isBaseVisible(Device d, EngineState state) {
     if (_activeNetworkOnly &&
@@ -74,7 +98,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           return false;
         }
     }
-    if (_categoryFilter != null &&
+    if (_networkGearOnly) {
+      final isGateway = d.classification.category ==
+          DeviceClassificationCategory.routerGateway;
+      if (isGateway || !isNetworkGearVendor(d.identity.vendor)) {
+        return false;
+      }
+    } else if (_categoryFilter != null &&
         d.classification.category != _categoryFilter) {
       return false;
     }
@@ -269,24 +299,37 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     var countKnown = 0;
     var countBranded = 0;
     var countPrivate = 0;
-    var countUnknown = 0;
     var countStaleOff = 0;
+    var countGear = 0;
+    final categoryCounts = <DeviceClassificationCategory, int>{
+      for (final cat in DeviceClassificationCategory.values) cat: 0,
+    };
     for (final d in basePool) {
       if (d.status == DeviceStatus.online) countOnline++;
       if (d.status == DeviceStatus.stale || d.status == DeviceStatus.offline) {
         countStaleOff++;
       }
       if (d.trustState == TrustState.known) countKnown++;
-      if (d.trustState == TrustState.unknown) countUnknown++;
       if (d.identity.vendor?.trim().isNotEmpty ?? false) countBranded++;
       if (isPrivateAddressDevice(d, _isLaa(d))) countPrivate++;
+      categoryCounts[d.classification.category] =
+          (categoryCounts[d.classification.category] ?? 0) + 1;
+      if (d.classification.category != DeviceClassificationCategory.routerGateway &&
+          isNetworkGearVendor(d.identity.vendor)) {
+        countGear++;
+      }
     }
+    final mergedCount =
+        state.devices.where((d) => d.mergedInto != null).length;
 
     final filtered = state.devices
         .where((d) => _matches(d, state, l10n))
         .toList(growable: false)
       ..sort(_compareDevices);
     final hasActiveNet = state.activeNetwork != null;
+    final categoryMenuValue = _networkGearOnly
+        ? '__gear__'
+        : (_categoryFilter?.toJson() ?? '__all__');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -353,10 +396,16 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           ),
         ],
         const SizedBox(height: 8),
-        Row(
+        // Top control row: Search | Sort + Known first | Scope SegmentedButton | More (merged records)
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
+            SizedBox(
+              width: 320,
               child: TextField(
+                controller: _searchController,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   hintText: l10n.devicesSearchHint,
@@ -366,7 +415,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 onChanged: (v) => setState(() => _search = v),
               ),
             ),
-            const SizedBox(width: 12),
             DropdownButton<DeviceSortMode>(
               value: _sortMode,
               underline: const SizedBox.shrink(),
@@ -388,35 +436,60 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 if (v != null) setState(() => _sortMode = v);
               },
             ),
-            const SizedBox(width: 8),
-            Row(
-              children: [
-                Text(l10n.devicesShowTombstones),
-                Switch(
-                  value: _showTombstones,
-                  onChanged: (v) => setState(() => _showTombstones = v),
-                ),
-              ],
+            FilterChip(
+              avatar: const Icon(Icons.push_pin_outlined, size: 16),
+              label: Text(l10n.devicesPinKnown),
+              selected: _pinKnownFirst,
+              onSelected: (sel) => setState(() => _pinKnownFirst = sel),
             ),
+            if (hasActiveNet)
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l10n.devicesFilterActiveNet),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l10n.devicesFilterAllNets),
+                  ),
+                ],
+                selected: {_activeNetworkOnly},
+                onSelectionChanged: (sel) =>
+                    setState(() => _activeNetworkOnly = sel.first),
+              ),
+            if (mergedCount > 0)
+              PopupMenuButton<String>(
+                tooltip: l10n.devicesMoreOptions,
+                icon: const Icon(Icons.more_vert),
+                onSelected: (val) {
+                  if (val == 'toggle_merged') {
+                    setState(() => _showTombstones = !_showTombstones);
+                  }
+                },
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem<String>(
+                    value: 'toggle_merged',
+                    checked: _showTombstones,
+                    child: Text(
+                      l10n.devicesChipWithCount(
+                        l10n.devicesShowTombstones,
+                        mergedCount,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
         const SizedBox(height: 8),
+        // Single mutually-exclusive quick filter row (counted)
         Wrap(
           spacing: 8,
           runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (hasActiveNet)
-              ChoiceChip(
-                label: Text(l10n.devicesFilterActiveNet),
-                selected: _activeNetworkOnly,
-                onSelected: (_) => setState(() => _activeNetworkOnly = true),
-              ),
-            if (hasActiveNet)
-              ChoiceChip(
-                label: Text(l10n.devicesFilterAllNets),
-                selected: !_activeNetworkOnly,
-                onSelected: (_) => setState(() => _activeNetworkOnly = false),
-              ),
             ChoiceChip(
               label: Text(
                 l10n.devicesChipWithCount(l10n.devicesQuickFilterAll, countAll),
@@ -473,17 +546,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
             ChoiceChip(
               label: Text(
                 l10n.devicesChipWithCount(
-                  l10n.devicesQuickFilterUnknown,
-                  countUnknown,
-                ),
-              ),
-              selected: _quickFilter == DeviceQuickFilter.unknown,
-              onSelected: (_) =>
-                  setState(() => _quickFilter = DeviceQuickFilter.unknown),
-            ),
-            ChoiceChip(
-              label: Text(
-                l10n.devicesChipWithCount(
                   l10n.devicesQuickFilterStaleOffline,
                   countStaleOff,
                 ),
@@ -492,32 +554,112 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               onSelected: (_) =>
                   setState(() => _quickFilter = DeviceQuickFilter.staleOffline),
             ),
-            FilterChip(
-              avatar: const Icon(Icons.push_pin_outlined, size: 16),
-              label: Text(l10n.devicesPinKnown),
-              selected: _pinKnownFirst,
-              onSelected: (sel) => setState(() => _pinKnownFirst = sel),
+          ],
+        ),
+        const SizedBox(height: 6),
+        // Separate counted Category dropdown + Clear filters action
+        Row(
+          children: [
+            Text(
+              '${l10n.devicesCategoryFilterLabel}:',
+              style: Theme.of(context).textTheme.labelLarge,
             ),
-            for (final cat in DeviceClassificationCategory.values)
-              FilterChip(
-                avatar: Icon(iconForDeviceCategory(cat), size: 16),
-                label: Text(localizedDeviceCategory(l10n, cat)),
-                selected: _categoryFilter == cat,
-                onSelected: (sel) =>
-                    setState(() => _categoryFilter = sel ? cat : null),
+            const SizedBox(width: 8),
+            DropdownButton<String>(
+              value: categoryMenuValue,
+              isDense: true,
+              items: [
+                DropdownMenuItem(
+                  value: '__all__',
+                  child: Text(
+                    l10n.devicesCategoryOptionCount(
+                      l10n.devicesCategoryAll,
+                      countAll,
+                    ),
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: '__gear__',
+                  child: Text(
+                    l10n.devicesCategoryOptionCount(
+                      l10n.devicesNetworkGearBadge,
+                      countGear,
+                    ),
+                    style: countGear == 0
+                        ? TextStyle(
+                            color: scheme.onSurfaceVariant
+                                .withValues(alpha: 0.55),
+                          )
+                        : null,
+                  ),
+                ),
+                for (final cat in DeviceClassificationCategory.values)
+                  DropdownMenuItem(
+                    value: cat.toJson(),
+                    child: Text(
+                      l10n.devicesCategoryOptionCount(
+                        localizedDeviceCategory(l10n, cat),
+                        categoryCounts[cat] ?? 0,
+                      ),
+                      style: (categoryCounts[cat] ?? 0) == 0
+                          ? TextStyle(
+                              color: scheme.onSurfaceVariant
+                                  .withValues(alpha: 0.55),
+                            )
+                          : null,
+                    ),
+                  ),
+              ],
+              onChanged: (val) {
+                setState(() {
+                  if (val == null || val == '__all__') {
+                    _categoryFilter = null;
+                    _networkGearOnly = false;
+                  } else if (val == '__gear__') {
+                    _categoryFilter = null;
+                    _networkGearOnly = true;
+                  } else {
+                    _networkGearOnly = false;
+                    _categoryFilter = DeviceClassificationCategory.values
+                        .firstWhere((c) => c.toJson() == val);
+                  }
+                });
+              },
+            ),
+            const Spacer(),
+            if (_hasActiveFilters)
+              TextButton.icon(
+                onPressed: _clearFilters,
+                icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                label: Text(l10n.devicesClearFilters),
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Expanded(
           child: filtered.isEmpty
               ? Card(
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(
-                        l10n.devicesEmptyNotice,
-                        textAlign: TextAlign.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _hasActiveFilters
+                                ? l10n.devicesFilteredEmpty
+                                : l10n.devicesEmptyNotice,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_hasActiveFilters) ...[
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _clearFilters,
+                              icon: const Icon(Icons.filter_alt_off_outlined),
+                              label: Text(l10n.devicesClearFilters),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -561,7 +703,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                           ),
                         ),
                         if (isPrivate && custom == null) ...[
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 6),
                           Tooltip(
                             message: l10n.devicesPrivateAddrTooltip,
                             child: Icon(
@@ -572,9 +714,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                           ),
                         ],
                         if (macTail != null) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           Text(
-                            '· $macTail',
+                            macTail,
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall

@@ -302,7 +302,7 @@ void main() {
     await tester.tap(find.text('Gelişmiş ayarlar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ActionChip, 'Kamera'));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Hızlı (fast_lan)'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hızlı LAN (fast_lan)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Port Taraması Başlat'));
     await tester.pumpAndSettle();
@@ -332,7 +332,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gelişmiş ayarlar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Hızlı (fast_lan)'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hızlı LAN (fast_lan)'));
     await tester.pumpAndSettle();
     expect(find.textContaining('fast_lan yalnızca kendi ağınız içindir'), findsOneWidget);
     final ssdpChip = tester.widget<FilterChip>(

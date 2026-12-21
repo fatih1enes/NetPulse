@@ -254,7 +254,7 @@ void main() {
     // Cleanup section buttons exist and open clear confirmation dialogs.
     expect(find.text('Data & Privacy Cleanup'), findsOneWidget);
     expect(find.text('Clean older than 7 days'), findsOneWidget);
-    expect(find.text('Verileri Temizle'), findsOneWidget);
+    expect(find.text('Clean Up Data'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Remove stale unknown devices'));
     await tester.tap(find.text('Remove stale unknown devices'));
