@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions
-rem NetPulse masaustu baslatici (tasinabilir; yalnizca %~dp0 goreceli yollar).
-rem Kullanim: cift tikla = baslat | Launch-NetPulse.cmd --rebuild = yeniden derle + baslat
+rem NetPulse masaustu gelistirici baslatici (scripts\ altindan depo kokune goreceli).
+rem Kullanim: scripts\launch_dev.cmd = baslat | scripts\launch_dev.cmd --rebuild = yeniden derle + baslat
 
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..") do set "ROOT=%%~fI\"
 set "DEBUG_DIR=%ROOT%app-flutter\build\windows\x64\runner\Debug"
 set "APP_EXE=%DEBUG_DIR%\netpulse_app.exe"
 set "ENGINE_EXE=%DEBUG_DIR%\netpulse-engine.exe"

@@ -1,5 +1,0 @@
-package: s01api
-output: docs/spikes/S-01/go/generated.go
-generate:
-  models: true
-  std-http-server: true

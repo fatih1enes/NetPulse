@@ -38,10 +38,8 @@ app-flutter/android/**/GeneratedPluginRegistrant.java
 app-flutter/windows/flutter/ephemeral/
 app-flutter/linux/flutter/ephemeral/
 
-# Temporary spike artifacts
-docs/spikes/S-01/go/bin/
-docs/spikes/S-01/dart/.dart_tool/
-docs/spikes/S-01/dart/build/
+# Local audit reports (never committed to public repository)
+raporlar/
 
 # Python
 __pycache__/
