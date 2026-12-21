@@ -135,6 +135,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteDevice
+      summary: Delete a single non-known device record (refuses known devices or devices referenced by merged tombstones)
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Device deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteDeviceResponse"
+        "400":
+          description: Invalid device UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Device not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Device is protected (known trust_state or referenced by merged tombstone)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /networks/{network_id}:
+    delete:
+      operationId: deleteNetworkProfile
+      summary: Delete a network profile and all associated devices, scans, events, and camera findings in one transaction
+      parameters:
+        - name: network_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: allow_active
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Network profile deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteNetworkReport"
+        "400":
+          description: Missing or invalid network_id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Network profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Refused to delete active network without allow_active=true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /networks/{network_id}/approve-gateway-baseline:
     post:
@@ -228,6 +304,54 @@ paths:
                 $ref: "#/components/schemas/PurgeReport"
         "400":
           description: Confirmation required or invalid policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /storage/cleanup-stale-devices:
+    post:
+      operationId: cleanupStaleDevices
+      summary: Remove unknown stale/offline devices (never touches known or custom-named devices)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupStaleDevicesRequest"
+      responses:
+        "200":
+          description: Explicit stale-device cleanup report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupStaleDevicesReport"
+        "400":
+          description: Confirmation required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /storage/reset:
+    post:
+      operationId: resetStorage
+      summary: Erase all scan data (networks, devices, scans, events, camera findings) and optionally backups/exports
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetStorageRequest"
+      responses:
+        "200":
+          description: Explicit full reset report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetStorageReport"
+        "400":
+          description: Confirmation required
           content:
             application/json:
               schema:
@@ -1024,6 +1148,134 @@ components:
             type: string
         retained_tables_note:
           type: string
+
+    CleanupStaleDevicesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - confirm
+      properties:
+        confirm:
+          type: boolean
+
+    CleanupStaleDevicesReport:
+      type: object
+      additionalProperties: false
+      required:
+        - executed_at
+        - deleted_devices
+        - deleted_addresses
+        - deleted_observations
+        - retained_known_or_named_note
+      properties:
+        executed_at:
+          type: string
+        deleted_devices:
+          type: integer
+          format: int64
+        deleted_addresses:
+          type: integer
+          format: int64
+        deleted_observations:
+          type: integer
+          format: int64
+        retained_known_or_named_note:
+          type: string
+
+    DeleteDeviceResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_device_id
+      properties:
+        deleted_device_id:
+          type: string
+          format: uuid
+
+    DeleteNetworkReport:
+      type: object
+      additionalProperties: false
+      required:
+        - executed_at
+        - network_id
+        - deleted_devices
+        - deleted_scan_runs
+        - deleted_events
+        - deleted_camera_findings
+      properties:
+        executed_at:
+          type: string
+        network_id:
+          type: string
+        deleted_devices:
+          type: integer
+          format: int64
+        deleted_scan_runs:
+          type: integer
+          format: int64
+        deleted_events:
+          type: integer
+          format: int64
+        deleted_camera_findings:
+          type: integer
+          format: int64
+
+    ResetStorageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - confirm
+      properties:
+        confirm:
+          type: boolean
+        delete_backups:
+          type: boolean
+        delete_exports:
+          type: boolean
+
+    ResetStorageReport:
+      type: object
+      additionalProperties: false
+      required:
+        - executed_at
+        - deleted_networks
+        - deleted_devices
+        - deleted_scan_runs
+        - deleted_events
+        - deleted_camera_findings
+        - deleted_backup_files
+        - deleted_export_files
+        - warnings
+      properties:
+        executed_at:
+          type: string
+        deleted_networks:
+          type: integer
+          format: int64
+        deleted_devices:
+          type: integer
+          format: int64
+        deleted_scan_runs:
+          type: integer
+          format: int64
+        deleted_events:
+          type: integer
+          format: int64
+        deleted_camera_findings:
+          type: integer
+          format: int64
+        deleted_backup_files:
+          type: array
+          items:
+            type: string
+        deleted_export_files:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
 
     CameraAuditLayer:
       type: string

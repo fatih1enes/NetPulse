@@ -873,6 +873,35 @@ type CapabilityFlags struct {
 // CapabilityFlagsTracerouteMode defines model for CapabilityFlags.TracerouteMode.
 type CapabilityFlagsTracerouteMode string
 
+// CleanupStaleDevicesReport defines model for CleanupStaleDevicesReport.
+type CleanupStaleDevicesReport struct {
+	DeletedAddresses         int64  `json:"deleted_addresses"`
+	DeletedDevices           int64  `json:"deleted_devices"`
+	DeletedObservations      int64  `json:"deleted_observations"`
+	ExecutedAt               string `json:"executed_at"`
+	RetainedKnownOrNamedNote string `json:"retained_known_or_named_note"`
+}
+
+// CleanupStaleDevicesRequest defines model for CleanupStaleDevicesRequest.
+type CleanupStaleDevicesRequest struct {
+	Confirm bool `json:"confirm"`
+}
+
+// DeleteDeviceResponse defines model for DeleteDeviceResponse.
+type DeleteDeviceResponse struct {
+	DeletedDeviceId openapi_types.UUID `json:"deleted_device_id"`
+}
+
+// DeleteNetworkReport defines model for DeleteNetworkReport.
+type DeleteNetworkReport struct {
+	DeletedCameraFindings int64  `json:"deleted_camera_findings"`
+	DeletedDevices        int64  `json:"deleted_devices"`
+	DeletedEvents         int64  `json:"deleted_events"`
+	DeletedScanRuns       int64  `json:"deleted_scan_runs"`
+	ExecutedAt            string `json:"executed_at"`
+	NetworkId             string `json:"network_id"`
+}
+
 // Device defines model for Device.
 type Device struct {
 	Addresses         []DeviceAddress      `json:"addresses"`
@@ -1201,6 +1230,26 @@ type PurgeStorageRequest struct {
 // PurgeStorageRequestConfirm defines model for PurgeStorageRequest.Confirm.
 type PurgeStorageRequestConfirm bool
 
+// ResetStorageReport defines model for ResetStorageReport.
+type ResetStorageReport struct {
+	DeletedBackupFiles    []string `json:"deleted_backup_files"`
+	DeletedCameraFindings int64    `json:"deleted_camera_findings"`
+	DeletedDevices        int64    `json:"deleted_devices"`
+	DeletedEvents         int64    `json:"deleted_events"`
+	DeletedExportFiles    []string `json:"deleted_export_files"`
+	DeletedNetworks       int64    `json:"deleted_networks"`
+	DeletedScanRuns       int64    `json:"deleted_scan_runs"`
+	ExecutedAt            string   `json:"executed_at"`
+	Warnings              []string `json:"warnings"`
+}
+
+// ResetStorageRequest defines model for ResetStorageRequest.
+type ResetStorageRequest struct {
+	Confirm       bool  `json:"confirm"`
+	DeleteBackups *bool `json:"delete_backups,omitempty"`
+	DeleteExports *bool `json:"delete_exports,omitempty"`
+}
+
 // RunCameraAuditRequest defines model for RunCameraAuditRequest.
 type RunCameraAuditRequest struct {
 	ExplicitApproval *bool               `json:"explicit_approval,omitempty"`
@@ -1350,6 +1399,11 @@ type ListEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// DeleteNetworkProfileParams defines parameters for DeleteNetworkProfile.
+type DeleteNetworkProfileParams struct {
+	AllowActive *bool `form:"allow_active,omitempty" json:"allow_active,omitempty"`
+}
+
 // PreviewPurgeStorageParams defines parameters for PreviewPurgeStorage.
 type PreviewPurgeStorageParams struct {
 	StandardDays  *int `form:"standard_days,omitempty" json:"standard_days,omitempty"`
@@ -1371,8 +1425,14 @@ type ApproveGatewayBaselineJSONRequestBody = ApproveGatewayBaselineRequest
 // StartScanJSONRequestBody defines body for StartScan for application/json ContentType.
 type StartScanJSONRequestBody = StartScanRequest
 
+// CleanupStaleDevicesJSONRequestBody defines body for CleanupStaleDevices for application/json ContentType.
+type CleanupStaleDevicesJSONRequestBody = CleanupStaleDevicesRequest
+
 // PurgeStorageJSONRequestBody defines body for PurgeStorage for application/json ContentType.
 type PurgeStorageJSONRequestBody = PurgeStorageRequest
+
+// ResetStorageJSONRequestBody defines body for ResetStorage for application/json ContentType.
+type ResetStorageJSONRequestBody = ResetStorageRequest
 
 // RunDnsToolJSONRequestBody defines body for RunDnsTool for application/json ContentType.
 type RunDnsToolJSONRequestBody = DnsToolRequest
@@ -1406,6 +1466,9 @@ type ServerInterface interface {
 	// MergeDevices Merge source device into target device (irreversible root-flattened tombstone)
 	// (POST /devices/merge)
 	MergeDevices(w http.ResponseWriter, r *http.Request)
+	// DeleteDevice Delete a single non-known device record (refuses known devices or devices referenced by merged tombstones)
+	// (DELETE /devices/{device_id})
+	DeleteDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
 	// GetDevice Fetch a single device record (follows tombstone if merged)
 	// (GET /devices/{device_id})
 	GetDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
@@ -1421,6 +1484,9 @@ type ServerInterface interface {
 	// ListNetworks List known network profiles
 	// (GET /networks)
 	ListNetworks(w http.ResponseWriter, r *http.Request)
+	// DeleteNetworkProfile Delete a network profile and all associated devices, scans, events, and camera findings in one transaction
+	// (DELETE /networks/{network_id})
+	DeleteNetworkProfile(w http.ResponseWriter, r *http.Request, networkId string, params DeleteNetworkProfileParams)
 	// ApproveGatewayBaseline Approve a validated gateway MAC baseline for a network profile
 	// (POST /networks/{network_id}/approve-gateway-baseline)
 	ApproveGatewayBaseline(w http.ResponseWriter, r *http.Request, networkId string)
@@ -1433,6 +1499,9 @@ type ServerInterface interface {
 	// GetScanProgress Read-only progress snapshot for active or most recent LAN discovery scan
 	// (GET /scans/progress)
 	GetScanProgress(w http.ResponseWriter, r *http.Request)
+	// CleanupStaleDevices Remove unknown stale/offline devices (never touches known or custom-named devices)
+	// (POST /storage/cleanup-stale-devices)
+	CleanupStaleDevices(w http.ResponseWriter, r *http.Request)
 	// ExportStorage Export stored NetPulse records directly as JSON (never accepts arbitrary file paths)
 	// (POST /storage/export)
 	ExportStorage(w http.ResponseWriter, r *http.Request)
@@ -1442,6 +1511,9 @@ type ServerInterface interface {
 	// PreviewPurgeStorage Preview expired records and backup files eligible for purge without deleting anything
 	// (GET /storage/purge-preview)
 	PreviewPurgeStorage(w http.ResponseWriter, r *http.Request, params PreviewPurgeStorageParams)
+	// ResetStorage Erase all scan data (networks, devices, scans, events, camera findings) and optionally backups/exports
+	// (POST /storage/reset)
+	ResetStorage(w http.ResponseWriter, r *http.Request)
 	// CancelActivity Request graceful cancellation of the active diagnostic tool or camera audit run
 	// (POST /tools/cancel)
 	CancelActivity(w http.ResponseWriter, r *http.Request)
@@ -1586,6 +1658,32 @@ func (siw *ServerInterfaceWrapper) MergeDevices(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MergeDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDevice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "device_id" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "device_id", r.PathValue("device_id"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDevice(w, r, deviceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1742,6 +1840,48 @@ func (siw *ServerInterfaceWrapper) ListNetworks(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteNetworkProfile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNetworkProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "network_id" -------------
+	var networkId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "network_id", r.PathValue("network_id"), &networkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "network_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNetworkProfileParams
+
+	// ------------- Optional query parameter "allow_active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "allow_active", r.URL.Query(), &params.AllowActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "allow_active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "allow_active", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNetworkProfile(w, r, networkId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ApproveGatewayBaseline operation middleware
 func (siw *ServerInterfaceWrapper) ApproveGatewayBaseline(w http.ResponseWriter, r *http.Request) {
 
@@ -1801,6 +1941,20 @@ func (siw *ServerInterfaceWrapper) GetScanProgress(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetScanProgress(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanupStaleDevices operation middleware
+func (siw *ServerInterfaceWrapper) CleanupStaleDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanupStaleDevices(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1875,6 +2029,20 @@ func (siw *ServerInterfaceWrapper) PreviewPurgeStorage(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewPurgeStorage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetStorage operation middleware
+func (siw *ServerInterfaceWrapper) ResetStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetStorage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2106,12 +2274,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/networks", wrapper.ListNetworks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/devices", wrapper.ListDevicesSnapshot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/devices/{device_id}", wrapper.DeleteDevice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/devices/{device_id}", wrapper.GetDevice)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/devices/{device_id}", wrapper.UpdateDevice)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/networks/{network_id}", wrapper.DeleteNetworkProfile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/networks/{network_id}/approve-gateway-baseline", wrapper.ApproveGatewayBaseline)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/export", wrapper.ExportStorage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/storage/purge-preview", wrapper.PreviewPurgeStorage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/purge", wrapper.PurgeStorage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/cleanup-stale-devices", wrapper.CleanupStaleDevices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/reset", wrapper.ResetStorage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/devices/merge", wrapper.MergeDevices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/scans", wrapper.StartScan)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/scans/progress", wrapper.GetScanProgress)

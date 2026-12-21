@@ -10,6 +10,14 @@ import 'models/approve_gateway_baseline_request.dart'
     show ApproveGatewayBaselineRequest;
 import 'models/camera_audit_report.dart' as models show CameraAuditReport;
 import 'models/capabilities.dart' as models show Capabilities;
+import 'models/cleanup_stale_devices_report.dart'
+    as models
+    show CleanupStaleDevicesReport;
+import 'models/cleanup_stale_devices_request.dart'
+    as models
+    show CleanupStaleDevicesRequest;
+import 'models/delete_device_response.dart' as models show DeleteDeviceResponse;
+import 'models/delete_network_report.dart' as models show DeleteNetworkReport;
 import 'models/device.dart' as models show Device;
 import 'models/device_snapshot.dart' as models show DeviceSnapshot;
 import 'models/device_status.dart' as models show DeviceStatus;
@@ -26,6 +34,8 @@ import 'models/port_scan_tool_request.dart' as models show PortScanToolRequest;
 import 'models/purge_preview.dart' as models show PurgePreview;
 import 'models/purge_report.dart' as models show PurgeReport;
 import 'models/purge_storage_request.dart' as models show PurgeStorageRequest;
+import 'models/reset_storage_report.dart' as models show ResetStorageReport;
+import 'models/reset_storage_request.dart' as models show ResetStorageRequest;
 import 'models/run_camera_audit_request.dart'
     as models
     show RunCameraAuditRequest;
@@ -168,6 +178,33 @@ class ApiClient {
     return models.Device.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Delete a single non-known device record (refuses known devices or devices referenced by merged tombstones)
+  Future<models.DeleteDeviceResponse> deleteDevice({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String deviceId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(deviceId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/devices/" + Uri.encodeComponent(deviceId),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.DeleteDeviceResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
   /// Partially update mutable device metadata (trust_state, custom_name, alerts_muted, proxy_arp_label)
   Future<models.Device> updateDevice({
     Map<String, Object?> extra = const {},
@@ -199,6 +236,37 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.Device.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Delete a network profile and all associated devices, scans, events, and camera findings in one transaction
+  Future<models.DeleteNetworkReport> deleteNetworkProfile({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String networkId,
+    bool? allowActive,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(networkId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/networks/" + Uri.encodeComponent(networkId),
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (allowActive != null) "allow_active": allowActive,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.DeleteNetworkReport.fromJson(
+      response.data as Map<String, Object?>,
+    );
   }
 
   /// Approve a validated gateway MAC baseline for a network profile
@@ -315,6 +383,68 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.PurgeReport.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Remove unknown stale/offline devices (never touches known or custom-named devices)
+  Future<models.CleanupStaleDevicesReport> cleanupStaleDevices({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.CleanupStaleDevicesRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/storage/cleanup-stale-devices",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.CleanupStaleDevicesReport.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Erase all scan data (networks, devices, scans, events, camera findings) and optionally backups/exports
+  Future<models.ResetStorageReport> resetStorage({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.ResetStorageRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/storage/reset",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.ResetStorageReport.fromJson(
+      response.data as Map<String, Object?>,
+    );
   }
 
   /// Merge source device into target device (irreversible root-flattened tombstone)
