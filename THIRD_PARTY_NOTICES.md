@@ -55,6 +55,8 @@ Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek 
 | Paket | Sürüm | Tür | Lisans |
 |---|---|---|---|
 | `flutter` | SDK (`3.50.3`) | Doğrudan (main) | `BSD-3-Clause` |
+| `flutter_localizations` | SDK (`3.50.3`) | Doğrudan (main) | `BSD-3-Clause` |
+| `intl` | `0.20.3` | Doğrudan (main) | `BSD-3-Clause` |
 | `dio` | `5.11.1` | Doğrudan (main) | `MIT` |
 | `flutter_riverpod` | `3.5.0` | Doğrudan (main) | `MIT` |
 | `go_router` | `18.2.1` | Doğrudan (main) | `BSD-3-Clause` |
@@ -64,7 +66,7 @@ Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek 
 | `swagger_parser` | `2.5.0` | Doğrudan (dev/codegen) | `MIT` |
 
 ### Dolaylı (Transitive) Paketler (`app-flutter/pubspec.lock`)
-- **`BSD-3-Clause`:** `_fe_analyzer_shared` (`112.0.0`), `analyzer` (`14.8.0`), `args` (`2.7.0`), `async` (`2.13.1`), `boolean_selector` (`2.1.2`), `built_collection` (`6.0.0`), `built_value` (`8.13.1`), `characters` (`1.4.1`), `code_builder` (`4.13.0`), `collection` (`1.19.1`), `convert` (`3.1.2`), `crypto` (`3.0.8`), `cupertino_ui` (`1.1.8`), `dart_style` (`3.1.14`), `file` (`7.0.1`), `fixnum` (`1.1.1`), `flutter_localizations` (SDK), `flutter_web_plugins` (SDK), `glob` (`2.2.0`), `http_parser` (`4.1.3`), `intl` (`0.20.3`), `leak_tracker` (`11.0.2`), `leak_tracker_flutter_testing` (`3.0.10`), `leak_tracker_testing` (`3.0.2`), `lints` (`6.1.0`), `listen` (`1.0.1`), `logging` (`1.3.0`), `matcher` (`0.12.20`), `meta` (`1.19.0`), `mime` (`2.1.0`), `package_config` (`3.0.0`), `path` (`1.9.1`), `pub_semver` (`2.2.1`), `sky_engine` (SDK), `source_span` (`1.10.2`), `stack_trace` (`1.12.2`), `stream_channel` (`2.1.4`), `string_scanner` (`1.4.1`), `term_glyph` (`1.2.2`), `test_api` (`0.7.14`), `typed_data` (`1.4.0`), `vector_math` (`2.4.3`), `vm_service` (`15.4.0`), `watcher` (`1.2.1`), `web` (`1.1.2`).
+- **`BSD-3-Clause`:** `_fe_analyzer_shared` (`112.0.0`), `analyzer` (`14.8.0`), `args` (`2.7.0`), `async` (`2.13.1`), `boolean_selector` (`2.1.2`), `built_collection` (`6.0.0`), `built_value` (`8.13.1`), `characters` (`1.4.1`), `code_builder` (`4.13.0`), `collection` (`1.19.1`), `convert` (`3.1.2`), `crypto` (`3.0.8`), `cupertino_ui` (`1.1.8`), `dart_style` (`3.1.14`), `file` (`7.0.1`), `fixnum` (`1.1.1`), `flutter_web_plugins` (SDK), `glob` (`2.2.0`), `http_parser` (`4.1.3`), `leak_tracker` (`11.0.2`), `leak_tracker_flutter_testing` (`3.0.10`), `leak_tracker_testing` (`3.0.2`), `lints` (`6.1.0`), `listen` (`1.0.1`), `logging` (`1.3.0`), `matcher` (`0.12.20`), `meta` (`1.19.0`), `mime` (`2.1.0`), `package_config` (`3.0.0`), `path` (`1.9.1`), `pub_semver` (`2.2.1`), `sky_engine` (SDK), `source_span` (`1.10.2`), `stack_trace` (`1.12.2`), `stream_channel` (`2.1.4`), `string_scanner` (`1.4.1`), `term_glyph` (`1.2.2`), `test_api` (`0.7.14`), `typed_data` (`1.4.0`), `vector_math` (`2.4.3`), `vm_service` (`15.4.0`), `watcher` (`1.2.1`), `web` (`1.1.2`).
 - **`MIT`:** `dio_web_adapter` (`2.2.2`), `riverpod` (`3.5.0`), `state_notifier` (`1.0.0`), `swagger_parser_core` (`1.1.0`), `uuid` (`4.7.0`), `yaml` (`3.1.4`).
 - **`Apache-2.0`:** `clock` (`1.1.3`), `fake_async` (`1.3.3`), `material_color_utilities` (`0.13.0`).
 
