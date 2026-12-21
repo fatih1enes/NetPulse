@@ -42,7 +42,15 @@ jobs:
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/android" ]; then
             "$SDK_ROOT/cmdline-tools/latest/bin/android" sdk install "ndk/28.2.13676358" --sdk="$SDK_ROOT"
           else
+            # sdkmanager closes stdin once the NDK finishes unzipping, causing `yes` to exit with SIGPIPE.
+            # Disable pipefail around the pipe while still preserving sdkmanager's exit code.
+            set +o pipefail
             yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "ndk;28.2.13676358"
+            RC=$?
+            set -o pipefail
+            if [ "$RC" -ne 0 ]; then
+              exit "$RC"
+            fi
           fi
           test -d "$SDK_ROOT/ndk/28.2.13676358"
 
