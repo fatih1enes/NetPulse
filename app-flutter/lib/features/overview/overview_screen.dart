@@ -5,8 +5,11 @@ import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
 import 'package:netpulse_app/generated/default_client/models/network_profile.dart';
+import 'package:netpulse_app/generated/default_client/models/scan_mode_strategy.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/scan_progress_stage.dart';
+import 'package:netpulse_app/generated/default_client/models/scan_rate_profile.dart';
+import 'package:netpulse_app/generated/default_client/models/start_scan_request_mode.dart';
 import 'package:netpulse_app/shared/content/network_glossary.dart';
 import 'package:netpulse_app/shared/widgets/section_guide.dart';
 
@@ -30,6 +33,52 @@ double? _progressValue(ScanProgress? p) {
 
 class OverviewScreen extends ConsumerWidget {
   const OverviewScreen({super.key});
+
+  Future<void> _runQuickScan(
+    BuildContext context,
+    WidgetRef ref, {
+    String? activeSubnet,
+  }) async {
+    final ctrl = ref.read(engineControllerProvider.notifier);
+    try {
+      await ctrl.startScan(
+        mode: StartScanRequestMode.quick,
+        scanMode: ScanModeStrategy.own24,
+        rateProfile: ScanRateProfile.gentle,
+        explicitApproval: false,
+      );
+    } on ScanApprovalRequiredException {
+      if (!context.mounted) return;
+      await _openAndRunScan(
+        context,
+        ref,
+        activeSubnet: activeSubnet,
+        forceLargeSubnetApproval: true,
+      );
+    } on ScanHighRiskConfirmationRequiredException {
+      if (!context.mounted) return;
+      await _openAndRunScan(
+        context,
+        ref,
+        activeSubnet: activeSubnet,
+        forceHighRiskApproval: true,
+      );
+    } on ScanCancelledException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tarama durduruldu. O ana kadar bulunan cihazlar kaydedildi.',
+          ),
+        ),
+      );
+    } catch (err) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(formatUserFriendlyEngineError(err))),
+      );
+    }
+  }
 
   Future<void> _openAndRunScan(
     BuildContext context,
@@ -170,12 +219,20 @@ class OverviewScreen extends ConsumerWidget {
                   children: [
                     FilledButton.icon(
                       onPressed: loc.found &&
-                              state.connectionState ==
-                                  EngineConnectionState.disconnected
-                          ? () => ctrl.startSidecar(executablePath: loc.path!)
+                              (state.connectionState ==
+                                      EngineConnectionState.disconnected ||
+                                  state.connectionState ==
+                                      EngineConnectionState.error)
+                          ? () => ctrl
+                              .startSidecar(executablePath: loc.path!)
+                              .catchError((Object _) {})
                           : null,
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Motoru Başlat'),
+                      label: Text(
+                        state.connectionState == EngineConnectionState.error
+                            ? 'Motoru Yeniden Başlat'
+                            : 'Motoru Başlat',
+                      ),
                     ),
                     OutlinedButton.icon(
                       onPressed: state.connectionState !=
@@ -187,7 +244,7 @@ class OverviewScreen extends ConsumerWidget {
                     ),
                     FilledButton.tonalIcon(
                       onPressed: isConnected && !state.isScanning
-                          ? () => _openAndRunScan(
+                          ? () => _runQuickScan(
                                 context,
                                 ref,
                                 activeSubnet: activeNet?.subnet,
@@ -215,6 +272,20 @@ class OverviewScreen extends ConsumerWidget {
                       ),
                   ],
                 ),
+                if (state.connectionState == EngineConnectionState.starting) ...[
+                  const SizedBox(height: 10),
+                  const Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 8),
+                      Text('Yerel motor başlatılıyor...'),
+                    ],
+                  ),
+                ],
                 if (state.isScanning) ...[
                   const SizedBox(height: 12),
                   Card(

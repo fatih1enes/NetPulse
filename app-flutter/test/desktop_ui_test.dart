@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
 import 'package:netpulse_app/core/engine_locator.dart';
+import 'package:netpulse_app/core/loopback_http_client.dart';
+import 'package:netpulse_app/core/sidecar_manager.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/main.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding_risk_level.dart';
@@ -41,9 +44,37 @@ class _FakeEngineController extends EngineController {
   String? mergedSourceId;
   String? mergedTargetId;
   bool throwApprovalRequiredOnScan = false;
+  int startScanCalls = 0;
+  ScanModeStrategy? lastScanMode;
+  ScanRateProfile? lastRateProfile;
+  int startSidecarCalls = 0;
+  String? lastSidecarPath;
+  Object? startSidecarError;
 
   @override
   EngineState build() => _initial;
+
+  @override
+  Future<void> startSidecar({
+    required String executablePath,
+    String? dbPath,
+    LoopbackHttpClientFactory? clientFactory,
+    void Function(String line)? onStderrLine,
+  }) async {
+    startSidecarCalls++;
+    lastSidecarPath = executablePath;
+    if (startSidecarError != null) {
+      state = state.copyWith(
+        connectionState: EngineConnectionState.error,
+        lastError: startSidecarError,
+      );
+      throw startSidecarError!;
+    }
+    state = state.copyWith(
+      connectionState: EngineConnectionState.connected,
+      clearError: true,
+    );
+  }
 
   @override
   Future<void> startScan({
@@ -56,6 +87,9 @@ class _FakeEngineController extends EngineController {
     bool explicitExternalTarget = false,
     bool highRiskConfirmed = false,
   }) async {
+    startScanCalls++;
+    lastScanMode = scanMode;
+    lastRateProfile = rateProfile;
     if (throwApprovalRequiredOnScan) {
       throw const ScanApprovalRequiredException(
         'explicit_approval_required: subnet is larger than /24',
@@ -104,6 +138,7 @@ Device _device(
   required String ip,
   String? mac,
   String? hostname,
+  String? customName,
   String? mergedInto,
   num heuristicScore = 65,
 }) =>
@@ -111,6 +146,7 @@ Device _device(
       deviceId: id,
       mergedInto: mergedInto,
       trustState: TrustState.unknown,
+      customName: customName,
       addresses: [
         DeviceAddress(
           ip: ip,
@@ -278,7 +314,7 @@ void main() {
     expect(find.text('Motor ikilisi bulunamadı'), findsOneWidget);
   });
 
-  testWidgets('ScanApprovalRequiredException shows explicit /24 approval dialog',
+  testWidgets('1-click Manuel Tarama runs quick scan and opens /24 approval dialog on ScanApprovalRequiredException',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -291,16 +327,96 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // 1-click button calls startScan directly (own_24 + gentle); when /24+ approval is required,
+    // it automatically opens the flexible approval dialog (never raw exception name).
     await tester.tap(find.text('Manuel Tarama Başlat'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Taramayı Başlat'));
-    await tester.pumpAndSettle();
-
-    // Re-opens flexible dialog requiring mandatory permission checkbox (never raw exception name).
+    expect(fake.startScanCalls, 1);
+    expect(fake.lastScanMode, ScanModeStrategy.own24);
+    expect(fake.lastRateProfile, ScanRateProfile.gentle);
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('Bu ağda tarama yetkim/iznim var.'), findsOneWidget);
     expect(find.textContaining('ScanApprovalRequiredException'), findsNothing);
+  });
+
+  testWidgets('NetPulseApp auto-starts sidecar and surfaces already-running cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fake = _FakeEngineController(const EngineState())
+      ..startSidecarError = const SidecarAlreadyRunningException();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineControllerProvider.overrideWith(() => fake),
+          engineLocationProvider.overrideWithValue(
+            const EngineLocationResult(
+              found: true,
+              path: 'C:\\netpulse\\netpulse-engine.exe',
+            ),
+          ),
+        ],
+        child: const NetPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(fake.startSidecarCalls, 1);
+    expect(fake.lastSidecarPath, 'C:\\netpulse\\netpulse-engine.exe');
+    expect(find.textContaining('NetPulse zaten çalışıyor'), findsOneWidget);
+    expect(find.text('Motoru Yeniden Başlat'), findsOneWidget);
+  });
+
+  testWidgets('AppShell uses honest event-stream label without snapshot_seq jargon',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fake = _FakeEngineController(_populatedState());
+    await tester.pumpWidget(
+      _wrapRouter(initialLocation: '/', fakeController: fake),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bağlı (Olay akışı)'), findsOneWidget);
+    expect(find.textContaining('Yerel motor: Bağlı (Olay akışı)'), findsOneWidget);
+    expect(find.textContaining('Canlı (SSE)'), findsNothing);
+    expect(find.textContaining('snapshot_seq'), findsNothing);
+  });
+
+  testWidgets('DevicesScreen displays and searches custom_name with top priority',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final namedDev = _device(
+      '99999999-9999-4999-8999-999999999999',
+      ip: '192.168.1.77',
+      mac: 'AA:BB:CC:11:22:77',
+      hostname: 'generic-host',
+      customName: 'Oturma Odası TV',
+    );
+    final fake = _FakeEngineController(
+      EngineState(
+        connectionState: EngineConnectionState.connected,
+        devices: [namedDev],
+      ),
+    );
+    await tester.pumpWidget(
+      _wrapRouter(initialLocation: '/devices', fakeController: fake),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Oturma Odası TV'), findsOneWidget);
+    expect(find.text('generic-host'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'Oturma');
+    await tester.pumpAndSettle();
+    expect(find.text('Oturma Odası TV'), findsOneWidget);
   });
 
   testWidgets(

@@ -46,7 +46,7 @@ class AppShell extends ConsumerWidget {
       case EngineConnectionState.starting:
         return 'Başlatılıyor';
       case EngineConnectionState.connected:
-        return 'Canlı (SSE)';
+        return 'Bağlı (Olay akışı)';
       case EngineConnectionState.resyncing:
         return 'Yeniden eşitleniyor';
       case EngineConnectionState.error:
@@ -79,9 +79,7 @@ class AppShell extends ConsumerWidget {
                         ? scheme.error
                         : scheme.onSurfaceVariant,
               ),
-              label: Text(
-                '${_connLabel(state.connectionState)} · seq ${state.lastEventSeq}',
-              ),
+              label: Text(_connLabel(state.connectionState)),
             ),
           ),
         ],
@@ -122,10 +120,9 @@ class AppShell extends ConsumerWidget {
         color: scheme.surfaceContainerHighest,
         alignment: Alignment.centerLeft,
         child: Text(
-          'Sidecar: ${_connLabel(state.connectionState)}'
-          '${state.port != null ? ' (127.0.0.1:${state.port})' : ''}'
-          ' · snapshot_seq: ${state.snapshotSeq}'
-          '${state.resyncCount > 0 ? ' · resync: ${state.resyncCount}' : ''}',
+          'Yerel motor: ${_connLabel(state.connectionState)}'
+          '${state.events.isNotEmpty ? ' · ${state.events.length} olay' : ''}'
+          '${state.resyncCount > 0 ? ' · Yeniden eşitleme: ${state.resyncCount}' : ''}',
           style: Theme.of(context).textTheme.labelSmall,
         ),
       ),

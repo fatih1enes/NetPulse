@@ -464,7 +464,7 @@ void main() {
     final ctrl1 = _FullFakeController(_baseState());
     await tester.pumpWidget(_wrap('/', ctrl1));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manuel Tarama Başlat'));
+    await tester.tap(find.text('Gelişmiş Tarama Seçenekleri'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('Gelişmiş Tarama Seçenekleri'), findsWidgets);

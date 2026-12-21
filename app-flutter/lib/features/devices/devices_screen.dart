@@ -43,6 +43,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       return true;
     }
     final haystack = <String?>[
+      d.customName,
       d.deviceId,
       d.identity.hostname,
       d.identity.vendor,
@@ -78,7 +79,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               child: TextField(
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'IP, MAC, hostname veya üretici ara',
+                  hintText: 'Ad, IP, MAC, hostname veya üretici ara',
                   isDense: true,
                   border: OutlineInputBorder(),
                 ),
@@ -150,11 +151,14 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                     final d = filtered[index];
                     final primary = d.addresses.isNotEmpty ? d.addresses.first : null;
                     final isLaa = isLocallyAdministeredOrMulticastMac(primary?.mac);
-                    final displayTitle = d.identity.hostname ??
-                        d.identity.mdnsName ??
-                        d.identity.ssdpFriendlyName ??
-                        primary?.ip ??
-                        d.deviceId;
+                    final custom = d.customName?.trim();
+                    final displayTitle = (custom != null && custom.isNotEmpty)
+                        ? custom
+                        : (d.identity.hostname ??
+                            d.identity.mdnsName ??
+                            d.identity.ssdpFriendlyName ??
+                            primary?.ip ??
+                            d.deviceId);
                     return Card(
                       child: ListTile(
                         leading: const Icon(Icons.devices_outlined),
