@@ -7,6 +7,7 @@ import 'package:netpulse_app/core/engine_locator.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/overview/scan_config_dialog.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/health_status.dart';
 import 'package:netpulse_app/generated/default_client/models/health_status_status.dart';
@@ -112,6 +113,9 @@ void main() {
           ),
         ],
         child: MaterialApp.router(
+          locale: const Locale('tr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: createNetPulseRouter(initialLocation: '/'),
         ),
       ),

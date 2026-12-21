@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/application/engine_errors.dart';
+import 'package:netpulse_app/core/app_preferences.dart';
 import 'package:netpulse_app/core/engine_locator.dart';
 import 'package:netpulse_app/core/loopback_http_client.dart';
 import 'package:netpulse_app/core/sidecar_manager.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/main.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding.dart';
@@ -282,6 +284,9 @@ Widget _wrapRouter({
       engineLocationProvider.overrideWithValue(loc),
     ],
     child: MaterialApp.router(
+      locale: const Locale('tr'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: createNetPulseRouter(initialLocation: initialLocation),
     ),
   );
@@ -350,6 +355,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appPreferencesProvider.overrideWith(
+            () => _FixedLocalePrefs(const AppPreferences(locale: Locale('tr'))),
+          ),
           engineControllerProvider.overrideWith(() => fake),
           engineLocationProvider.overrideWithValue(
             const EngineLocationResult(
@@ -466,7 +474,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Bu işlem geri alınamaz'), findsWidgets);
-    await tester.tap(find.widgetWithText(FilledButton, 'Birleştir'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Hedefe Birleştir'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(fake.mergedSourceId, '11111111-1111-4111-8111-111111111111');
@@ -539,4 +552,11 @@ void main() {
     }
     expect(find.textContaining(kLocationPrivacyNote), findsWidgets);
   });
+}
+
+class _FixedLocalePrefs extends AppPreferencesController {
+  _FixedLocalePrefs(this._init);
+  final AppPreferences _init;
+  @override
+  AppPreferences build() => _init;
 }

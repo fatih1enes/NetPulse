@@ -10,6 +10,7 @@ import 'package:netpulse_app/core/engine_locator.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/diagnostics/diagnostics_screen.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_kind.dart';
 import 'package:netpulse_app/generated/default_client/models/activity_progress.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_layer.dart';
@@ -204,6 +205,9 @@ Widget _wrapUx(String route, _UxSpyController ctrl) {
       localWolPrefixResolverProvider.overrideWithValue((_) async => '192.168.1.50/24'),
     ],
     child: MaterialApp.router(
+      locale: const Locale('tr'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: createNetPulseRouter(initialLocation: route),
     ),
   );

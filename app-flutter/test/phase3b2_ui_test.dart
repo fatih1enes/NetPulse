@@ -10,6 +10,7 @@ import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/diagnostics/diagnostics_screen.dart';
 import 'package:netpulse_app/features/events/events_screen.dart';
 import 'package:netpulse_app/features/router.dart';
+import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 import 'package:netpulse_app/shared/widgets/live_activity_card.dart';
 import 'package:netpulse_app/generated/default_client/models/access_state.dart';
 import 'package:netpulse_app/generated/default_client/models/camera_audit_finding.dart';
@@ -441,6 +442,9 @@ Widget _wrap(String route, _FullFakeController ctrl) {
       ),
     ],
     child: MaterialApp.router(
+      locale: const Locale('tr'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: createNetPulseRouter(initialLocation: route),
     ),
   );
