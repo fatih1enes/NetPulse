@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -37,9 +38,19 @@ func TestPortScanRefusesExternalAndClassifiesErrors(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 	openPort := ln.Addr().(*net.TCPAddr).Port
 
-	ln2, _ := net.Listen("tcp4", "127.0.0.1:0")
-	closedPort := ln2.Addr().(*net.TCPAddr).Port
-	_ = ln2.Close()
+	// Pick a closed port outside Linux's default ephemeral range (32768..60999)
+	// so TCP loopback self-connect cannot falsely report it as open.
+	closedPort := 0
+	for p := 18000; p < 28000; p++ {
+		if l, lErr := net.Listen("tcp4", "127.0.0.1:"+strconv.Itoa(p)); lErr == nil {
+			closedPort = p
+			_ = l.Close()
+			break
+		}
+	}
+	if closedPort == 0 {
+		t.Fatal("could not find unused loopback port in 18000..27999")
+	}
 
 	rep, err := portscan.Scan(context.Background(), netip.MustParseAddr("127.0.0.1"), portscan.Options{
 		Ports:                []int{openPort, closedPort},

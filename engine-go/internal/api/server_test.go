@@ -885,18 +885,41 @@ func TestSSEBacklogOver500AndOverflowEmitResyncAndClose(t *testing.T) {
 		t.Fatal("resync_required synthetic seq must never collide with seq=1")
 	}
 
-	// Overflow test: connect at latest_seq=505, do not read immediately, publish 200 live events (>128 buffer),
-	// and verify stream emits resync_required and closes!
+	// Overflow test: use a blocking ResponseWriter so handleEventsSSE is deterministically
+	// stalled mid-write while 129 live events (>128 buffer) overflow sub.ch.
 	_ = st // keep reference clear
-	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/events?after_seq=505", nil)
-	req2.Header.Set("Accept", "text/event-stream")
-	resp2, err := http.DefaultClient.Do(req2)
-	if err != nil {
-		t.Fatalf("SSE overflow request: %v", err)
+	bw := &blockingSSEWriter{
+		hdr:     make(http.Header),
+		flushed: make(chan struct{}),
+		blocked: make(chan struct{}),
+		release: make(chan struct{}),
 	}
-	// Give subscriber time to register before bursting >128 events.
-	time.Sleep(40 * time.Millisecond)
-	for i := 506; i <= 706; i++ {
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/events?after_seq=505", nil)
+	req2.RemoteAddr = "127.0.0.1:54321"
+	req2.Header.Set("Accept", "text/event-stream")
+	doneServe := make(chan struct{})
+	go func() {
+		defer close(doneServe)
+		srv.Handler().ServeHTTP(bw, req2)
+	}()
+
+	<-bw.flushed
+	// First event wakes the handler and parks it inside bw.Write().
+	srv.PublishEvent(generated.EventEnvelope{
+		EventId:    uuid.New(),
+		Seq:        506,
+		DedupKey:   "burst-506",
+		NetworkId:  "net_sse",
+		EventType:  generated.DeviceJoined,
+		Severity:   generated.Info,
+		Summary:    "burst",
+		Details:    map[string]any{},
+		ObservedAt: now,
+	})
+	<-bw.blocked
+
+	// Next 129 events fill the 128-slot channel and trigger sub.overflow.
+	for i := 507; i <= 635; i++ {
 		srv.PublishEvent(generated.EventEnvelope{
 			EventId:    uuid.New(),
 			Seq:        int64(i),
@@ -909,19 +932,46 @@ func TestSSEBacklogOver500AndOverflowEmitResyncAndClose(t *testing.T) {
 			ObservedAt: now,
 		})
 	}
-	doneRead := make(chan string, 1)
-	go func() {
-		b, _ := io.ReadAll(resp2.Body)
-		_ = resp2.Body.Close()
-		doneRead <- string(b)
-	}()
+	close(bw.release)
+
 	select {
-	case out := <-doneRead:
-		if !strings.Contains(out, "event: resync_required\n") {
-			t.Fatalf("expected resync_required on subscriber queue overflow, got len=%d", len(out))
-		}
+	case <-doneServe:
 	case <-time.After(3 * time.Second):
-		_ = resp2.Body.Close()
 		t.Fatal("expected SSE stream to emit resync_required and close on overflow")
 	}
+	bw.mu.Lock()
+	out := bw.buf.String()
+	bw.mu.Unlock()
+	if !strings.Contains(out, "event: resync_required\n") {
+		t.Fatalf("expected resync_required on subscriber queue overflow, got len=%d", len(out))
+	}
+}
+
+type blockingSSEWriter struct {
+	mu          sync.Mutex
+	hdr         http.Header
+	buf         bytes.Buffer
+	flushed     chan struct{}
+	blocked     chan struct{}
+	release     chan struct{}
+	flushedOnce sync.Once
+	blockedOnce sync.Once
+}
+
+func (b *blockingSSEWriter) Header() http.Header { return b.hdr }
+
+func (b *blockingSSEWriter) WriteHeader(int) {}
+
+func (b *blockingSSEWriter) Flush() {
+	b.flushedOnce.Do(func() { close(b.flushed) })
+}
+
+func (b *blockingSSEWriter) Write(p []byte) (int, error) {
+	b.blockedOnce.Do(func() {
+		close(b.blocked)
+		<-b.release
+	})
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
 }
