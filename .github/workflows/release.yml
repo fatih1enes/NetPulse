@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   id-token: write
   attestations: write
 
@@ -55,12 +56,28 @@ jobs:
           python-version: "3.13"
 
       - name: Validate contract/golden fixtures and build live IEEE OUI database
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m pip install -r scripts/requirements.txt
           python scripts/validate_openapi.py
           python scripts/validate_golden.py
           python -m unittest discover -s scripts -p "test_oui_db.py" -v
-          python scripts/build_oui_db.py --fetch-live --output data/ieee_prefixes.db --timeout 45
+          python scripts/build_oui_db.py --fetch-live --output data/ieee_prefixes.db --timeout 30 --retries 4
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Direct IEEE fetch failed (likely transient runner timeout); trying latest verified oui-refresh artifact..."
+            $runId = (gh run list --workflow oui-refresh.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId' 2>$null)
+            if (-not [string]::IsNullOrWhiteSpace($runId)) {
+              New-Item -ItemType Directory -Force -Path data | Out-Null
+              gh run download $runId --name ieee-prefixes-db --dir data
+              if (-not (Test-Path data/ieee_prefixes.db)) {
+                throw "Fallback artifact download did not produce data/ieee_prefixes.db"
+              }
+              Write-Host "Loaded verified ieee_prefixes.db from oui-refresh run $runId"
+            } else {
+              throw "Direct IEEE fetch failed and no verified oui-refresh.yml artifact is available yet. Run oui-refresh.yml or re-run this workflow."
+            }
+          }
 
       - uses: actions/setup-go@v5
         with:

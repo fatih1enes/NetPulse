@@ -22,6 +22,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from typing import Iterable
@@ -131,8 +132,16 @@ def parse_ieee_csv(registry: str, raw_bytes: bytes) -> list[tuple[str, int, str,
     return [(prefix, prefix_bits, registry, dedup[prefix]) for prefix in sorted(dedup)]
 
 
-def fetch_csv_bytes(url: str, timeout_s: float) -> bytes:
-    """Fetch a single IEEE CSV with explicit timeout and HTTP 418/429 handling."""
+def fetch_csv_bytes(
+    url: str,
+    timeout_s: float,
+    retries: int = 3,
+    backoff_s: float = 3.0,
+) -> bytes:
+    """Fetch a single IEEE CSV with retries on transient network/5xx errors.
+
+    Never retries HTTP 418/429 or other 4xx responses.
+    """
     req = urllib.request.Request(
         url,
         headers={
@@ -140,18 +149,39 @@ def fetch_csv_bytes(url: str, timeout_s: float) -> bytes:
             "Accept": "text/csv,text/plain,*/*",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            status = getattr(resp, "status", 200)
-            if status in (418, 429):
-                raise RuntimeError(f"IEEE rate-limit/bot response HTTP {status} from {url}")
-            if status != 200:
-                raise RuntimeError(f"Unexpected HTTP {status} from {url}")
-            return resp.read()
-    except urllib.error.HTTPError as exc:
-        if exc.code in (418, 429):
-            raise RuntimeError(f"IEEE rate-limit/bot response HTTP {exc.code} from {url}") from exc
-        raise RuntimeError(f"HTTP error {exc.code} fetching {url}: {exc.reason}") from exc
+    attempts = max(1, retries + 1)
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                status = getattr(resp, "status", 200)
+                if status in (418, 429):
+                    raise RuntimeError(f"IEEE rate-limit/bot response HTTP {status} from {url}")
+                if status != 200:
+                    raise RuntimeError(f"Unexpected HTTP {status} from {url}")
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (418, 429):
+                raise RuntimeError(f"IEEE rate-limit/bot response HTTP {exc.code} from {url}") from exc
+            if exc.code >= 500 and attempt < attempts:
+                wait = backoff_s * (2 ** (attempt - 1))
+                print(
+                    f"WARN: HTTP {exc.code} fetching {url} (attempt {attempt}/{attempts}); retrying in {wait:.1f}s",
+                    file=sys.stderr,
+                )
+                time.sleep(wait)
+                continue
+            raise RuntimeError(f"HTTP error {exc.code} fetching {url}: {exc.reason}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt < attempts:
+                wait = backoff_s * (2 ** (attempt - 1))
+                print(
+                    f"WARN: transient error fetching {url} (attempt {attempt}/{attempts}): {exc}; retrying in {wait:.1f}s",
+                    file=sys.stderr,
+                )
+                time.sleep(wait)
+                continue
+            raise
+    raise RuntimeError(f"Failed to fetch {url} after {attempts} attempts")
 
 
 def canonical_sha256(rows_by_registry: dict[str, list[tuple[str, int, str, str]]]) -> str:
@@ -244,6 +274,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--source-label", choices=("ieee_live", "test_subset"), help="Override metadata source label")
     parser.add_argument("--min-rows", type=int, default=None, help="Override minimum row threshold per registry")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP timeout in seconds (--fetch-live)")
+    parser.add_argument("--retries", type=int, default=3, help="Retry count for transient network/5xx errors (--fetch-live)")
     parser.add_argument(
         "--updated-at",
         type=str,
@@ -281,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         source = args.source_label or "ieee_live"
         rows_by_registry = {}
         for reg, url in IEEE_URLS.items():
-            raw = fetch_csv_bytes(url, timeout_s=args.timeout)
+            raw = fetch_csv_bytes(url, timeout_s=args.timeout, retries=args.retries)
             rows_by_registry[reg] = parse_ieee_csv(reg, raw)
         min_rows = (
             {r: args.min_rows for r in ("mal", "mam", "mas")}

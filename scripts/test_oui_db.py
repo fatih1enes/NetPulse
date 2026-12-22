@@ -7,6 +7,8 @@ import pathlib
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
+import urllib.error
 
 import build_oui_db
 
@@ -90,6 +92,42 @@ class TestOuiDb(unittest.TestCase):
             ]
         )
         self.assertEqual(code, 2)
+
+    def test_fetch_csv_retries_transient_error_and_stops_on_418(self) -> None:
+        class _FakeResp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self) -> bytes:
+                return b"ok"
+
+        with (
+            mock.patch.object(
+                build_oui_db.urllib.request,
+                "urlopen",
+                side_effect=[urllib.error.URLError("timeout"), _FakeResp()],
+            ) as mocked,
+            mock.patch.object(build_oui_db.time, "sleep"),
+        ):
+            self.assertEqual(
+                build_oui_db.fetch_csv_bytes("https://example.invalid/oui.csv", 1.0, retries=2, backoff_s=0.01),
+                b"ok",
+            )
+            self.assertEqual(mocked.call_count, 2)
+
+        err_418 = urllib.error.HTTPError("https://example.invalid/oui.csv", 418, "Teapot", {}, None)
+        with (
+            mock.patch.object(build_oui_db.urllib.request, "urlopen", side_effect=err_418) as mocked,
+            mock.patch.object(build_oui_db.time, "sleep"),
+        ):
+            with self.assertRaises(RuntimeError):
+                build_oui_db.fetch_csv_bytes("https://example.invalid/oui.csv", 1.0, retries=3, backoff_s=0.01)
+            self.assertEqual(mocked.call_count, 1)
 
 
 if __name__ == "__main__":
