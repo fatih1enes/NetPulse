@@ -42,6 +42,20 @@ Tüm veriler yalnızca kullanıcının kendi cihazındaki yerel SQLite veritaban
 
 ---
 
+## Ekran Görüntüleri
+
+| Genel Bakış | Cihaz Envanteri |
+| :---: | :---: |
+| ![NetPulse Genel Bakış](docs/images/overview.png) | ![NetPulse Cihaz Envanteri](docs/images/devices.png) |
+
+| Teşhis Merkezi (Ping) | Kamera & Ortam Güvenliği (Canlı) |
+| :---: | :---: |
+| ![NetPulse Teşhis Merkezi Ping](docs/images/diagnostics.png) | ![NetPulse Kamera Denetimi](docs/images/camera-audit.png) |
+
+<sub>*Cihaz Envanteri ekran görüntüsündeki kişisel hostname ve kısa MAC değerleri gizlilik amacıyla maskelenmiştir.*</sub>
+
+---
+
 ## Mimari Özet
 - **Go Yerel Motoru (`engine-go/`):** `CGO_ENABLED=0` ile derlenen tekil masaüstü sidecar ikilisi (`127.0.0.1:0` loopback, `stdin` üzerinden 256-bit oturumluk Bearer token, `Origin`/`Sec-Fetch-*` ve query-string token reddi, tekil örnek kilidi, ebeveyn kapandığında `stdin` EOF ile temiz kapanış, `debug/pe` ile doğrulanmış 0 MinGW DLL bağımlılığı).
 - **Tek Kaynak Sözleşme (`contracts/openapi.yaml`):** OpenAPI 3.1 (gömülü şemalar, `type: ["string", "null"]`, `nullable: true` yok), `oapi-codegen` (Go) ve `swagger_parser` (Dart/Dio) ile deterministik kod üretimi, Node.js olmadan Python doğrulaması.

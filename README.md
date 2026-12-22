@@ -44,6 +44,20 @@ All data stays strictly on your own machine in a local SQLite database — no cl
 
 ---
 
+## Screenshots
+
+| Overview | Device Inventory |
+| :---: | :---: |
+| ![NetPulse Overview](docs/images/overview.png) | ![NetPulse Device Inventory](docs/images/devices.png) |
+
+| Diagnostics (Ping) | Camera & Environment Audit (Live) |
+| :---: | :---: |
+| ![NetPulse Diagnostics Ping](docs/images/diagnostics.png) | ![NetPulse Camera Audit](docs/images/camera-audit.png) |
+
+<sub>*Personal hostnames and short MAC discriminators in the Device Inventory screenshot have been masked for privacy.*</sub>
+
+---
+
 ## Architecture Overview
 
 - **Go Local Engine (`engine-go/`):** Single `CGO_ENABLED=0` Windows sidecar binary (`127.0.0.1:0` ephemeral loopback, 256-bit `stdin`-only session Bearer token, `Origin`/`Sec-Fetch-*` and query-token rejection, single-instance lock, clean `stdin` EOF shutdown, `debug/pe` verified zero MinGW DLL imports).
