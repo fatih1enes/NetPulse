@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Version = "1.0.0",
     [switch]$SkipSmokeTest
@@ -117,6 +117,8 @@ if (-not $SkipSmokeTest) {
         $token = ("a" * 64)
         $handshake = (@{ token = $token; db_path = $smokeDb } | ConvertTo-Json -Compress)
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $origInEnc = [Console]::InputEncoding
+        $origOutEnc = [Console]::OutputEncoding
 
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $extractedEngine
@@ -129,11 +131,21 @@ if (-not $SkipSmokeTest) {
         $psi.StandardOutputEncoding = $utf8NoBom
         $psi.StandardErrorEncoding = $utf8NoBom
 
-        $proc = [System.Diagnostics.Process]::Start($psi)
+        try {
+            # .NET Framework's Process.Start initializes StandardInput using Console.InputEncoding;
+            # on CI runners with UTF-8 BOM console encodings, this emits 0xEF 0xBB 0xBF before JSON.
+            [Console]::InputEncoding = $utf8NoBom
+            [Console]::OutputEncoding = $utf8NoBom
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $stdinBytes = $utf8NoBom.GetBytes("$handshake`n")
+            $proc.StandardInput.BaseStream.Write($stdinBytes, 0, $stdinBytes.Length)
+            $proc.StandardInput.BaseStream.Flush()
+        }
+        finally {
+            [Console]::InputEncoding = $origInEnc
+            [Console]::OutputEncoding = $origOutEnc
+        }
         $stderrTask = $proc.StandardError.ReadToEndAsync()
-        $stdinWriter = New-Object System.IO.StreamWriter($proc.StandardInput.BaseStream, $utf8NoBom)
-        $stdinWriter.AutoFlush = $true
-        $stdinWriter.WriteLine($handshake)
 
         $readyTask = $proc.StandardOutput.ReadLineAsync()
         if (-not $readyTask.Wait(15000)) {
@@ -142,7 +154,7 @@ if (-not $SkipSmokeTest) {
         }
         $readyLine = $readyTask.Result
 
-        $stdinWriter.Dispose()
+        $proc.StandardInput.BaseStream.Close()
         if (-not $proc.WaitForExit(10000)) {
             $proc.Kill()
             throw "Extracted sidecar did not exit cleanly within 10s"
