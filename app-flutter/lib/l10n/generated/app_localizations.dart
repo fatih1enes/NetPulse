@@ -2567,6 +2567,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start Scan'**
   String get scanDialogStartButton;
+
+  /// No description provided for @scanAuthDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Authorization Required'**
+  String get scanAuthDialogTitle;
+
+  /// No description provided for @scanAuthDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The detected network ({subnet}) is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.\n\nOnly your current /24 block will be probed in Gentle mode.'**
+  String scanAuthDialogBody(String subnet);
+
+  /// No description provided for @scanAuthDialogBodyGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'This network is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.'**
+  String get scanAuthDialogBodyGeneric;
+
+  /// No description provided for @scanAuthConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'I Have Permission — Start Scan'**
+  String get scanAuthConfirmButton;
+
+  /// No description provided for @scanHighRiskDialogConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'I Accept the Risk — Start Scan'**
+  String get scanHighRiskDialogConfirmButton;
 }
 
 class _AppLocalizationsDelegate

@@ -234,7 +234,6 @@ class _ScanConfigDialogState extends State<_ScanConfigDialog> {
   late ScanModeStrategy _scanMode;
   late ScanRateProfile _rateProfile;
   late final TextEditingController _cidrCtrl;
-  bool _explicitApproval = false;
   bool _explicitExternal = false;
   bool _highRiskConfirmed = false;
 
@@ -289,10 +288,8 @@ class _ScanConfigDialogState extends State<_ScanConfigDialog> {
                 customInfo.prefixBits <= 20 ||
                 _rateProfile == ScanRateProfile.fastLan));
 
-    final canSubmit = (!isCustom || customInfo.valid) &&
-        (!needsLargeApproval || _explicitApproval) &&
-        (!needsExternalFlag || _explicitExternal) &&
-        (!needsHighRisk || _highRiskConfirmed);
+    final canSubmit =
+        (!isCustom || customInfo.valid) && (!needsExternalFlag || _explicitExternal);
 
     final modes = <(ScanModeStrategy, String, String)>[
       (
@@ -460,28 +457,9 @@ class _ScanConfigDialogState extends State<_ScanConfigDialog> {
                           l10n.scanDialogHighRiskBody,
                           style: TextStyle(color: scheme.onErrorContainer),
                         ),
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: _highRiskConfirmed,
-                          onChanged: (v) => setState(() => _highRiskConfirmed = v ?? false),
-                          title: Text(
-                            l10n.scanDialogHighRiskAccept,
-                            style: TextStyle(color: scheme.onErrorContainer),
-                          ),
-                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
-              if (needsLargeApproval) ...[
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _explicitApproval,
-                  onChanged: (v) => setState(() => _explicitApproval = v ?? false),
-                  title: Text(l10n.scanDialogLargeAuthTitle),
-                  subtitle: Text(l10n.scanDialogLargeAuthSub),
                 ),
               ],
             ],
@@ -495,7 +473,76 @@ class _ScanConfigDialogState extends State<_ScanConfigDialog> {
         ),
         FilledButton(
           onPressed: canSubmit
-              ? () {
+              ? () async {
+                  var approved = false;
+                  var riskOk = _highRiskConfirmed;
+                  if (needsLargeApproval && !approved) {
+                    final subnetLabel = isCustom
+                        ? _cidrCtrl.text.trim()
+                        : (widget.activeSubnet ?? '');
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (ctx) => AlertDialog(
+                        icon: Icon(
+                          Icons.verified_user_outlined,
+                          color: scheme.primary,
+                          size: 32,
+                        ),
+                        title: Text(l10n.scanAuthDialogTitle),
+                        content: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Text(
+                            subnetLabel.isNotEmpty
+                                ? l10n.scanAuthDialogBody(subnetLabel)
+                                : l10n.scanAuthDialogBodyGeneric,
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text(l10n.cancel),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: Text(l10n.scanAuthConfirmButton),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok != true || !context.mounted) return;
+                    approved = true;
+                  }
+                  if (needsHighRisk && !riskOk) {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (ctx) => AlertDialog(
+                        icon: Icon(
+                          Icons.warning_amber_rounded,
+                          color: scheme.error,
+                          size: 32,
+                        ),
+                        title: Text(l10n.scanDialogHighRiskTitle),
+                        content: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Text(l10n.scanDialogHighRiskBody),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text(l10n.cancel),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: Text(l10n.scanHighRiskDialogConfirmButton),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok != true || !context.mounted) return;
+                    riskOk = true;
+                  }
                   final legacy = (_scanMode == ScanModeStrategy.full ||
                           _scanMode == ScanModeStrategy.customCidr)
                       ? StartScanRequestMode.full
@@ -505,9 +552,9 @@ class _ScanConfigDialogState extends State<_ScanConfigDialog> {
                       legacyMode: legacy,
                       scanMode: _scanMode,
                       rateProfile: _rateProfile,
-                      explicitApproval: _explicitApproval || needsLargeApproval,
+                      explicitApproval: approved,
                       explicitExternalTarget: _explicitExternal,
-                      highRiskConfirmed: _highRiskConfirmed,
+                      highRiskConfirmed: riskOk,
                       targetCidr: isCustom ? _cidrCtrl.text.trim() : null,
                     ),
                   );

@@ -1389,4 +1389,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scanDialogStartButton => 'Taramayı Başlat';
+
+  @override
+  String get scanAuthDialogTitle => 'Ağ Yetkisi Onayı Gerekli';
+
+  @override
+  String scanAuthDialogBody(String subnet) {
+    return 'Algılanan ağ ($subnet) standart /24 bloğundan büyüktür. Bu ağın sahibi olduğunuzu veya tarama yetkiniz/izniniz bulunduğunu onaylayın.\n\nYalnızca bulunduğunuz /24 bloğu Nazik (gentle) modda taranacaktır.';
+  }
+
+  @override
+  String get scanAuthDialogBodyGeneric =>
+      'Bu ağ standart /24 bloğundan büyüktür. Bu ağın sahibi olduğunuzu veya tarama yetkiniz/izniniz bulunduğunu onaylayın.';
+
+  @override
+  String get scanAuthConfirmButton => 'Yetkim Var — Taramayı Başlat';
+
+  @override
+  String get scanHighRiskDialogConfirmButton => 'Riski Kabul Ediyorum — Başlat';
 }

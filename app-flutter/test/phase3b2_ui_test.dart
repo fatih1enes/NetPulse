@@ -477,13 +477,9 @@ void main() {
     await tester.tap(find.text('Taramayı Başlat'));
     await tester.pumpAndSettle();
     expect(ctrl1.lastScanExplicitApproval, isFalse);
-    // Re-opened with mandatory large-subnet approval checkbox -> scroll, check it and start!
-    final permBox = find.text('Bu ağda tarama yetkim/iznim var.');
-    await tester.ensureVisible(permBox);
-    await tester.pumpAndSettle();
-    await tester.tap(permBox);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Taramayı Başlat'));
+    // Focused authorization popup appears -> 1 click confirms and retries with explicit_approval=true!
+    expect(find.text('Ağ Yetkisi Onayı Gerekli'), findsOneWidget);
+    await tester.tap(find.text('Yetkim Var — Taramayı Başlat'));
     await tester.pumpAndSettle();
     expect(ctrl1.lastScanExplicitApproval, isTrue);
 

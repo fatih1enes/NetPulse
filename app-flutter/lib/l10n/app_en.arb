@@ -734,5 +734,17 @@
   "scanDialogHighRiskAccept": "I accept the high load, estimated duration, and potential NAC/IDS risk.",
   "scanDialogLargeAuthTitle": "I have authorization/permission to scan this network.",
   "scanDialogLargeAuthSub": "Explicit approval is required for subnets larger than /24.",
-  "scanDialogStartButton": "Start Scan"
+  "scanDialogStartButton": "Start Scan",
+  "scanAuthDialogTitle": "Network Authorization Required",
+  "scanAuthDialogBody": "The detected network ({subnet}) is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.\n\nOnly your current /24 block will be probed in Gentle mode.",
+  "@scanAuthDialogBody": {
+    "placeholders": {
+      "subnet": {
+        "type": "String"
+      }
+    }
+  },
+  "scanAuthDialogBodyGeneric": "This network is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.",
+  "scanAuthConfirmButton": "I Have Permission — Start Scan",
+  "scanHighRiskDialogConfirmButton": "I Accept the Risk — Start Scan"
 }

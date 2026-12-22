@@ -1392,4 +1392,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanDialogStartButton => 'Start Scan';
+
+  @override
+  String get scanAuthDialogTitle => 'Network Authorization Required';
+
+  @override
+  String scanAuthDialogBody(String subnet) {
+    return 'The detected network ($subnet) is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.\n\nOnly your current /24 block will be probed in Gentle mode.';
+  }
+
+  @override
+  String get scanAuthDialogBodyGeneric =>
+      'This network is larger than a standard /24 block. Confirm that you own this network or have permission to scan it.';
+
+  @override
+  String get scanAuthConfirmButton => 'I Have Permission — Start Scan';
+
+  @override
+  String get scanHighRiskDialogConfirmButton =>
+      'I Accept the Risk — Start Scan';
 }

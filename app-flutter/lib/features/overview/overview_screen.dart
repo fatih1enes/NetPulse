@@ -40,10 +40,60 @@ double? _progressValue(ScanProgress? p) {
 class OverviewScreen extends ConsumerWidget {
   const OverviewScreen({super.key});
 
+  Future<bool> _confirmScanAuthorization(
+    BuildContext context, {
+    String? activeSubnet,
+    bool highRisk = false,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        icon: Icon(
+          highRisk ? Icons.warning_amber_rounded : Icons.verified_user_outlined,
+          color: highRisk ? scheme.error : scheme.primary,
+          size: 32,
+        ),
+        title: Text(
+          highRisk ? l10n.scanDialogHighRiskTitle : l10n.scanAuthDialogTitle,
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            highRisk
+                ? l10n.scanDialogHighRiskBody
+                : (activeSubnet != null && activeSubnet.trim().isNotEmpty
+                    ? l10n.scanAuthDialogBody(activeSubnet.trim())
+                    : l10n.scanAuthDialogBodyGeneric),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(
+              highRisk
+                  ? l10n.scanHighRiskDialogConfirmButton
+                  : l10n.scanAuthConfirmButton,
+            ),
+          ),
+        ],
+      ),
+    );
+    return accepted == true;
+  }
+
   Future<void> _runQuickScan(
     BuildContext context,
     WidgetRef ref, {
     String? activeSubnet,
+    bool explicitApproval = false,
+    bool highRiskConfirmed = false,
   }) async {
     final ctrl = ref.read(engineControllerProvider.notifier);
     try {
@@ -51,23 +101,37 @@ class OverviewScreen extends ConsumerWidget {
         mode: StartScanRequestMode.quick,
         scanMode: ScanModeStrategy.own24,
         rateProfile: ScanRateProfile.gentle,
-        explicitApproval: false,
+        explicitApproval: explicitApproval,
+        highRiskConfirmed: highRiskConfirmed,
       );
     } on ScanApprovalRequiredException {
       if (!context.mounted) return;
-      await _openAndRunScan(
+      final ok = await _confirmScanAuthorization(
+        context,
+        activeSubnet: activeSubnet,
+      );
+      if (!ok || !context.mounted) return;
+      await _runQuickScan(
         context,
         ref,
         activeSubnet: activeSubnet,
-        forceLargeSubnetApproval: true,
+        explicitApproval: true,
+        highRiskConfirmed: highRiskConfirmed,
       );
     } on ScanHighRiskConfirmationRequiredException {
       if (!context.mounted) return;
-      await _openAndRunScan(
+      final ok = await _confirmScanAuthorization(
+        context,
+        activeSubnet: activeSubnet,
+        highRisk: true,
+      );
+      if (!ok || !context.mounted) return;
+      await _runQuickScan(
         context,
         ref,
         activeSubnet: activeSubnet,
-        forceHighRiskApproval: true,
+        explicitApproval: true,
+        highRiskConfirmed: true,
       );
     } on ScanCancelledException {
       if (!context.mounted) return;
@@ -100,6 +164,15 @@ class OverviewScreen extends ConsumerWidget {
     );
     if (selection == null || !context.mounted) return;
 
+    await _startSelectedScan(context, ref, selection, activeSubnet: activeSubnet);
+  }
+
+  Future<void> _startSelectedScan(
+    BuildContext context,
+    WidgetRef ref,
+    ScanConfigSelection selection, {
+    String? activeSubnet,
+  }) async {
     final ctrl = ref.read(engineControllerProvider.notifier);
     try {
       await ctrl.startScan(
@@ -113,21 +186,46 @@ class OverviewScreen extends ConsumerWidget {
       );
     } on ScanApprovalRequiredException {
       if (!context.mounted) return;
-      await _openAndRunScan(
+      final ok = await _confirmScanAuthorization(
+        context,
+        activeSubnet: selection.targetCidr ?? activeSubnet,
+      );
+      if (!ok || !context.mounted) return;
+      await _startSelectedScan(
         context,
         ref,
+        ScanConfigSelection(
+          legacyMode: selection.legacyMode,
+          scanMode: selection.scanMode,
+          rateProfile: selection.rateProfile,
+          explicitApproval: true,
+          explicitExternalTarget: selection.explicitExternalTarget,
+          highRiskConfirmed: selection.highRiskConfirmed,
+          targetCidr: selection.targetCidr,
+        ),
         activeSubnet: activeSubnet,
-        forceLargeSubnetApproval: true,
-        forceHighRiskApproval: forceHighRiskApproval,
       );
     } on ScanHighRiskConfirmationRequiredException {
       if (!context.mounted) return;
-      await _openAndRunScan(
+      final ok = await _confirmScanAuthorization(
+        context,
+        activeSubnet: selection.targetCidr ?? activeSubnet,
+        highRisk: true,
+      );
+      if (!ok || !context.mounted) return;
+      await _startSelectedScan(
         context,
         ref,
+        ScanConfigSelection(
+          legacyMode: selection.legacyMode,
+          scanMode: selection.scanMode,
+          rateProfile: selection.rateProfile,
+          explicitApproval: true,
+          explicitExternalTarget: selection.explicitExternalTarget,
+          highRiskConfirmed: true,
+          targetCidr: selection.targetCidr,
+        ),
         activeSubnet: activeSubnet,
-        forceLargeSubnetApproval: forceLargeSubnetApproval,
-        forceHighRiskApproval: true,
       );
     } on ScanCancelledException {
       if (!context.mounted) return;

@@ -734,5 +734,17 @@
   "scanDialogHighRiskAccept": "Yüksek yük, tahmini süre ve olası NAC/IDS riskini kabul ediyorum.",
   "scanDialogLargeAuthTitle": "Bu ağda tarama yetkim/iznim var.",
   "scanDialogLargeAuthSub": "/24 üstü ağlarda bu açık onay zorunludur.",
-  "scanDialogStartButton": "Taramayı Başlat"
+  "scanDialogStartButton": "Taramayı Başlat",
+  "scanAuthDialogTitle": "Ağ Yetkisi Onayı Gerekli",
+  "scanAuthDialogBody": "Algılanan ağ ({subnet}) standart /24 bloğundan büyüktür. Bu ağın sahibi olduğunuzu veya tarama yetkiniz/izniniz bulunduğunu onaylayın.\n\nYalnızca bulunduğunuz /24 bloğu Nazik (gentle) modda taranacaktır.",
+  "@scanAuthDialogBody": {
+    "placeholders": {
+      "subnet": {
+        "type": "String"
+      }
+    }
+  },
+  "scanAuthDialogBodyGeneric": "Bu ağ standart /24 bloğundan büyüktür. Bu ağın sahibi olduğunuzu veya tarama yetkiniz/izniniz bulunduğunu onaylayın.",
+  "scanAuthConfirmButton": "Yetkim Var — Taramayı Başlat",
+  "scanHighRiskDialogConfirmButton": "Riski Kabul Ediyorum — Başlat"
 }

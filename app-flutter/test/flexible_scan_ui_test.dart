@@ -139,18 +139,23 @@ void main() {
     expect(find.text('Dengeli (balanced)'), findsOneWidget);
     expect(find.text('Hızlı LAN (fast_lan)'), findsOneWidget);
 
-    // Start button disabled on /20 until permission checkbox checked
+    // Start Scan button stays clickable on /20 and pops up focused authorization dialog on tap.
     FilledButton startBtn() => tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Taramayı Başlat'),
         );
-    expect(startBtn().onPressed, isNull);
+    expect(startBtn().onPressed, isNotNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'Taramayı Başlat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ağ Yetkisi Onayı Gerekli'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç').last);
+    await tester.pumpAndSettle();
 
-    // Switch to full on /20 -> high-risk NAC/IDS warning band + 2nd checkbox required!
+    // Switch to full on /20 -> high-risk NAC/IDS warning band + popup confirmation on start!
     await tester.tap(find.textContaining('Kademeli Tam Alt Ağ (full)'));
     await tester.pumpAndSettle();
     expect(find.text('Yüksek Yük / Geniş Ağ Uyarısı'), findsOneWidget);
     expect(find.textContaining('NAC/IDS'), findsWidgets);
-    expect(startBtn().onPressed, isNull);
+    expect(startBtn().onPressed, isNotNull);
 
     // Switch to custom_cidr with external CIDR -> external switch defaults OFF
     await tester.tap(find.textContaining('Özel IPv4 CIDR (custom_cidr)'));

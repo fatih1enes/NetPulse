@@ -333,14 +333,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1-click button calls startScan directly (own_24 + gentle); when /24+ approval is required,
-    // it automatically opens the flexible approval dialog (never raw exception name).
+    // it opens the focused authorization confirmation popup (never raw exception name).
     await tester.tap(find.text('Manuel Tarama Başlat'));
     await tester.pumpAndSettle();
     expect(fake.startScanCalls, 1);
     expect(fake.lastScanMode, ScanModeStrategy.own24);
     expect(fake.lastRateProfile, ScanRateProfile.gentle);
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Bu ağda tarama yetkim/iznim var.'), findsOneWidget);
+    expect(find.text('Ağ Yetkisi Onayı Gerekli'), findsOneWidget);
+    expect(find.text('Yetkim Var — Taramayı Başlat'), findsOneWidget);
     expect(find.textContaining('ScanApprovalRequiredException'), findsNothing);
   });
 
