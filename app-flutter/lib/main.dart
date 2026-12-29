@@ -4,12 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netpulse_app/application/engine_controller.dart';
 import 'package:netpulse_app/core/app_preferences.dart';
+import 'package:netpulse_app/core/preferences_file.dart';
 import 'package:netpulse_app/features/common/ui_helpers.dart';
 import 'package:netpulse_app/features/router.dart';
 import 'package:netpulse_app/l10n/generated/app_localizations.dart';
 
 void main() {
-  runApp(const ProviderScope(child: NetPulseApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        appPreferencesStoreProvider
+            .overrideWithValue(FileAppPreferencesStore.forCurrentUser()),
+      ],
+      child: const NetPulseApp(),
+    ),
+  );
 }
 
 class NetPulseApp extends ConsumerStatefulWidget {
