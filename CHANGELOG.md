@@ -4,6 +4,16 @@ All notable changes to **NetPulse** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Devices that leave a small network now reach `offline` after 3 missed scans. The >30% bulk-flap suppression still silences the round in which the drop happens, but no longer freezes the missed-scan counter.
+- Passive, sample, own `/24`, custom-range and cancelled scans no longer mark devices they did not probe as `stale` / `offline`.
+- Returning devices emit `device_joined`.
+- A reassigned DHCP address no longer raises a critical `mac_conflict` on every scan. The event now requires another device to have held the address within the last 10 minutes without having moved elsewhere.
+- Devices with several addresses no longer raise false `ip_changed` events.
+- Evidence found on a device's IPv4 address (services, open ports, ONVIF, mDNS, SSDP) is no longer hidden from the device list and the camera audit when its IPv6 address also answers.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added
