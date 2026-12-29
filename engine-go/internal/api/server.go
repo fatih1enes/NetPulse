@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"slices"
 	"os"
 	"strconv"
 	"strings"
@@ -877,6 +878,40 @@ type observationEnrichmentPayload struct {
 	ONVIFScopes     []string                 `json:"onvif_scopes,omitempty"`
 }
 
+// merge adds src's evidence to p. One scan writes a row per address of a device, so its
+// evidence is only complete once all rows of that scan are combined.
+func (p *observationEnrichmentPayload) merge(src observationEnrichmentPayload) {
+	for _, sv := range src.Services {
+		if !slices.ContainsFunc(p.Services, func(o discovery.ServiceInfo) bool {
+			return o.Protocol == sv.Protocol && o.ServiceType == sv.ServiceType && o.Port == sv.Port &&
+				derefStr(o.Name) == derefStr(sv.Name)
+		}) {
+			p.Services = append(p.Services, sv)
+		}
+	}
+	for _, op := range src.OpenPorts {
+		if !slices.ContainsFunc(p.OpenPorts, func(o discovery.OpenPortInfo) bool {
+			return o.Port == op.Port && o.Transport == op.Transport
+		}) {
+			p.OpenPorts = append(p.OpenPorts, op)
+		}
+	}
+	for _, name := range src.MDNSServices {
+		if !slices.Contains(p.MDNSServices, name) {
+			p.MDNSServices = append(p.MDNSServices, name)
+		}
+	}
+	for _, scope := range src.ONVIFScopes {
+		if !slices.Contains(p.ONVIFScopes, scope) {
+			p.ONVIFScopes = append(p.ONVIFScopes, scope)
+		}
+	}
+	if p.SSDPDeclared == "" {
+		p.SSDPDeclared = src.SSDPDeclared
+	}
+	p.ONVIFProbeMatch = p.ONVIFProbeMatch || src.ONVIFProbeMatch
+}
+
 func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID string, report discovery.BasicScanReport, now time.Time) (string, error) {
 	subnet := derefStr(report.NetworkIdentity.Subnet)
 	gwIP := derefStr(report.NetworkIdentity.GatewayIP)
@@ -1646,15 +1681,17 @@ func loadDevicesWithAddressesTx(ctx context.Context, tx *sql.Tx, query string, a
 		return nil, err
 	}
 
-	// Hydrate services[], open_ports[], and latest_measurement from the latest observation per device.
+	// Hydrate services[], open_ports[], and latest_measurement from each device's latest scan.
+	// All rows of that scan share observed_at; id ASC reads the IPv4 rows before the IPv6 ones.
 	obsRows, obsErr := tx.QueryContext(ctx, fmt.Sprintf(`
 		SELECT device_id, rtt_ms, ttl, raw_json, observed_at
 		FROM device_observations
 		WHERE device_id IN (%s)
-		ORDER BY observed_at DESC, id DESC`, placeholders), ids...)
+		ORDER BY observed_at DESC, id ASC`, placeholders), ids...)
 	if obsErr == nil {
 		defer func() { _ = obsRows.Close() }()
-		seenObs := make(map[string]bool, len(ids))
+		latestObs := make(map[string]string, len(ids))
+		payloads := make(map[int]*observationEnrichmentPayload, len(ids))
 		for obsRows.Next() {
 			var (
 				devID   string
@@ -1666,15 +1703,15 @@ func loadDevicesWithAddressesTx(ctx context.Context, tx *sql.Tx, query string, a
 			if err := obsRows.Scan(&devID, &rttNull, &ttlNull, &rawNull, &obsStr); err != nil {
 				break
 			}
-			if seenObs[devID] {
+			if latest, seen := latestObs[devID]; seen && latest != obsStr {
 				continue
 			}
-			seenObs[devID] = true
+			latestObs[devID] = obsStr
 			idx, ok := idxByID[devID]
 			if !ok {
 				continue
 			}
-			if rttNull.Valid || ttlNull.Valid {
+			if devices[idx].LatestMeasurement == nil && (rttNull.Valid || ttlNull.Valid) {
 				var rttPtr *float32
 				if rttNull.Valid {
 					v := float32(rttNull.Float64)
@@ -1692,34 +1729,38 @@ func loadDevicesWithAddressesTx(ctx context.Context, tx *sql.Tx, query string, a
 					MeasuredAt: measuredAt.UTC(),
 				}
 			}
-			if rawNull.Valid && rawNull.String != "" {
-				var payload observationEnrichmentPayload
-				if json.Unmarshal([]byte(rawNull.String), &payload) == nil {
-					for _, sv := range payload.Services {
-						proto := generated.DiscoveredServiceProtocol(sv.Protocol)
-						if !proto.Valid() || sv.Port < 1 || sv.Port > 65535 {
-							continue
-						}
-						devices[idx].Services = append(devices[idx].Services, generated.DiscoveredService{
-							Protocol:    proto,
-							ServiceType: sv.ServiceType,
-							Port:        sv.Port,
-							Name:        sv.Name,
-						})
-					}
-					for _, op := range payload.OpenPorts {
-						tr := generated.OpenPortTransport(op.Transport)
-						if !tr.Valid() || op.Port < 1 || op.Port > 65535 {
-							continue
-						}
-						devices[idx].OpenPorts = append(devices[idx].OpenPorts, generated.OpenPort{
-							Port:        op.Port,
-							Transport:   tr,
-							ServiceHint: op.ServiceHint,
-							Banner:      op.Banner,
-						})
-					}
+			var payload observationEnrichmentPayload
+			if rawNull.String != "" && json.Unmarshal([]byte(rawNull.String), &payload) == nil {
+				if payloads[idx] == nil {
+					payloads[idx] = &observationEnrichmentPayload{}
 				}
+				payloads[idx].merge(payload)
+			}
+		}
+		for idx, payload := range payloads {
+			for _, sv := range payload.Services {
+				proto := generated.DiscoveredServiceProtocol(sv.Protocol)
+				if !proto.Valid() || sv.Port < 1 || sv.Port > 65535 {
+					continue
+				}
+				devices[idx].Services = append(devices[idx].Services, generated.DiscoveredService{
+					Protocol:    proto,
+					ServiceType: sv.ServiceType,
+					Port:        sv.Port,
+					Name:        sv.Name,
+				})
+			}
+			for _, op := range payload.OpenPorts {
+				tr := generated.OpenPortTransport(op.Transport)
+				if !tr.Valid() || op.Port < 1 || op.Port > 65535 {
+					continue
+				}
+				devices[idx].OpenPorts = append(devices[idx].OpenPorts, generated.OpenPort{
+					Port:        op.Port,
+					Transport:   tr,
+					ServiceHint: op.ServiceHint,
+					Banner:      op.Banner,
+				})
 			}
 		}
 	}

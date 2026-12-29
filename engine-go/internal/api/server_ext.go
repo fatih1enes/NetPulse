@@ -678,25 +678,17 @@ func (s *Server) handleRunCameraAudit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Hydrate cached mDNS/SSDP/ONVIF/open_ports metadata from the latest device_observations row
+	// Hydrate cached mDNS/SSDP/ONVIF/open_ports metadata from the latest scan's device_observations
 	// for any target matching a known device_id (so scan enrichment feeds directly into camera audit).
 	if len(targets) > 0 && (layerEnabled("mdns") || layerEnabled("ssdp") || layerEnabled("onvif") || wantPortProbe) {
 		for i := range targets {
 			if targets[i].DeviceID == nil || *targets[i].DeviceID == "" {
 				continue
 			}
-			var rawJSON sql.NullString
-			err := s.store.Reader().QueryRowContext(r.Context(), `
-				SELECT raw_json FROM device_observations
-				WHERE device_id = ? AND raw_json IS NOT NULL
-				ORDER BY observed_at DESC, id DESC LIMIT 1`,
-				*targets[i].DeviceID,
-			).Scan(&rawJSON)
-			if err != nil || !rawJSON.Valid || rawJSON.String == "" {
-				continue
-			}
-			var payload observationEnrichmentPayload
-			if json.Unmarshal([]byte(rawJSON.String), &payload) != nil {
+			payload, err := s.latestScanEvidence(r.Context(), *targets[i].DeviceID)
+			if err != nil {
+				s.logger.Warn("failed to load stored scan evidence",
+					"event", "scan_evidence_load_error", "device_id", *targets[i].DeviceID, "err", err.Error())
 				continue
 			}
 			if layerEnabled("mdns") && len(payload.MDNSServices) > 0 {
@@ -1250,4 +1242,31 @@ func boolToIntLocal(v bool) int {
 		return 1
 	}
 	return 0
+}
+
+// latestScanEvidence combines the stored evidence of every address the device had in its
+// latest scan.
+func (s *Server) latestScanEvidence(ctx context.Context, deviceID string) (observationEnrichmentPayload, error) {
+	var merged observationEnrichmentPayload
+	rows, err := s.store.Reader().QueryContext(ctx, `
+		SELECT raw_json FROM device_observations
+		WHERE device_id = ?1 AND raw_json IS NOT NULL AND observed_at = (
+			SELECT MAX(observed_at) FROM device_observations WHERE device_id = ?1 AND raw_json IS NOT NULL
+		)
+		ORDER BY id ASC`, deviceID)
+	if err != nil {
+		return merged, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return merged, err
+		}
+		var payload observationEnrichmentPayload
+		if json.Unmarshal([]byte(raw), &payload) == nil {
+			merged.merge(payload)
+		}
+	}
+	return merged, rows.Err()
 }

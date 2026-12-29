@@ -13,6 +13,7 @@ import (
 
 	"netpulse/engine/internal/api/generated"
 	"netpulse/engine/internal/discovery"
+	"netpulse/engine/internal/tools/camera_audit"
 )
 
 // scanRig drives consecutive scans through the real HTTP -> persist -> snapshot path.
@@ -269,4 +270,60 @@ func TestSeveralAddressesAreNotAnIPChange(t *testing.T) {
 
 	g.scan(accFull, gw, accHost("192.168.10.99", mac), ll)
 	g.wantEvents(generated.IpChanged, 1)
+}
+
+func TestIPv6AddressDoesNotHideIPv4Evidence(t *testing.T) {
+	g := &scanRig{t: t}
+	var targets []camera_audit.Target
+	_, _, srv := newExtTestServer(t, fakeToolsRunner{
+		auditFn: func(_ context.Context, got []camera_audit.Target, _ camera_audit.Options) (camera_audit.AuditReport, error) {
+			targets = got
+			return camera_audit.AuditReport{RuleVersion: "v0", Findings: []camera_audit.Finding{}}, nil
+		},
+	}, &fakeScanner{
+		onLinkPrefixes: []netip.Prefix{netip.MustParsePrefix("192.168.10.0/24")},
+		scanFn: func(_ context.Context, _ discovery.ScanOptions) (discovery.BasicScanReport, error) {
+			return g.report, nil
+		},
+	})
+	g.mux = srv.Handler()
+
+	mac := accMAC(0x25)
+	rtt4, rtt6 := 2.0, 9.0
+	v4, v6 := accHost("192.168.10.25", mac), accHost("fe80::25", mac)
+	v4.RTTMs, v6.RTTMs = &rtt4, &rtt6
+	v4.ONVIFProbeMatch = true
+	v4.MDNSServices = []string{"_rtsp._tcp.local."}
+	rtsp := discovery.ServiceInfo{Protocol: "mdns", ServiceType: "_rtsp._tcp.local.", Port: 554}
+	v4.Services = []discovery.ServiceInfo{rtsp}
+	v6.Services = []discovery.ServiceInfo{rtsp, {Protocol: "mdns", ServiceType: "_http._tcp.local.", Port: 80}}
+	g.scan(accFull, v4, v6)
+
+	d := g.device(mac)
+	if len(d.Services) != 2 {
+		t.Fatalf("want the 2 distinct services of both addresses, got %+v", d.Services)
+	}
+	if d.LatestMeasurement == nil || d.LatestMeasurement.RttMs == nil || *d.LatestMeasurement.RttMs != 2 {
+		t.Fatalf("want the IPv4 round-trip time, got %+v", d.LatestMeasurement)
+	}
+
+	rec := httptest.NewRecorder()
+	g.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/camera-audit/run",
+		strings.NewReader(`{"layers":["mdns","onvif"]}`)))
+	if rec.Code != http.StatusOK || len(targets) != 1 {
+		t.Fatalf("camera audit: %d %s targets=%+v", rec.Code, rec.Body.String(), targets)
+	}
+	if !targets[0].ONVIFProbeMatch || len(targets[0].MDNSServices) != 1 {
+		t.Fatalf("camera audit lost the IPv4 evidence: %+v", targets[0])
+	}
+
+	// Evidence still comes from the latest scan only.
+	g.scan(accFull, accHost("192.168.10.1", accMAC(1)), func() discovery.DiscoveredHost {
+		h := accHost("192.168.10.25", mac)
+		h.RTTMs = &rtt4
+		return h
+	}())
+	if d := g.device(mac); len(d.Services) != 0 {
+		t.Fatalf("want no services after a scan without any, got %+v", d.Services)
+	}
 }
