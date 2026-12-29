@@ -217,3 +217,56 @@ func TestLostConnectionDoesNotMarkEveryoneOffline(t *testing.T) {
 	}
 	g.wantEvents(generated.DeviceLeft, 0)
 }
+
+func TestReassignedLeaseIsNotAMACConflict(t *testing.T) {
+	g := newScanRig(t)
+	gw := accHosts(1)[0]
+	a, b := accMAC(0xAA), accMAC(0xBB)
+	g.scan(accFull, gw, accHost("192.168.10.50", a), accHost("192.168.10.51", b))
+	for i := 0; i < 3; i++ {
+		g.scan(accFull, gw, accHost("192.168.10.60", a), accHost("192.168.10.50", b))
+	}
+	// Still no conflict once the previous owner is gone from the network.
+	g.scan(accFull, gw, accHost("192.168.10.50", b))
+	g.wantEvents(generated.MacConflict, 0)
+	g.wantEvents(generated.IpChanged, 2)
+}
+
+func TestTakenOverIPIsStillACriticalConflict(t *testing.T) {
+	g := newScanRig(t)
+	gw := accHosts(1)[0]
+	g.scan(accFull, gw, accHost("192.168.10.50", accMAC(0xAA)))
+	g.scan(accFull, gw, accHost("192.168.10.50", accMAC(0xBB)))
+	got := g.events(generated.MacConflict)
+	if len(got) != 1 || got[0].Severity != generated.Critical || got[0].Details["ip"] != "192.168.10.50" {
+		t.Fatalf("want one critical mac_conflict for .50, got %+v", got)
+	}
+}
+
+func TestSeveralAddressesAreNotAnIPChange(t *testing.T) {
+	g := newScanRig(t)
+	gw := accHosts(1)[0]
+	mac := accMAC(2)
+	v4 := accHost("192.168.10.2", mac)
+	ll, global := accHost("fe80::2", mac), accHost("2001:db8::2", mac)
+	for i := 0; i < 3; i++ {
+		g.scan(accFull, gw, v4, global, ll)
+	}
+	// The neighbor table may list only some of the known IPv6 addresses.
+	g.scan(accFull, gw, v4, ll)
+	g.scan(accFull, gw, v4, global)
+	g.wantEvents(generated.IpChanged, 0)
+
+	primaries := map[generated.DeviceAddressFamily]int{}
+	for _, addr := range g.device(mac).Addresses {
+		if addr.IsPrimary {
+			primaries[addr.Family]++
+		}
+	}
+	if primaries["ipv4"] != 1 || primaries["ipv6"] != 1 {
+		t.Fatalf("want exactly one primary address per family, got %v", primaries)
+	}
+
+	g.scan(accFull, gw, accHost("192.168.10.99", mac), ll)
+	g.wantEvents(generated.IpChanged, 1)
+}

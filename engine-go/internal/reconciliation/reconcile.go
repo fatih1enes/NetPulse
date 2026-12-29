@@ -28,6 +28,42 @@ var (
 	macCleanRe = regexp.MustCompile(`[^0-9A-Fa-f]`)
 )
 
+// macConflictWindow bounds how recently another device must have held an IP for a new MAC
+// on that IP to count as a conflict. Past it, a reused DHCP lease is the likely cause.
+const macConflictWindow = 10 * time.Minute
+
+// ScanAddresses indexes every IP each MAC held within one scan, so that addresses held at
+// the same time are not mistaken for a change or a conflict.
+type ScanAddresses map[string]map[string]bool
+
+// Add records that mac held ip in this scan.
+func (s ScanAddresses) Add(mac, ip string) {
+	norm := normalizeMAC(mac)
+	if norm == "" || ip == "" {
+		return
+	}
+	if s[norm] == nil {
+		s[norm] = make(map[string]bool)
+	}
+	s[norm][ip] = true
+}
+
+func (s ScanAddresses) holds(mac, ip string) bool { return s[normalizeMAC(mac)][ip] }
+
+// movedFrom reports whether mac answered in this scan on other IPv4 addresses but not on ip.
+func (s ScanAddresses) movedFrom(mac, ip string) bool {
+	held := s[normalizeMAC(mac)]
+	if held[ip] {
+		return false
+	}
+	for other := range held {
+		if !strings.Contains(other, ":") {
+			return true
+		}
+	}
+	return false
+}
+
 // Observation describes a single device observation to reconcile into storage.
 type Observation struct {
 	NetworkID        string
@@ -42,6 +78,7 @@ type Observation struct {
 	MDNSName         string
 	SSDPFriendlyName string
 	ONVIFModel       string
+	ScanAddresses    ScanAddresses // all addresses seen in the same scan; may be nil
 }
 
 // ReconcileOutcome summarizes how an observation mapped to a device UUID.
@@ -171,23 +208,17 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 
 	// Detect IP collision with a DIFFERENT global MAC (same IP != same device).
 	if obs.IP != "" && normMAC != "" && !isLAA {
-		var otherID string
-		var otherMAC sql.NullString
-		err := tx.QueryRowContext(ctx,
-			`SELECT d.device_id, d.primary_mac
-			 FROM device_addresses da
-			 JOIN devices d ON d.device_id = da.device_id
-			 WHERE d.network_id = ? AND da.ip = ? AND d.merged_into IS NULL
-			   AND d.primary_mac IS NOT NULL AND d.primary_mac != ?
-			 LIMIT 1`,
-			obs.NetworkID, obs.IP, normMAC,
-		).Scan(&otherID, &otherMAC)
-		if err == nil && otherID != deviceID {
+		conflict, err := ipHeldByOtherMAC(ctx, tx, obs, normMAC, deviceID, now)
+		if err != nil {
+			return outcome, err
+		}
+		if conflict {
 			outcome.MACConflict = true
 			outcome.ConflictIP = obs.IP
 		}
 	}
 
+	isPrimary := true
 	if deviceID == "" {
 		deviceID = uuid.NewString()
 		outcome.IsNewDevice = true
@@ -219,8 +250,16 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 			deviceID, obs.Family,
 		).Scan(&prevIP)
 		if prevIP.Valid && prevIP.String != "" && obs.IP != "" && prevIP.String != obs.IP {
-			outcome.PreviousIP = prevIP.String
-			outcome.IPChanged = true
+			switch {
+			case obs.ScanAddresses.holds(normMAC, prevIP.String):
+				isPrimary = false // Both addresses are in use: an extra address, not a change.
+			case obs.Family == "ipv6" && addressKnown(ctx, tx, deviceID, obs.IP):
+				// The neighbor table lists only recently used IPv6 addresses, so switching
+				// between known ones is normal.
+			default:
+				outcome.PreviousIP = prevIP.String
+				outcome.IPChanged = true
+			}
 		}
 
 		// status/missed_scans are left to monitor.ProcessScopedScanPresence, which needs the
@@ -251,11 +290,13 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 	}
 
 	if obs.IP != "" {
-		if outcome.IPChanged {
-			_, _ = tx.ExecContext(ctx,
+		if isPrimary {
+			if _, err := tx.ExecContext(ctx,
 				"UPDATE device_addresses SET is_primary = 0 WHERE device_id = ? AND family = ?",
 				deviceID, obs.Family,
-			)
+			); err != nil {
+				return outcome, fmt.Errorf("demote previous address: %w", err)
+			}
 		}
 		var macSrc *string
 		if s := strings.TrimSpace(obs.MACSource); s != "" {
@@ -263,13 +304,13 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO device_addresses (device_id, ip, family, scope, mac, mac_source, is_primary, last_seen_at)
-			VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(device_id, ip) DO UPDATE SET
 				mac = COALESCE(excluded.mac, device_addresses.mac),
 				mac_source = COALESCE(excluded.mac_source, device_addresses.mac_source),
-				is_primary = 1,
+				is_primary = excluded.is_primary,
 				last_seen_at = excluded.last_seen_at`,
-			deviceID, obs.IP, obs.Family, obs.Scope, nullIfEmpty(normMAC), macSrc, nowStr,
+			deviceID, obs.IP, obs.Family, obs.Scope, nullIfEmpty(normMAC), macSrc, boolToInt(isPrimary), nowStr,
 		)
 		if err != nil {
 			return outcome, fmt.Errorf("upsert device_address: %w", err)
@@ -281,6 +322,47 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 	}
 	outcome.DeviceID = deviceID
 	return outcome, nil
+}
+
+// ipHeldByOtherMAC reports whether another device still held obs.IP when it was last seen,
+// recently enough that this is a conflict and not a lease that moved on.
+func ipHeldByOtherMAC(ctx context.Context, tx *sql.Tx, obs Observation, normMAC, deviceID string, now time.Time) (bool, error) {
+	// da.last_seen_at = d.last_seen_at: the IP was among the device's latest addresses.
+	rows, err := tx.QueryContext(ctx,
+		`SELECT d.device_id, d.primary_mac, da.last_seen_at
+		 FROM device_addresses da
+		 JOIN devices d ON d.device_id = da.device_id
+		 WHERE d.network_id = ? AND da.ip = ? AND d.merged_into IS NULL
+		   AND d.primary_mac IS NOT NULL AND d.primary_mac != ?
+		   AND da.last_seen_at = d.last_seen_at`,
+		obs.NetworkID, obs.IP, normMAC,
+	)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = rows.Close() }()
+	conflict := false
+	for rows.Next() {
+		var otherID, otherMAC, seenStr string
+		if err := rows.Scan(&otherID, &otherMAC, &seenStr); err != nil {
+			return false, err
+		}
+		seenAt, err := time.Parse(time.RFC3339Nano, seenStr)
+		if err != nil || otherID == deviceID || now.Sub(seenAt) > macConflictWindow {
+			continue
+		}
+		if !obs.ScanAddresses.movedFrom(otherMAC, obs.IP) {
+			conflict = true
+		}
+	}
+	return conflict, rows.Err()
+}
+
+func addressKnown(ctx context.Context, tx *sql.Tx, deviceID, ip string) bool {
+	var one int
+	return tx.QueryRowContext(ctx,
+		"SELECT 1 FROM device_addresses WHERE device_id = ? AND ip = ?", deviceID, ip,
+	).Scan(&one) == nil
 }
 
 // MergeDevices performs an irreversible merge inside one SQLite transaction.

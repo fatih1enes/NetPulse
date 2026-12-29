@@ -915,6 +915,11 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 		}
 	}
 
+	scanAddrs := make(reconciliation.ScanAddresses, len(report.Hosts))
+	for _, h := range report.Hosts {
+		scanAddrs.Add(derefStr(h.MAC), h.IP)
+	}
+
 	seen := make(map[string]bool, len(report.Hosts))
 	type newDevInfo struct {
 		deviceID   string
@@ -946,6 +951,7 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 			MDNSName:         derefStr(h.MDNSName),
 			SSDPFriendlyName: derefStr(h.SSDPFriendlyName),
 			ONVIFModel:       derefStr(h.ONVIFModel),
+			ScanAddresses:    scanAddrs,
 		}, now)
 		if err != nil {
 			return "", err

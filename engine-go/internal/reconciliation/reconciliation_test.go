@@ -309,3 +309,24 @@ func TestMergeDevicesGuardsMetadataAndReferences(t *testing.T) {
 		t.Fatalf("merge carry-over mismatch: cname=%q trust=%q muted=%d prim=%d ev=%d cf=%d", cname, trust, muted, primCnt, evCnt, cfCnt)
 	}
 }
+
+func TestMACConflictExpiresWithOldLease(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		gap  time.Duration
+		want bool
+	}{{time.Minute, true}, {time.Hour, false}} {
+		st := openTestStore(t)
+		now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+		obs := reconciliation.Observation{NetworkID: "n1", IP: "192.0.2.20", Family: "ipv4", Scope: "on_link", MACSource: "arp"}
+		obs.MAC = "00:12:34:AA:BB:01"
+		if _, err := reconciliation.ReconcileObservation(ctx, st, obs, now); err != nil {
+			t.Fatal(err)
+		}
+		obs.MAC = "00:56:78:AA:BB:02"
+		got, err := reconciliation.ReconcileObservation(ctx, st, obs, now.Add(tc.gap))
+		if err != nil || got.MACConflict != tc.want {
+			t.Fatalf("gap %v: MACConflict=%v want %v (err=%v)", tc.gap, got.MACConflict, tc.want, err)
+		}
+	}
+}
