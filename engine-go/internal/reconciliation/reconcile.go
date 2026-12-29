@@ -398,11 +398,12 @@ func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID str
 		srcCustomName sql.NullString
 		srcTrustState string
 		srcAlertsMute int
+		srcProxyARP   int
 	)
 	if err := tx.QueryRowContext(ctx,
-		"SELECT merged_into, network_id, custom_name, trust_state, alerts_muted FROM devices WHERE device_id = ?",
+		"SELECT merged_into, network_id, custom_name, trust_state, alerts_muted, proxy_arp_label FROM devices WHERE device_id = ?",
 		sourceID,
-	).Scan(&srcMerged, &srcNetworkID, &srcCustomName, &srcTrustState, &srcAlertsMute); err != nil {
+	).Scan(&srcMerged, &srcNetworkID, &srcCustomName, &srcTrustState, &srcAlertsMute, &srcProxyARP); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", fmt.Errorf("%w: source=%s", ErrDeviceNotFound, sourceID)
 		}
@@ -438,14 +439,15 @@ func MergeDevices(ctx context.Context, st *storage.Store, sourceID, targetID str
 		return "", fmt.Errorf("%w: source_net=%s target_net=%s", ErrCrossNetworkMerge, srcNetworkID, tgtNetworkID)
 	}
 
-	// Carry over custom_name, trust_state (when target is unknown), and alerts_muted to root target.
+	// Carry over custom_name, trust_state (when target is unknown), alerts_muted and proxy_arp_label to root target.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE devices
 		SET custom_name = COALESCE(NULLIF(custom_name, ''), ?),
 		    trust_state = CASE WHEN trust_state = 'unknown' AND ? IN ('known', 'ignored') THEN ? ELSE trust_state END,
-		    alerts_muted = CASE WHEN alerts_muted = 1 OR ? = 1 THEN 1 ELSE 0 END
+		    alerts_muted = CASE WHEN alerts_muted = 1 OR ? = 1 THEN 1 ELSE 0 END,
+		    proxy_arp_label = CASE WHEN proxy_arp_label = 1 OR ? = 1 THEN 1 ELSE 0 END
 		WHERE device_id = ?`,
-		srcCustomName, srcTrustState, srcTrustState, srcAlertsMute, rootTargetID,
+		srcCustomName, srcTrustState, srcTrustState, srcAlertsMute, srcProxyARP, rootTargetID,
 	); err != nil {
 		return "", err
 	}

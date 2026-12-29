@@ -56,7 +56,8 @@ func New(st *storage.Store) *Engine {
 
 // AppendEvent inserts an event atomically inside a transaction and assigns a monotonic seq.
 // Non-critical events with an identical dedup_key emitted within the 5-minute window
-// are suppressed; critical events are STRICTLY exempt from suppression.
+// are suppressed; critical events are STRICTLY exempt from that window.
+// Events about a device whose alerts the user muted are never recorded.
 // Returns (event, true, nil) when persisted or (zero, false, nil) when suppressed.
 func (e *Engine) AppendEvent(ctx context.Context, in EventInput) (generated.EventEnvelope, bool, error) {
 	if in.ObservedAt.IsZero() {
@@ -72,6 +73,17 @@ func (e *Engine) AppendEvent(ctx context.Context, in EventInput) (generated.Even
 		return generated.EventEnvelope{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if in.DeviceID != nil {
+		var muted bool
+		err := tx.QueryRowContext(ctx, "SELECT alerts_muted FROM devices WHERE device_id = ?", *in.DeviceID).Scan(&muted)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return generated.EventEnvelope{}, false, err
+		}
+		if muted {
+			return generated.EventEnvelope{}, false, nil
+		}
+	}
 
 	// Critical events MUST bypass the 5-minute suppression window.
 	if in.Severity != generated.Critical && in.DedupKey != "" {

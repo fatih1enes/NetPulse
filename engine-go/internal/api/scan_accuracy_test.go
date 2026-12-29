@@ -371,3 +371,38 @@ func TestEmptyCustomNameClearsIt(t *testing.T) {
 		t.Fatalf("want the name cleared, got %q", *n)
 	}
 }
+
+func TestMutedDeviceRaisesNoEvents(t *testing.T) {
+	for _, muted := range []bool{false, true} {
+		g := newScanRig(t)
+		all := accHosts(10)
+		g.scan(accFull, all...)
+		phone := accMAC(10)
+		if muted {
+			g.patch(phone, `{"alerts_muted":true}`)
+		}
+		about := func() int {
+			n := 0
+			for _, typ := range []generated.EventType{generated.DeviceLeft, generated.DeviceJoined, generated.IpChanged, generated.MacConflict} {
+				for _, ev := range g.events(typ) {
+					if ev.DeviceId != nil && *ev.DeviceId == g.device(phone).DeviceId {
+						n++
+					}
+				}
+			}
+			return n
+		}
+		before := about()
+		// Leaves, returns on a new address, then takes the address of another device.
+		for range 3 {
+			g.scan(accFull, all[:9]...)
+		}
+		g.wantStatus(phone, generated.DeviceStatusOffline)
+		g.scan(accFull, append(all[:9:9], accHost("192.168.10.77", phone))...)
+		g.wantStatus(phone, generated.DeviceStatusOnline)
+		g.scan(accFull, append(all[:8:8], accHost("192.168.10.9", phone))...)
+		if got := about() - before; (got == 0) != muted {
+			t.Fatalf("muted=%v: got %d new events about the device", muted, got)
+		}
+	}
+}

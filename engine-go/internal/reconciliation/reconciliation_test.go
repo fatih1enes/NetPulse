@@ -286,7 +286,7 @@ func TestMergeDevicesGuardsMetadataAndReferences(t *testing.T) {
 	}
 
 	// Set metadata + event + camera_finding on source; clear target primary flag to verify primary recovery.
-	_, _ = st.Writer().ExecContext(ctx, "UPDATE devices SET custom_name = 'Salon', trust_state = 'known', alerts_muted = 1 WHERE device_id = ?", src.DeviceID)
+	_, _ = st.Writer().ExecContext(ctx, "UPDATE devices SET custom_name = 'Salon', trust_state = 'known', alerts_muted = 1, proxy_arp_label = 1 WHERE device_id = ?", src.DeviceID)
 	_, _ = st.Writer().ExecContext(ctx, "UPDATE device_addresses SET is_primary = 0 WHERE device_id = ?", tgt.DeviceID)
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO events (event_id, dedup_key, network_id, device_id, event_type, severity, summary, details_json, observed_at) VALUES ('ev-1','dk','n1',?,'device_joined','info','s','{}',?)`, src.DeviceID, now.Format(time.RFC3339Nano))
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO camera_findings (finding_id, network_id, device_id, fingerprint_key, source_layer, risk_level, heuristic_score, ip, evidence_json, client_isolation_detected, observed_at) VALUES ('cf-1','n1',?,'lan:192.0.2.10','lan','low',0.2,'192.0.2.10','[]',0,?)`, src.DeviceID, now.Format(time.RFC3339Nano))
@@ -301,7 +301,7 @@ func TestMergeDevicesGuardsMetadataAndReferences(t *testing.T) {
 	}
 	var cname, trust string
 	var muted, primCnt, evCnt, cfCnt int
-	_ = st.Reader().QueryRowContext(ctx, "SELECT custom_name, trust_state, alerts_muted FROM devices WHERE device_id = ?", tgt.DeviceID).Scan(&cname, &trust, &muted)
+	_ = st.Reader().QueryRowContext(ctx, "SELECT custom_name, trust_state, alerts_muted AND proxy_arp_label FROM devices WHERE device_id = ?", tgt.DeviceID).Scan(&cname, &trust, &muted)
 	_ = st.Reader().QueryRowContext(ctx, "SELECT COUNT(*) FROM device_addresses WHERE device_id = ? AND is_primary = 1", tgt.DeviceID).Scan(&primCnt)
 	_ = st.Reader().QueryRowContext(ctx, "SELECT COUNT(*) FROM events WHERE device_id = ?", tgt.DeviceID).Scan(&evCnt)
 	_ = st.Reader().QueryRowContext(ctx, "SELECT COUNT(*) FROM camera_findings WHERE device_id = ?", tgt.DeviceID).Scan(&cfCnt)
