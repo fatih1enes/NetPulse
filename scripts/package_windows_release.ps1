@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$Version = "1.0.0",
     [switch]$SkipSmokeTest
@@ -105,7 +105,7 @@ Write-Host "PACKAGE_SHA256_FILE=$shaPath"
 
 if (-not $SkipSmokeTest) {
     Write-Host "[Smoke] Extracting ZIP into Turkish+space temp directory and verifying --sidecar + oui_db_loaded..."
-    $smokeDir = Join-Path $env:TEMP ("NetPulse Türkçe Test " + [guid]::NewGuid().ToString("N"))
+    $smokeDir = Join-Path $env:TEMP ("NetPulse T$([char]0x00FC)rk$([char]0x00E7)e Test " + [guid]::NewGuid().ToString("N"))
     try {
         Expand-Archive -Path $zipPath -DestinationPath $smokeDir -Force
         $extractedPkg = Join-Path $smokeDir $pkgName
