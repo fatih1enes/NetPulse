@@ -6,39 +6,22 @@
 [![CI Tier 2 - Windows Gate](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml/badge.svg)](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**Yerel öncelikli (local-first), bulutsuz ve sürücüsüz LAN cihaz keşfi, ağ teşhisi ve kanıt tabanlı Katman 1 kamera denetim aracı.**
+**Ağında hangi cihazlar var, bunlar ne ve olağandışı bir şey var mı, gör.**
 
-Tüm veriler yalnızca kullanıcının kendi cihazındaki yerel SQLite veritabanında tutulur; bulut hesabı, telemetri, Npcap çekirdek sürücüsü veya Nmap bağımlılığı yoktur.
+NetPulse ücretsiz ve açık kaynaklı bir Windows uygulamasıdır. Taramayı başlatırsın; ağında bulduğu telefon, bilgisayar, televizyon, kamera ve diğer cihazları listeler. Her şey kendi bilgisayarında kalır: hesap, bulut, telemetri veya ek sürücü yoktur.
 
-> `ci-android-gate.yml` sonraki Android (İz B) geliştirme aşamasını, `oui-refresh.yml` ise haftalık / elle tetiklenen IEEE OUI veritabanı doğrulamasını yürütür.
+**[⬇ Windows için indir](https://github.com/fatih1enes/NetPulse/releases/latest)** · arşivi aç ve `netpulse_app.exe` dosyasını çalıştır ([ayrıntılar](#kurulum-paketleme-ve-geliştirme))
 
----
+### Neler yapabilirsin?
+- **Cihazlarını gör:** ad, IP adresi, üretici ve yaygın açık portlar. Cihazlara kendi adını ver, tanıdıklarını işaretle.
+- **Taramalar arasındaki değişiklikleri fark et:** yeni bilinmeyen cihazlar, ayrılan cihazlar ve adres çakışmaları olay listesinde görünür.
+- **Ağdaki kameraları ara:** bağlı cihazlarda kamera belirtisi arar ve her sonucun kanıtını gösterir. Ağına bağlı olmayan kameraları bulamaz.
+- **Sorun gider:** ping, traceroute, DNS, port tarama ve Wake-on-LAN tek yerde.
+- **Kendine göre kullan:** Türkçe ve İngilizce, açık ve koyu tema, CSV ve JSON dışa aktarma.
 
-## Platform Destek Matrisi
-
-| Platform | Durum | Not |
-|---|---|---|
-| **Windows x64** (Windows 11 tam; Windows 10 22H2 best-effort) | **v1.0 Aktif** | Taşınabilir `CGO_ENABLED=0` Go sidecar + Flutter masaüstü istemcisi |
-| **Android (Mod A — bağımsız)** | **Sırada (İz B)** | Windows v1.0 tamamlandıktan sonra (`Pigeon` + `bindSocket` + AGP 9) |
-| **Linux (x64)** | **CI Stub (Planlanan v2.0)** | CI'da çapraz derlenir (`scanner_linux.go` stub); tam `netlink`/`systemd` keşfi v2.0 kapsamındadır |
-| **macOS / iOS** | Kapsam dışı | Hedeflenmemektedir |
-
----
-
-## Ne Yapar?
-- **Kademeli ve güvenli LAN keşfi:** IPv4/IPv6 komşu tablosu (`GetIpNetTable2` / sınırlı `SendARP`), ICMP/TCP yoklamaları, yerel 36/28/24-bit IEEE OUI SQLite veritabanı (`MA-L`/`MA-M`/`MA-S`) ve sınırlı süreli paralel zenginleştirme (`rDNS` PTR, saf Go `NBNS` UDP 137, `mDNS`, `SSDP` + SSRF-güvenli UPnP XML, `ONVIF WS-Discovery`) ile cihaz adları, servisler, açık portlar ve deterministik kategoriler çıkarır. `/24` üstü ağlarda açık onay, `/20+`, `full` + `fast_lan` veya yerel-dışı `custom_cidr` taramalarında ikinci risk onayı ister (`passive_only`, `own_24`, `sample`, `/16` üst sınırlı `full`, `custom_cidr`; `gentle`/`balanced`/`fast_lan` profilleri).
-- **Ağ teşhis merkezi:** Canlı ilerleme ve anında iptal destekli **Ping** (P50/P95/jitter), **Traceroute** (`icmp_ttl`), çoklu çözümleyicili **DNS & DNSSEC** (`DO=1` + negatif `SERVFAIL` testi), aktif yerel arayüz önekleriyle sınırlı **TCP Port Tarama** ve yalnızca alt ağ yönlendirilmiş yayın kullanan **Wake-on-LAN** araçları — cihaz detay ekranından tek tıkla hedef IP/MAC dolu olarak açılır.
-- **Kanıt tabanlı Katman 1 kamera denetimi:** 5 Katman 1 (LAN) katmanının tamamı aktiftir (`mdns`, `ssdp`, `onvif`, `37777`/`34567` dahil `port_probe` ve `http_rtsp_banner` — HTTP/RTSP `Server` ve `WWW-Authenticate` başlıkları; yanıt gövdesi okunmaz, parola denenmez) ve IEEE OUI / kural motoru (`data/fingerprint_rules.json`) ile değerlendirilir.
-- **Masaüstü cilası ve gizlilik araçları:** Material 3 **Açık / Koyu / Sistem** teması, **İngilizce / Türkçe (`l10n`)** dil desteği, sayısal IPv4 sıralama, kategori ikon/filtreleri, formül-güvenli RFC 4180 **CSV dışa aktarım**, monoton `seq` + `snapshot_seq` destekli olay akışı (`410 Gone` / `resync_required` kurtarma), saklama süresi önizlemesi, tek tık JSON dışa aktarma ve WAL truncate temizleme.
-
-## Ne Yapmaz / Bilinen Sınırlar
-- **Harici RF/SDR donanımı yoktur:** ESP32, nRF24, CC1101, HackRF veya harici dongle kullanılmaz.
-- **Parola / kimlik doğrulama denemesi yapılmaz:** Brute-force, varsayılan parola denemesi veya yetkisiz erişim girişimi kapsam dışıdır.
-- **Çevrimdışı / SD kartlı kameraları tespit edemez:** Ağa bağlı olmayan cihazlar LAN veya protokol taramasıyla görülemez.
-- **Kalibrasyonsuz güven yüzdesi üretilmez:** Gerçek etiketli cihaz değerlendirme seti (`>= 3` kamera/NVR üreticisi ve `>= 5` negatif cihaz sınıfı) tamamlanana kadar `calibrated_confidence` alanı `null` kalır; sezgisel skorlar `%` kesinlik olarak sunulmaz.
-- **Manyetometre ile sahte "gizli kamera" vaadi yoktur:** Pusula/manyetometre sensörü kamera veya RF dedektörü olarak sunulmaz.
-- **İstemci izolasyonu sınırı:** Misafir Wi-Fi, AP isolation veya ayrı VLAN bulunan ağlarda diğer cihazlar görünmeyebilir (`0 cihaz bulundu ≠ ağ boş`).
-- **Ağ güvenliği kırmızı çizgileri:** `255.255.255.255` sınırlı WoL yayını ve `ff02::1` / IPv6 `/64` kör süpürme yasaktır. Yalnızca sahibi olduğunuz veya tarama izniniz bulunan ağlarda kullanın.
+> Yalnızca sahibi olduğun veya tarama iznin bulunan ağları tara.
+>
+> Uygulama henüz dijital olarak imzalı değil; ilk çalıştırmada Windows SmartScreen uyarı gösterebilir.
 
 ---
 
@@ -53,6 +36,38 @@ Tüm veriler yalnızca kullanıcının kendi cihazındaki yerel SQLite veritaban
 | ![NetPulse Teşhis Merkezi Ping](docs/images/diagnostics.png) | ![NetPulse Kamera Denetimi](docs/images/camera-audit.png) |
 
 <sub>*Cihaz Envanteri ekran görüntüsündeki kişisel hostname ve kısa MAC değerleri gizlilik amacıyla maskelenmiştir.*</sub>
+
+---
+
+## Ne Yapmaz / Bilinen Sınırlar
+- **Harici RF/SDR donanımı yoktur:** ESP32, nRF24, CC1101, HackRF veya harici dongle kullanılmaz.
+- **Parola / kimlik doğrulama denemesi yapılmaz:** Brute-force, varsayılan parola denemesi veya yetkisiz erişim girişimi kapsam dışıdır.
+- **Çevrimdışı / SD kartlı kameraları tespit edemez:** Ağa bağlı olmayan cihazlar LAN veya protokol taramasıyla görülemez.
+- **Kalibrasyonsuz güven yüzdesi üretilmez:** Gerçek etiketli cihaz değerlendirme seti (`>= 3` kamera/NVR üreticisi ve `>= 5` negatif cihaz sınıfı) tamamlanana kadar `calibrated_confidence` alanı `null` kalır; sezgisel skorlar `%` kesinlik olarak sunulmaz.
+- **Manyetometre ile sahte "gizli kamera" vaadi yoktur:** Pusula/manyetometre sensörü kamera veya RF dedektörü olarak sunulmaz.
+- **İstemci izolasyonu sınırı:** Misafir Wi-Fi, AP isolation veya ayrı VLAN bulunan ağlarda diğer cihazlar görünmeyebilir (`0 cihaz bulundu ≠ ağ boş`).
+- **Ağ güvenliği kırmızı çizgileri:** `255.255.255.255` sınırlı WoL yayını ve `ff02::1` / IPv6 `/64` kör süpürme yasaktır. Yalnızca sahibi olduğunuz veya tarama izniniz bulunan ağlarda kullanın.
+
+---
+
+## Teknik Özellikler
+- **Kademeli ve güvenli LAN keşfi:** IPv4/IPv6 komşu tablosu (`GetIpNetTable2` / sınırlı `SendARP`), ICMP/TCP yoklamaları, yerel 36/28/24-bit IEEE OUI SQLite veritabanı (`MA-L`/`MA-M`/`MA-S`) ve sınırlı süreli paralel zenginleştirme (`rDNS` PTR, saf Go `NBNS` UDP 137, `mDNS`, `SSDP` + SSRF-güvenli UPnP XML, `ONVIF WS-Discovery`) ile cihaz adları, servisler, açık portlar ve deterministik kategoriler çıkarır. `/24` üstü ağlarda açık onay, `/20+`, `full` + `fast_lan` veya yerel-dışı `custom_cidr` taramalarında ikinci risk onayı ister (`passive_only`, `own_24`, `sample`, `/16` üst sınırlı `full`, `custom_cidr`; `gentle`/`balanced`/`fast_lan` profilleri).
+- **Ağ teşhis merkezi:** Canlı ilerleme ve anında iptal destekli **Ping** (P50/P95/jitter), **Traceroute** (`icmp_ttl`), çoklu çözümleyicili **DNS & DNSSEC** (`DO=1` + negatif `SERVFAIL` testi), aktif yerel arayüz önekleriyle sınırlı **TCP Port Tarama** ve yalnızca alt ağ yönlendirilmiş yayın kullanan **Wake-on-LAN** araçları — cihaz detay ekranından tek tıkla hedef IP/MAC dolu olarak açılır.
+- **Kanıt tabanlı Katman 1 kamera denetimi:** 5 Katman 1 (LAN) katmanının tamamı aktiftir (`mdns`, `ssdp`, `onvif`, `37777`/`34567` dahil `port_probe` ve `http_rtsp_banner` — HTTP/RTSP `Server` ve `WWW-Authenticate` başlıkları; yanıt gövdesi okunmaz, parola denenmez) ve IEEE OUI / kural motoru (`data/fingerprint_rules.json`) ile değerlendirilir.
+- **Masaüstü cilası ve gizlilik araçları:** Material 3 **Açık / Koyu / Sistem** teması, **İngilizce / Türkçe (`l10n`)** dil desteği, sayısal IPv4 sıralama, kategori ikon/filtreleri, formül-güvenli RFC 4180 **CSV dışa aktarım**, monoton `seq` + `snapshot_seq` destekli olay akışı (`410 Gone` / `resync_required` kurtarma), saklama süresi önizlemesi, tek tık JSON dışa aktarma ve WAL truncate temizleme.
+
+---
+
+## Desteklenen Platformlar
+
+| Platform | Durum |
+|---|---|
+| **Windows 11 (x64)** | Destekleniyor |
+| **Windows 10 22H2 (x64)** | Elden geldiğince |
+| **Android, Linux** | Şu an planlanmıyor |
+| **macOS, iOS** | Kapsam dışı |
+
+Depoda Android ve Linux için erken aşama altyapı kodu duruyor, ancak ikisi de çalışan bir uygulama değil.
 
 ---
 
@@ -72,7 +87,7 @@ Tüm veriler yalnızca kullanıcının kendi cihazındaki yerel SQLite veritaban
 - **İmza ve SmartScreen durumu:** Taşınabilir v1.0 paketi şu an **imzasızdır** (SignPath Foundation açık kaynak kod imzalama başvurusu v1.0 sonrası planlanmaktadır). İndirilen `.zip` dosyasını açmadan önce sağ tıklayıp **Özellikler → Engellemeyi kaldır (Unblock)** seçeneğini işaretleyebilir veya ilk açılışta Windows SmartScreen ekranında **Ek bilgi → Yine de çalıştır** adımını kullanabilirsiniz.
 
 ### İndirme ve Taşınabilir Paketi Çalıştırma
-1. Yayınlandığında taşınabilir `.zip` ve `.sha256` dosyalarını [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) sayfasından indirin (veya aşağıda anlatıldığı gibi kaynaktan üretin).
+1. Taşınabilir `.zip` ve `.sha256` dosyalarını [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) sayfasından indirin (veya aşağıda anlatıldığı gibi kaynaktan üretin).
 2. Dosya bütünlüğünü doğrulayın:
 
 ```powershell

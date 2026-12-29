@@ -19,7 +19,7 @@ Before opening a pull request, please review the non-negotiable standards that g
 ## Repository Layout
 
 - `engine-go/` — Go local discovery, diagnostics, reconciliation, SQLite storage, and sidecar HTTP/SSE API (`CGO_ENABLED=0` for release builds).
-- `app-flutter/` — Flutter desktop (and upcoming Android Mod A) client using `flutter_riverpod`, `go_router`, and `dio`.
+- `app-flutter/` — Flutter desktop client using `flutter_riverpod`, `go_router`, and `dio`.
 - `contracts/` — Normative OpenAPI 3.1 contract (`openapi.yaml`).
 - `data/` — Rule engine configuration (`fingerprint_rules.json`) and locally built `ieee_prefixes.db` (ignored by git).
 - `fixtures/` — Deterministic golden datasets and protocol simulators.

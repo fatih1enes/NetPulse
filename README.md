@@ -6,41 +6,22 @@
 [![CI Tier 2 - Windows Gate](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml/badge.svg)](https://github.com/fatih1enes/NetPulse/actions/workflows/ci-windows-gate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**Local-first, zero-cloud, zero-driver LAN device discovery, network diagnostics, and evidence-based Layer-1 camera auditing.**
+**See which devices are on your network, what they are, and whether anything looks out of place.**
 
-All data stays strictly on your own machine in a local SQLite database — no cloud account, no telemetry, no Npcap kernel driver, and no Nmap dependency.
+NetPulse is a free, open-source Windows app. You start a scan, and it lists the phones, computers, TVs, cameras and other devices it finds on your network. Everything stays on your computer: no account, no cloud, no telemetry, and no extra drivers to install.
 
-> `ci-android-gate.yml` guards upcoming Android Track B builds, and `oui-refresh.yml` handles weekly / manual IEEE OUI database verification.
+**[⬇ Download for Windows](https://github.com/fatih1enes/NetPulse/releases/latest)** · unzip and run `netpulse_app.exe` ([details](#installation--running-windows-x64-portable))
 
----
+### What you can do with it
+- **See your devices:** name, IP address, manufacturer, and common open ports. Give devices your own names and mark the ones you know.
+- **Spot changes between scans:** new unknown devices, devices that left, and address conflicts appear in an event list.
+- **Look for network cameras:** checks connected devices for signs of a camera and shows the evidence behind each result. It cannot find cameras that are not on your network.
+- **Troubleshoot:** ping, traceroute, DNS, port scan, and Wake-on-LAN in one place.
+- **Use it your way:** English and Turkish, light and dark themes, CSV and JSON export.
 
-## Platform Support Matrix
-
-| Platform | Status | Notes |
-|---|---|---|
-| **Windows x64** (Windows 11 full; Windows 10 22H2 best-effort) | **v1.0 Active** | Portable `CGO_ENABLED=0` Go sidecar + Flutter desktop client |
-| **Android (Mode A — standalone)** | **Next (Track B)** | Scheduled after Windows v1.0 completion (`Pigeon` + `bindSocket` + AGP 9) |
-| **Linux (x64)** | **CI Stub (Planned v2.0)** | Cross-compiles cleanly in CI (`scanner_linux.go` stub); full `netlink`/`systemd` support is planned for v2.0 |
-| **macOS / iOS** | Out of scope | Not targeted |
-
----
-
-## What NetPulse Does
-
-- **Progressive, Safe LAN Discovery:** Discovers IPv4/IPv6 neighbors (`GetIpNetTable2` / bounded `SendARP`), performs ICMP/TCP reachability probes, resolves hardware vendors via a local 36/28/24-bit IEEE OUI SQLite database (`MA-L`/`MA-M`/`MA-S`), and runs bounded parallel enrichment (`rDNS` PTR, pure-Go `NBNS` UDP 137, `mDNS`, `SSDP` + SSRF-safe UPnP XML, and `ONVIF WS-Discovery`) to populate hostnames, services, open ports, and deterministic device categories. Enforces explicit approval on subnets larger than `/24` and a secondary high-risk confirmation on `/20+`, `full` + `fast_lan`, or off-link `custom_cidr` ranges (`passive_only`, `own_24`, `sample`, `full` capped at `/16`, `custom_cidr`; `gentle`/`balanced`/`fast_lan` profiles).
-- **Network Diagnostics Center:** Live-progress, immediately cancellable **Ping** (P50/P95/jitter), **Traceroute** (`icmp_ttl`), multi-resolver **DNS & DNSSEC** (`DO=1` + negative `SERVFAIL` check), active on-link **TCP Port Scan**, and subnet-directed **Wake-on-LAN** — launchable in one click from any device detail page.
-- **Evidence-Based Layer-1 Camera Audit:** All 5 Layer-1 LAN layers are wired (`mdns`, `ssdp`, `onvif`, `port_probe` incl. `37777`/`34567`, and `http_rtsp_banner` — HTTP/RTSP `Server` and `WWW-Authenticate` headers only; response bodies are never read and passwords are never attempted) paired with IEEE OUI and deterministic rules (`data/fingerprint_rules.json`).
-- **Desktop Polish & Privacy Controls:** Material 3 **Light / Dark / System** themes, **English / Turkish (`l10n`)** switching, numeric IPv4 sorting, category icons/filters, formula-safe RFC 4180 **CSV export**, monotonic `seq` + `snapshot_seq` event stream with `410 Gone` / `resync_required` recovery, retention preview, one-click JSON export, and WAL-truncate cleanup.
-
-## What NetPulse Explicitly Does NOT Do (Scientific Honesty & Limits)
-
-- **Zero external RF/SDR hardware:** ESP32, nRF24, CC1101, HackRF/SDR, and external dongles are out of scope.
-- **No brute-force or credential testing:** Never tries default passwords or unauthorized logins.
-- **Cannot detect offline / SD-card-only cameras:** Devices not connected to the network cannot be discovered over LAN protocols.
-- **No uncalibrated probability percentages:** Until evaluated against a real multi-vendor labeled dataset (`>= 3` camera/NVR vendors and `>= 5` negative device classes), `calibrated_confidence` stays `null` and heuristic scores are never presented as `%` certainty.
-- **No magnetometer "hidden camera" claims:** Compass/magnetometer readings are never presented as RF or hidden-camera detectors.
-- **Client isolation transparency:** On guest Wi-Fi, AP-isolated networks, or segmented VLANs, peer devices may be invisible (`0 devices found ≠ empty network`).
-- **Hard network safety red lines:** Limited broadcast WoL (`255.255.255.255`) and blind IPv6 `/64` or `ff02::1` sweeps are forbidden. Use NetPulse strictly on networks you own or have permission to audit.
+> Only scan networks you own or have permission to scan.
+>
+> The app is not code-signed yet, so Windows SmartScreen may show a warning the first time you run it.
 
 ---
 
@@ -55,6 +36,40 @@ All data stays strictly on your own machine in a local SQLite database — no cl
 | ![NetPulse Diagnostics Ping](docs/images/diagnostics.png) | ![NetPulse Camera Audit](docs/images/camera-audit.png) |
 
 <sub>*Personal hostnames and short MAC discriminators in the Device Inventory screenshot have been masked for privacy.*</sub>
+
+---
+
+## What NetPulse Explicitly Does NOT Do (Scientific Honesty & Limits)
+
+- **Zero external RF/SDR hardware:** ESP32, nRF24, CC1101, HackRF/SDR, and external dongles are out of scope.
+- **No brute-force or credential testing:** Never tries default passwords or unauthorized logins.
+- **Cannot detect offline / SD-card-only cameras:** Devices not connected to the network cannot be discovered over LAN protocols.
+- **No uncalibrated probability percentages:** Until evaluated against a real multi-vendor labeled dataset (`>= 3` camera/NVR vendors and `>= 5` negative device classes), `calibrated_confidence` stays `null` and heuristic scores are never presented as `%` certainty.
+- **No magnetometer "hidden camera" claims:** Compass/magnetometer readings are never presented as RF or hidden-camera detectors.
+- **Client isolation transparency:** On guest Wi-Fi, AP-isolated networks, or segmented VLANs, peer devices may be invisible (`0 devices found ≠ empty network`).
+- **Hard network safety red lines:** Limited broadcast WoL (`255.255.255.255`) and blind IPv6 `/64` or `ff02::1` sweeps are forbidden. Use NetPulse strictly on networks you own or have permission to audit.
+
+---
+
+## Technical Highlights
+
+- **Progressive, Safe LAN Discovery:** Discovers IPv4/IPv6 neighbors (`GetIpNetTable2` / bounded `SendARP`), performs ICMP/TCP reachability probes, resolves hardware vendors via a local 36/28/24-bit IEEE OUI SQLite database (`MA-L`/`MA-M`/`MA-S`), and runs bounded parallel enrichment (`rDNS` PTR, pure-Go `NBNS` UDP 137, `mDNS`, `SSDP` + SSRF-safe UPnP XML, and `ONVIF WS-Discovery`) to populate hostnames, services, open ports, and deterministic device categories. Enforces explicit approval on subnets larger than `/24` and a secondary high-risk confirmation on `/20+`, `full` + `fast_lan`, or off-link `custom_cidr` ranges (`passive_only`, `own_24`, `sample`, `full` capped at `/16`, `custom_cidr`; `gentle`/`balanced`/`fast_lan` profiles).
+- **Network Diagnostics Center:** Live-progress, immediately cancellable **Ping** (P50/P95/jitter), **Traceroute** (`icmp_ttl`), multi-resolver **DNS & DNSSEC** (`DO=1` + negative `SERVFAIL` check), active on-link **TCP Port Scan**, and subnet-directed **Wake-on-LAN** — launchable in one click from any device detail page.
+- **Evidence-Based Layer-1 Camera Audit:** All 5 Layer-1 LAN layers are wired (`mdns`, `ssdp`, `onvif`, `port_probe` incl. `37777`/`34567`, and `http_rtsp_banner` — HTTP/RTSP `Server` and `WWW-Authenticate` headers only; response bodies are never read and passwords are never attempted) paired with IEEE OUI and deterministic rules (`data/fingerprint_rules.json`).
+- **Desktop Polish & Privacy Controls:** Material 3 **Light / Dark / System** themes, **English / Turkish (`l10n`)** switching, numeric IPv4 sorting, category icons/filters, formula-safe RFC 4180 **CSV export**, monotonic `seq` + `snapshot_seq` event stream with `410 Gone` / `resync_required` recovery, retention preview, one-click JSON export, and WAL-truncate cleanup.
+
+---
+
+## Supported Platforms
+
+| Platform | Status |
+|---|---|
+| **Windows 11 (x64)** | Supported |
+| **Windows 10 22H2 (x64)** | Best effort |
+| **Android, Linux** | Not planned at the moment |
+| **macOS, iOS** | Out of scope |
+
+The repository still contains early Android and Linux groundwork, but neither is a working app.
 
 ---
 
@@ -75,7 +90,7 @@ All data stays strictly on your own machine in a local SQLite database — no cl
 - **Code Signing & SmartScreen:** Portable v1.0 packages are currently **unsigned** (open-source code signing via SignPath Foundation is planned post-v1.0). Before extracting the `.zip`, you can right-click → **Properties → Unblock**, or choose **More info → Run anyway** on the Windows SmartScreen prompt.
 
 ### Download & Verify Integrity
-1. Download `NetPulse-v<version>-windows-x64.zip` and `NetPulse-v<version>-windows-x64.zip.sha256` from [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) (once published) or build from source below.
+1. Download `NetPulse-v<version>-windows-x64.zip` and `NetPulse-v<version>-windows-x64.zip.sha256` from [GitHub Releases](https://github.com/fatih1enes/NetPulse/releases) or build from source below.
 2. Verify the SHA-256 checksum:
 
 ```powershell
