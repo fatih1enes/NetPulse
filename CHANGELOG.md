@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
 ### Changed
 - Each start now deletes events, observations, scan runs and camera findings older than 30 days, and unknown, unnamed random-MAC devices not seen for 7 days. Backup files are kept. Previously this only happened through the manual clean-up.
 - Clean-up never removes a device that has a custom name.
@@ -19,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Evidence found on a device's IPv4 address (services, open ports, ONVIF, mDNS, SSDP) is no longer hidden from the device list and the camera audit when its IPv6 address also answers.
 - Scans record which of TCP 80, 443 and 554 are open on every probed device, including devices that answer ping.
 - The "Proxy ARP / Extender" label now stops MAC conflict alerts for the labeled device, and `mac_conflict` events name both MAC addresses.
+- "Mute alerts" now works: a muted device no longer raises events, while its status keeps updating. Merging devices also keeps the "Proxy ARP / Extender" label.
 - A custom device name can be cleared again, and closing the rename or gateway approval dialog no longer causes an internal error.
 - Theme and language are remembered between runs.
 

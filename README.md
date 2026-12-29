@@ -80,20 +80,21 @@ All data stays strictly on your own machine in a local SQLite database — no cl
 
 ```powershell
 # Windows PowerShell
-$expected = (Get-Content .\NetPulse-v1.0.0-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
-$actual = (Get-FileHash .\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$expected = (Get-Content .\NetPulse-v1.0.1-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
+$actual = (Get-FileHash .\NetPulse-v1.0.1-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -eq $expected) { "SHA256 OK" } else { throw "SHA256 MISMATCH" }
 ```
 
 ```bash
 # Linux / macOS / Git Bash (POSIX)
-sha256sum -c NetPulse-v1.0.0-windows-x64.zip.sha256
+sha256sum -c NetPulse-v1.0.1-windows-x64.zip.sha256
 ```
 
-3. Extract the `.zip`, open the **`NetPulse-v1.0.0-windows-x64\`** folder, and run **`netpulse_app.exe`** (`netpulse-engine.exe` and `ieee_prefixes.db` must remain in the same folder).
+3. Extract the `.zip`, open the **`NetPulse-v1.0.1-windows-x64\`** folder, and run **`netpulse_app.exe`** (`netpulse-engine.exe` and `ieee_prefixes.db` must remain in the same folder).
 
 ### Local Data Location & Uninstall
-- NetPulse stores its SQLite database and migration backups under **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db` and `backups\`); it never writes state into the portable application folder.
+- NetPulse stores its SQLite database and migration backups under **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db`, `preferences.json` and `backups\`); it never writes state into the portable application folder.
+- On each start it deletes history older than 30 days and unknown, unnamed random-MAC devices not seen for 7 days. Export first if you want to keep them; backups are not touched.
 - To uninstall: close NetPulse, delete the extracted portable folder, and optionally remove local history:
 
 ```powershell
@@ -113,7 +114,7 @@ python scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows_release.ps1
 ```
 
-Outputs are written to `dist\NetPulse-v1.0.0-windows-x64.zip` and LF-terminated `dist\NetPulse-v1.0.0-windows-x64.zip.sha256`, followed by an automated extracted `--sidecar` + `ieee_live` smoke test in a temporary path containing Unicode characters and spaces.
+Outputs are written to `dist\NetPulse-v1.0.1-windows-x64.zip` and LF-terminated `dist\NetPulse-v1.0.1-windows-x64.zip.sha256`, followed by an automated extracted `--sidecar` + `ieee_live` smoke test in a temporary path containing Unicode characters and spaces.
 
 ### Developer Quick Launch (`Debug\`)
 ```powershell

@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version without leading 'v' (dry-run build; does not publish a GitHub Release)"
         required: false
-        default: "1.0.0"
+        default: "1.0.1"
         type: string
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
             $isTag = "true"
           } else {
             $ver = "${{ inputs.version }}".Trim()
-            if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.0" }
+            if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.0.1" }
             $tag = "v$ver"
             $isTag = "false"
           }

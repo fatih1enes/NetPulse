@@ -2,7 +2,7 @@
 
 NetPulse projesi **[Apache License 2.0](LICENSE)** ile lisanslanmıştır.
 
-Bu dosya NetPulse `v1.0.0` (Windows Sidecar) derlemelerinde kullanılan gerçek Go, Flutter/Dart, Python ve veri kaynaklarının lisans kayıtlarını içerir. Liste doğrudan `engine-go/go.mod`, `go list -m all`, `app-flutter/pubspec.lock` ve `scripts/requirements.txt` dosyalarından doğrulanmıştır.
+Bu dosya NetPulse `v1.0.1` (Windows Sidecar) derlemelerinde kullanılan gerçek Go, Flutter/Dart, Python ve veri kaynaklarının lisans kayıtlarını içerir. Liste doğrudan `engine-go/go.mod`, `go list -m all`, `app-flutter/pubspec.lock` ve `scripts/requirements.txt` dosyalarından doğrulanmıştır.
 
 ## Yasaklı / Kapsam Dışı Bileşenler
 - **NETworkManager (`GPL-3.0`)**: Kod veya mimari kopyalama yapılmaz.

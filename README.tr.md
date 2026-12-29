@@ -77,21 +77,22 @@ Tüm veriler yalnızca kullanıcının kendi cihazındaki yerel SQLite veritaban
 
 ```powershell
 # Windows PowerShell doğrulaması
-$expected = (Get-Content .\NetPulse-v1.0.0-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
-$actual = (Get-FileHash .\NetPulse-v1.0.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$expected = (Get-Content .\NetPulse-v1.0.1-windows-x64.zip.sha256).Split(' ')[0].Trim().ToLowerInvariant()
+$actual = (Get-FileHash .\NetPulse-v1.0.1-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -eq $expected) { "SHA256 OK" } else { throw "SHA256 UYUŞMADI" }
 ```
 
 ```bash
 # Linux / macOS / Git Bash (POSIX) doğrulaması
-sha256sum -c NetPulse-v1.0.0-windows-x64.zip.sha256
+sha256sum -c NetPulse-v1.0.1-windows-x64.zip.sha256
 ```
 
-3. `.zip` arşivini açın, **oluşan `NetPulse-v1.0.0-windows-x64\` klasörünün içine girin** ve `netpulse_app.exe` dosyasını çalıştırın (`netpulse-engine.exe` ve `ieee_prefixes.db` aynı klasörde durmalıdır).
+3. `.zip` arşivini açın, **oluşan `NetPulse-v1.0.1-windows-x64\` klasörünün içine girin** ve `netpulse_app.exe` dosyasını çalıştırın (`netpulse-engine.exe` ve `ieee_prefixes.db` aynı klasörde durmalıdır).
 
 ### Yerel Veri Konumu ve Kaldırma
-- Uygulama yerel SQLite veritabanını ve migrasyon yedeklerini **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db` ve `backups\`) altında saklar (uygulama klasörüne yazmaz).
-- Kaldırmak için: açık NetPulse penceresini kapatın, taşınabilir `NetPulse-v1.0.0-windows-x64\` klasörünü silin ve yerel geçmişi de temizlemek istiyorsanız PowerShell'de şu komutu çalıştırın:
+- Uygulama yerel SQLite veritabanını, tema/dil tercihlerini ve migrasyon yedeklerini **`%LOCALAPPDATA%\NetPulse\`** (`netpulse.db`, `preferences.json` ve `backups\`) altında saklar (uygulama klasörüne yazmaz).
+- Her açılışta 30 günden eski geçmişi ve 7 gündür görülmeyen, bilinmeyen, adsız rastgele MAC cihazlarını siler. Saklamak istiyorsanız önce dışa aktarın; yedeklere dokunulmaz.
+- Kaldırmak için: açık NetPulse penceresini kapatın, taşınabilir `NetPulse-v1.0.1-windows-x64\` klasörünü silin ve yerel geçmişi de temizlemek istiyorsanız PowerShell'de şu komutu çalıştırın:
 
 ```powershell
 Remove-Item -Path "$env:LOCALAPPDATA\NetPulse" -Recurse -Force
@@ -106,7 +107,7 @@ python scripts\build_oui_db.py --fetch-live --output data\ieee_prefixes.db
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows_release.ps1
 ```
 
-Çıktı olarak `dist\NetPulse-v1.0.0-windows-x64.zip` ve LF satır sonlu `dist\NetPulse-v1.0.0-windows-x64.zip.sha256` üretilir; betik ayrıca paketi Türkçe karakter ve boşluk içeren geçici bir yola açarak `--sidecar` + `ieee_live` OUI duman testini çalıştırır.
+Çıktı olarak `dist\NetPulse-v1.0.1-windows-x64.zip` ve LF satır sonlu `dist\NetPulse-v1.0.1-windows-x64.zip.sha256` üretilir; betik ayrıca paketi Türkçe karakter ve boşluk içeren geçici bir yola açarak `--sidecar` + `ieee_live` OUI duman testini çalıştırır.
 
 ### Geliştirici Hızlı Başlatma (`Debug\`)
 `scripts\launch_dev.cmd` başlatıcısı `Debug\` ikilileri mevcutsa doğrudan ayrık başlatır; eksikse veya `--rebuild` verilirse derleyip çalıştırır:

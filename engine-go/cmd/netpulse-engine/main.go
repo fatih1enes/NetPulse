@@ -26,7 +26,7 @@ import (
 	"netpulse/engine/internal/storage"
 )
 
-var engineVersion = "1.0.0"
+var engineVersion = "1.0.1"
 
 // EngineInfo returns minimal runtime metadata without fabricating network state.
 func EngineInfo() string {
