@@ -162,19 +162,21 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   }
 
   Future<void> _renameDevice(Device d, AppLocalizations l10n) async {
-    final ctrl = TextEditingController(text: d.customName ?? '');
+    // No controller here: disposing one after showDialog returns breaks the closing animation.
+    var newName = d.customName ?? '';
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: Text(l10n.devicesRenameDialogTitle),
-        content: TextField(
-          controller: ctrl,
+        content: TextFormField(
+          initialValue: newName,
+          onChanged: (value) => newName = value,
           autofocus: true,
           decoration: InputDecoration(
             labelText: l10n.deviceDetailCustomNameLabel,
             border: const OutlineInputBorder(),
           ),
-          onSubmitted: (_) => Navigator.of(dialogCtx).pop(true),
+          onFieldSubmitted: (_) => Navigator.of(dialogCtx).pop(true),
         ),
         actions: [
           TextButton(
@@ -188,13 +190,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
         ],
       ),
     );
-    final newName = ctrl.text.trim();
-    ctrl.dispose();
     if (saved != true || !mounted) return;
     try {
       await ref.read(engineControllerProvider.notifier).updateDevice(
             deviceId: d.deviceId,
-            customName: newName.isEmpty ? null : newName,
+            customName: newName.trim(), // '' clears the name, null would keep it.
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -19,7 +19,8 @@ class NetworksScreen extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final initialMac = net.currentGatewayMac ?? net.approvedGatewayMacBaseline ?? '';
-    final macController = TextEditingController(text: initialMac);
+    // No controller here: disposing one after showDialog returns breaks the closing animation.
+    var enteredMac = initialMac;
     final isLow = net.identityConfidence == NetworkProfileIdentityConfidence.low;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -37,8 +38,9 @@ class NetworksScreen extends ConsumerWidget {
                 style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error),
               ),
             const SizedBox(height: 10),
-            TextField(
-              controller: macController,
+            TextFormField(
+              initialValue: enteredMac,
+              onChanged: (value) => enteredMac = value,
               decoration: InputDecoration(
                 labelText: l10n.networksApprovedMacLabel,
                 hintText: '00:11:22:33:44:55',
@@ -59,8 +61,7 @@ class NetworksScreen extends ConsumerWidget {
         ],
       ),
     );
-    final targetMac = macController.text.trim();
-    macController.dispose();
+    final targetMac = enteredMac.trim();
     if (confirmed != true || targetMac.isEmpty || !context.mounted) return;
 
     try {

@@ -516,6 +516,37 @@ void main() {
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
     expect(ctrl1.updatedName, 'Giris Kamera');
+
+    // Emptying the name must reach the engine: null is omitted from the request.
+    await tester.enterText(find.byType(TextField).first, ' ');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect(ctrl1.updatedName, '');
+
+    // Same for the rename dialog of the device list.
+    ctrl1.updatedName = null;
+    await tester.pumpWidget(_wrap('/devices', ctrl1));
+    await tester.pumpAndSettle();
+    final rename = find.byTooltip('Yeniden adlandır').first;
+    await tester.ensureVisible(rename);
+    await tester.pumpAndSettle();
+    await tester.tap(rename);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ctrl1.updatedName, '');
   });
 
   testWidgets('KVKK export/purge double-confirm and Camera audit run watch note',

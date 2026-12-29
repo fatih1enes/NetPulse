@@ -53,7 +53,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       final trimmedName = _nameController.text.trim();
       await ref.read(engineControllerProvider.notifier).updateDevice(
             deviceId: device.deviceId,
-            customName: trimmedName.isEmpty ? null : trimmedName,
+            customName: trimmedName, // '' clears the name, null would keep it.
             trustState: _editTrustState,
             alertsMuted: _editAlertsMuted,
             proxyArpLabel: _editProxyArp,
