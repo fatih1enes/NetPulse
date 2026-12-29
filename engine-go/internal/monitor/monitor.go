@@ -140,8 +140,20 @@ func (e *Engine) AppendEvent(ctx context.Context, in EventInput) (generated.Even
 }
 
 // ProcessScanPresence updates online/stale/offline state with 3-scan hysteresis
-// and bulk-flap suppression (>30% simultaneous drop or interface down/wake).
+// and bulk-flap suppression (>30% simultaneous drop or interface down/wake),
+// treating every device that was not seen as verifiably missing.
 func (e *Engine) ProcessScanPresence(ctx context.Context, networkID string, seenDeviceIDs map[string]bool, interfaceDownOrWake bool, now time.Time) ([]generated.EventEnvelope, error) {
+	return e.ProcessScopedScanPresence(ctx, networkID, seenDeviceIDs, nil, interfaceDownOrWake, now)
+}
+
+// ProcessScopedScanPresence is ProcessScanPresence for scans that did not check the
+// whole network: devices in unverifiedDeviceIDs were neither seen nor probed, so their
+// absence proves nothing and their state is left untouched.
+//
+// Bulk-flap suppression covers the round in which the drop happens. The missed-scan
+// counter still advances, so devices that stay away reach offline after 3 rounds
+// instead of being reported online forever.
+func (e *Engine) ProcessScopedScanPresence(ctx context.Context, networkID string, seenDeviceIDs, unverifiedDeviceIDs map[string]bool, interfaceDownOrWake bool, now time.Time) ([]generated.EventEnvelope, error) {
 	if interfaceDownOrWake {
 		ev, ok, err := e.AppendEvent(ctx, EventInput{
 			NetworkID:  networkID,
@@ -173,25 +185,39 @@ func (e *Engine) ProcessScanPresence(ctx context.Context, networkID string, seen
 	}
 	var all []devRow
 	onlineCount := 0
-	droppedCount := 0
+	droppedCount := 0 // online devices missing for the first time in this round
+	seenCount := 0
 	for rows.Next() {
 		var r devRow
 		if err := rows.Scan(&r.id, &r.status, &r.missed); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
+		seen := seenDeviceIDs[r.id]
+		if !seen && unverifiedDeviceIDs[r.id] {
+			continue
+		}
 		all = append(all, r)
+		if seen {
+			seenCount++
+		}
 		if r.status == "online" {
 			onlineCount++
-			if !seenDeviceIDs[r.id] {
+			if !seen && r.missed == 0 {
 				droppedCount++
 			}
 		}
 	}
 	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var emitted []generated.EventEnvelope
 
 	// Bulk-flap guard: if >30% of online devices vanish in one scan, emit monitor_suspended only.
-	if onlineCount > 0 && float64(droppedCount)/float64(onlineCount) > BulkFlapDropRatio {
+	bulkFlap := onlineCount > 0 && float64(droppedCount)/float64(onlineCount) > BulkFlapDropRatio
+	if bulkFlap {
 		ev, ok, err := e.AppendEvent(ctx, EventInput{
 			NetworkID:  networkID,
 			DedupKey:   fmt.Sprintf("%s:monitor_suspended:bulk_flap", networkID),
@@ -201,13 +227,18 @@ func (e *Engine) ProcessScanPresence(ctx context.Context, networkID string, seen
 			Details:    map[string]any{"online_before": onlineCount, "dropped": droppedCount},
 			ObservedAt: now,
 		})
-		if err != nil || !ok {
+		if err != nil {
 			return nil, err
 		}
-		return []generated.EventEnvelope{ev}, nil
+		if ok {
+			emitted = append(emitted, ev)
+		}
+	}
+	// Nothing at all answered: this PC most likely lost the network, so no device is judged.
+	if seenCount == 0 {
+		return emitted, nil
 	}
 
-	var emitted []generated.EventEnvelope
 	nowStr := now.UTC().Format(time.RFC3339Nano)
 	for _, r := range all {
 		id := r.id
@@ -245,7 +276,9 @@ func (e *Engine) ProcessScanPresence(ctx context.Context, networkID string, seen
 		}
 		nextMissed := r.missed + 1
 		nextStatus := "stale"
-		if nextMissed >= OfflineMissedScanThreshold {
+		if bulkFlap {
+			nextStatus = r.status // Count the miss, but announce nothing in the drop round itself.
+		} else if nextMissed >= OfflineMissedScanThreshold {
 			nextStatus = "offline"
 		}
 		if _, err := e.store.Writer().ExecContext(ctx,

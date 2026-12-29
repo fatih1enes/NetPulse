@@ -1061,7 +1061,11 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 		}
 	}
 
-	emitted, err := s.monitor.ProcessScanPresence(ctx, netID, seen, false, now)
+	unverified, err := s.unverifiedDeviceIDs(ctx, netID, report)
+	if err != nil {
+		return "", err
+	}
+	emitted, err := s.monitor.ProcessScopedScanPresence(ctx, netID, seen, unverified, false, now)
 	if err != nil {
 		return "", err
 	}
@@ -1074,6 +1078,51 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 		netID, now.Format(time.RFC3339Nano), len(report.Hosts), scanID,
 	)
 	return netID, err
+}
+
+// unverifiedDeviceIDs returns the devices whose absence from report proves nothing:
+// their IPv4 address belongs to the scanned subnet but was not probed (passive, sample,
+// own /24 or custom range scans), or the scan was cancelled before it finished.
+// Devices known only from the neighbor table (IPv6-only, other adapters) are read in full
+// by every finished scan and therefore stay verifiable.
+func (s *Server) unverifiedDeviceIDs(ctx context.Context, netID string, report discovery.BasicScanReport) (map[string]bool, error) {
+	probed := make(map[netip.Addr]bool, len(report.ProbedTargets))
+	for _, ip := range report.ProbedTargets {
+		probed[ip.Unmap()] = true
+	}
+	subnet, subnetErr := netip.ParsePrefix(derefStr(report.NetworkIdentity.Subnet))
+
+	rows, err := s.store.Reader().QueryContext(ctx, `
+		SELECT d.device_id, da.ip
+		FROM devices d
+		LEFT JOIN device_addresses da
+			ON da.device_id = d.device_id AND da.family = 'ipv4' AND da.is_primary = 1
+		WHERE d.network_id = ? AND d.merged_into IS NULL`, netID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make(map[string]bool)
+	for rows.Next() {
+		var id string
+		var ipNull sql.NullString
+		if err := rows.Scan(&id, &ipNull); err != nil {
+			return nil, err
+		}
+		if report.Cancelled {
+			out[id] = true
+			continue
+		}
+		ip, err := netip.ParseAddr(ipNull.String)
+		if err != nil || probed[ip] {
+			continue
+		}
+		if subnetErr != nil || subnet.Contains(ip) {
+			out[id] = true
+		}
+	}
+	return out, rows.Err()
 }
 
 func (s *Server) handleCameraAudit(w http.ResponseWriter, r *http.Request) {

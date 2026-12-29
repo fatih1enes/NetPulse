@@ -186,6 +186,9 @@ type BasicScanReport struct {
 	HostsTotalEstimate            int                   `json:"hosts_total_estimate,omitempty"`
 	Cancelled                     bool                  `json:"cancelled,omitempty"`
 	ProbeTargetsSampled           int                   `json:"probe_targets_sampled"`
+	// ProbedTargets lists the IPv4 addresses actively probed in this run. Only these can be
+	// judged missing; it is internal and never serialized.
+	ProbedTargets []netip.Addr `json:"-"`
 	SendARPWorkers           int                   `json:"sendarp_workers"`
 	SendARPFallbackAttempts  int                   `json:"sendarp_fallback_attempts"`
 	IPv4NeighborsRead             int                   `json:"ipv4_neighbors_read"`

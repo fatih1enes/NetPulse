@@ -223,9 +223,11 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 			outcome.IPChanged = true
 		}
 
+		// status/missed_scans are left to monitor.ProcessScopedScanPresence, which needs the
+		// previous status to report a returning device as device_joined.
 		_, err = tx.ExecContext(ctx, `
 			UPDATE devices
-			SET status = 'online', missed_scans = 0, last_seen_at = ?,
+			SET last_seen_at = ?,
 			    primary_mac = CASE WHEN ? = 1 THEN ? ELSE primary_mac END,
 			    mac_is_laa = CASE WHEN ? = 1 THEN 0 ELSE mac_is_laa END,
 			    hostname = COALESCE(?, hostname),

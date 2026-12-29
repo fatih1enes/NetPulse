@@ -534,6 +534,7 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 		HostsTotalEstimate:            plan.EstimatedHosts,
 		Cancelled:                     cancelled,
 		ProbeTargetsSampled:           len(probeTargets),
+		ProbedTargets:                 probeTargets,
 		SendARPWorkers:                workers,
 		SendARPFallbackAttempts:       arpAttempts,
 		IPv4NeighborsRead:             v4Read,
