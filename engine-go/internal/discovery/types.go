@@ -371,7 +371,8 @@ func ComputeIPv4Targets(hostIP netip.Addr, prefixLen uint8, sampleCap int) ([]ne
 }
 
 // MergeNeighborWithProbe preserves `arp_neighbor` records even when ICMP/TCP time out.
-func MergeNeighborWithProbe(neighborHost DiscoveredHost, icmpOK bool, rttMs float64, tcpOK bool) DiscoveredHost {
+func MergeNeighborWithProbe(neighborHost DiscoveredHost, icmpOK bool, rttMs float64, openPorts []OpenPortInfo) DiscoveredHost {
+	neighborHost.OpenPorts = openPorts
 	if icmpOK {
 		r := rttMs
 		neighborHost.RTTMs = &r
@@ -379,7 +380,7 @@ func MergeNeighborWithProbe(neighborHost DiscoveredHost, icmpOK bool, rttMs floa
 		neighborHost.Source = "icmp_echo"
 		return neighborHost
 	}
-	if tcpOK {
+	if len(openPorts) > 0 {
 		neighborHost.Responded = true
 		neighborHost.Source = "tcp_probe"
 		return neighborHost

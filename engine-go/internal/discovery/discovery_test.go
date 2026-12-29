@@ -98,17 +98,17 @@ func TestMergeNeighborPreservesARPOnTimeout(t *testing.T) {
 	}
 
 	// Both ICMP and TCP timed out => MUST keep arp_neighbor record intact.
-	kept := discovery.MergeNeighborWithProbe(base, false, 0, false)
+	kept := discovery.MergeNeighborWithProbe(base, false, 0, nil)
 	if kept.Source != "arp_neighbor" || kept.Responded || kept.MAC == nil || *kept.MAC != mac {
 		t.Fatalf("expected arp_neighbor preserved on timeout, got %+v", kept)
 	}
 
-	icmp := discovery.MergeNeighborWithProbe(base, true, 3.5, false)
+	icmp := discovery.MergeNeighborWithProbe(base, true, 3.5, nil)
 	if icmp.Source != "icmp_echo" || !icmp.Responded || icmp.RTTMs == nil || *icmp.RTTMs != 3.5 {
 		t.Fatalf("unexpected icmp merge result: %+v", icmp)
 	}
 
-	tcp := discovery.MergeNeighborWithProbe(base, false, 0, true)
+	tcp := discovery.MergeNeighborWithProbe(base, false, 0, []discovery.OpenPortInfo{{Port: 80, Transport: "tcp"}})
 	if tcp.Source != "tcp_probe" || !tcp.Responded {
 		t.Fatalf("unexpected tcp merge result: %+v", tcp)
 	}

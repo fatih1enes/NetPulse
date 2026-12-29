@@ -9,10 +9,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net"
 	"net/netip"
 	"sort"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -225,9 +223,9 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 	emitProgress(true, StagePassive, false)
 
 	type probeResult struct {
-		icmpOK bool
-		rttMs  float64
-		tcpOK  bool
+		icmpOK    bool
+		rttMs     float64
+		openPorts []OpenPortInfo
 	}
 	probeResults := make(map[string]probeResult)
 	var allProbedTargets []netip.Addr
@@ -279,13 +277,10 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 					return
 				}
 				rtt, ok, _ := win.ICMPEchoV4(ip, plan.RateConfig.ICMPTimeout)
-				tcpOK := false
-				if !ok && ctx.Err() == nil {
-					tcpOK = probeCommonTCP(ctx, ip, plan.RateConfig.TCPTimeout)
-				}
+				openPorts := probeTCPPorts(ctx, ip, reachabilityPorts, plan.RateConfig.TCPTimeout)
 				prMu.Lock()
-				probeResults[ip.String()] = probeResult{icmpOK: ok, rttMs: rtt, tcpOK: tcpOK}
-				if ok || tcpOK {
+				probeResults[ip.String()] = probeResult{icmpOK: ok, rttMs: rtt, openPorts: openPorts}
+				if ok || len(openPorts) > 0 {
 					hostsFoundEst++
 				}
 				hostsProcessed++
@@ -358,7 +353,7 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 			IsGateway:      gatewaySet[row.IP.String()] || row.IsRouter,
 		}
 		if pr, ok := probeResults[h.IP]; ok {
-			h = MergeNeighborWithProbe(h, pr.icmpOK, pr.rttMs, pr.tcpOK)
+			h = MergeNeighborWithProbe(h, pr.icmpOK, pr.rttMs, pr.openPorts)
 		}
 		hostsByIP[h.IP] = h
 	}
@@ -371,7 +366,7 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 				continue
 			}
 			pr := probeResults[target.String()]
-			if pr.icmpOK || pr.tcpOK || gatewaySet[target.String()] {
+			if pr.icmpOK || len(pr.openPorts) > 0 || gatewaySet[target.String()] {
 				missingARP = append(missingARP, target)
 			}
 		}
@@ -414,7 +409,7 @@ func RunBasicScanContext(ctx context.Context, opts ScanOptions) (BasicScanReport
 				Source:         "arp_neighbor",
 				IsGateway:      gatewaySet[ip.String()],
 			}
-			h = MergeNeighborWithProbe(h, pr.icmpOK, pr.rttMs, pr.tcpOK)
+			h = MergeNeighborWithProbe(h, pr.icmpOK, pr.rttMs, pr.openPorts)
 			arpMu.Lock()
 			hostsByIP[h.IP] = h
 			arpMu.Unlock()
@@ -564,21 +559,6 @@ func pickPrimaryAdapter(active []AdapterInfo) *AdapterInfo {
 		return &active[0]
 	}
 	return nil
-}
-
-func probeCommonTCP(ctx context.Context, ip netip.Addr, timeout time.Duration) bool {
-	dialer := net.Dialer{Timeout: timeout}
-	for _, port := range []int{80, 443, 554} {
-		if ctx.Err() != nil {
-			return false
-		}
-		conn, err := dialer.DialContext(ctx, "tcp4", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
-		if err == nil {
-			_ = conn.Close()
-			return true
-		}
-	}
-	return false
 }
 
 func appendUniqueAddr(list []netip.Addr, addr netip.Addr) []netip.Addr {
