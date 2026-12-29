@@ -9,14 +9,6 @@ import (
 	"time"
 )
 
-// reachabilityPorts are the TCP ports checked on every probed address. They tell whether a
-// device that ignores ping is there, and are reported as its open ports.
-var reachabilityPorts = []OpenPortInfo{
-	tcpPort(80, "http"),
-	tcpPort(443, "https"),
-	tcpPort(554, "rtsp"),
-}
-
 func tcpPort(port int, hint string) OpenPortInfo {
 	return OpenPortInfo{Port: port, Transport: "tcp", ServiceHint: &hint}
 }

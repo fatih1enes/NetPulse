@@ -18,6 +18,14 @@ import (
 	win "netpulse/engine/internal/adapters/windows"
 )
 
+// reachabilityPorts are the TCP ports checked on every probed address. They tell whether a
+// device that ignores ping is there, and are reported as its open ports.
+var reachabilityPorts = []OpenPortInfo{
+	tcpPort(80, "http"),
+	tcpPort(443, "https"),
+	tcpPort(554, "rtsp"),
+}
+
 const (
 	probeTimeoutICMPv6 = 300 * time.Millisecond
 	progressThrottle   = 150 * time.Millisecond
