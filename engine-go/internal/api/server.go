@@ -1074,7 +1074,7 @@ func (s *Server) persistScanReport(ctx context.Context, scanID, requestedNetID s
 			}
 		}
 		if outcome.MACConflict {
-			if ev, ok, err := s.monitor.EmitMACConflict(ctx, netID, outcome.DeviceID, outcome.ConflictIP, derefStr(h.MAC), "", false, false, now); err == nil && ok {
+			if ev, ok, err := s.monitor.EmitMACConflict(ctx, netID, outcome.DeviceID, outcome.ConflictIP, derefStr(h.MAC), outcome.ConflictMAC, false, false, now); err == nil && ok {
 				s.PublishEvent(ev)
 			}
 		}

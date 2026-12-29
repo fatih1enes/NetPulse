@@ -239,7 +239,8 @@ func TestTakenOverIPIsStillACriticalConflict(t *testing.T) {
 	g.scan(accFull, gw, accHost("192.168.10.50", accMAC(0xAA)))
 	g.scan(accFull, gw, accHost("192.168.10.50", accMAC(0xBB)))
 	got := g.events(generated.MacConflict)
-	if len(got) != 1 || got[0].Severity != generated.Critical || got[0].Details["ip"] != "192.168.10.50" {
+	if len(got) != 1 || got[0].Severity != generated.Critical || got[0].Details["ip"] != "192.168.10.50" ||
+		got[0].Details["mac_a"] != accMAC(0xBB) || got[0].Details["mac_b"] != accMAC(0xAA) {
 		t.Fatalf("want one critical mac_conflict for .50, got %+v", got)
 	}
 }
@@ -325,5 +326,48 @@ func TestIPv6AddressDoesNotHideIPv4Evidence(t *testing.T) {
 	}())
 	if d := g.device(mac); len(d.Services) != 0 {
 		t.Fatalf("want no services after a scan without any, got %+v", d.Services)
+	}
+}
+
+func (g *scanRig) patch(mac, body string) {
+	g.t.Helper()
+	rec := httptest.NewRecorder()
+	g.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/devices/"+g.device(mac).DeviceId.String(), strings.NewReader(body)))
+	if rec.Code != http.StatusOK {
+		g.t.Fatalf("PATCH %s: %d %s", body, rec.Code, rec.Body.String())
+	}
+}
+
+func TestProxyARPLabelSilencesConflicts(t *testing.T) {
+	gw := accHosts(1)[0]
+	extender, client := accMAC(0xEE), accMAC(0xCC)
+	own, clientIP := accHost("192.168.10.40", extender), "192.168.10.41"
+	for _, labeled := range []bool{false, true} {
+		g := newScanRig(t)
+		g.scan(accFull, gw, own)
+		if labeled {
+			g.patch(extender, `{"proxy_arp_label":true}`)
+		}
+		// The client's address is answered by the client, then the extender, then the client.
+		g.scan(accFull, gw, own, accHost(clientIP, client))
+		g.scan(accFull, gw, own, accHost(clientIP, extender))
+		g.scan(accFull, gw, own, accHost(clientIP, client))
+		if got := len(g.events(generated.MacConflict)); (got == 0) != labeled {
+			t.Fatalf("labeled=%v: got %d mac_conflict events", labeled, got)
+		}
+	}
+}
+
+func TestEmptyCustomNameClearsIt(t *testing.T) {
+	g := newScanRig(t)
+	g.scan(accFull, accHosts(2)...)
+	g.patch(accMAC(2), `{"custom_name":"Printer"}`)
+	g.patch(accMAC(2), `{"trust_state":"known"}`)
+	if n := g.device(accMAC(2)).CustomName; n == nil || *n != "Printer" {
+		t.Fatalf("want the name kept when it is not part of the update, got %v", n)
+	}
+	g.patch(accMAC(2), `{"custom_name":""}`)
+	if n := g.device(accMAC(2)).CustomName; n != nil {
+		t.Fatalf("want the name cleared, got %q", *n)
 	}
 }

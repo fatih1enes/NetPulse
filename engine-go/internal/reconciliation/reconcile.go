@@ -89,6 +89,7 @@ type ReconcileOutcome struct {
 	MatchedBy       string // global_mac, ssdp_udn, new_uuid_laa, new_uuid
 	MACConflict     bool
 	ConflictIP      string
+	ConflictMAC     string // MAC of the other device that held ConflictIP
 	PreviousIP      string
 	IPChanged       bool
 }
@@ -208,13 +209,14 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 
 	// Detect IP collision with a DIFFERENT global MAC (same IP != same device).
 	if obs.IP != "" && normMAC != "" && !isLAA {
-		conflict, err := ipHeldByOtherMAC(ctx, tx, obs, normMAC, deviceID, now)
+		otherMAC, err := conflictingMAC(ctx, tx, obs, normMAC, deviceID, now)
 		if err != nil {
 			return outcome, err
 		}
-		if conflict {
+		if otherMAC != "" {
 			outcome.MACConflict = true
 			outcome.ConflictIP = obs.IP
+			outcome.ConflictMAC = otherMAC
 		}
 	}
 
@@ -324,9 +326,11 @@ func ReconcileObservation(ctx context.Context, st *storage.Store, obs Observatio
 	return outcome, nil
 }
 
-// ipHeldByOtherMAC reports whether another device still held obs.IP when it was last seen,
-// recently enough that this is a conflict and not a lease that moved on.
-func ipHeldByOtherMAC(ctx context.Context, tx *sql.Tx, obs Observation, normMAC, deviceID string, now time.Time) (bool, error) {
+// conflictingMAC returns the MAC of another device that still held obs.IP when it was last
+// seen, recently enough that this is a conflict and not a lease that moved on. It returns ""
+// when there is none, or when the user labeled either device as a proxy ARP / extender:
+// those answer for the addresses of other devices by design.
+func conflictingMAC(ctx context.Context, tx *sql.Tx, obs Observation, normMAC, deviceID string, now time.Time) (string, error) {
 	// da.last_seen_at = d.last_seen_at: the IP was among the device's latest addresses.
 	rows, err := tx.QueryContext(ctx,
 		`SELECT d.device_id, d.primary_mac, da.last_seen_at
@@ -334,25 +338,28 @@ func ipHeldByOtherMAC(ctx context.Context, tx *sql.Tx, obs Observation, normMAC,
 		 JOIN devices d ON d.device_id = da.device_id
 		 WHERE d.network_id = ? AND da.ip = ? AND d.merged_into IS NULL
 		   AND d.primary_mac IS NOT NULL AND d.primary_mac != ?
-		   AND da.last_seen_at = d.last_seen_at`,
-		obs.NetworkID, obs.IP, normMAC,
+		   AND da.last_seen_at = d.last_seen_at
+		   AND d.proxy_arp_label = 0
+		   AND NOT EXISTS (SELECT 1 FROM devices c WHERE c.device_id = ? AND c.proxy_arp_label = 1)
+		 ORDER BY da.id`,
+		obs.NetworkID, obs.IP, normMAC, deviceID,
 	)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	defer func() { _ = rows.Close() }()
-	conflict := false
+	conflict := ""
 	for rows.Next() {
 		var otherID, otherMAC, seenStr string
 		if err := rows.Scan(&otherID, &otherMAC, &seenStr); err != nil {
-			return false, err
+			return "", err
 		}
 		seenAt, err := time.Parse(time.RFC3339Nano, seenStr)
 		if err != nil || otherID == deviceID || now.Sub(seenAt) > macConflictWindow {
 			continue
 		}
-		if !obs.ScanAddresses.movedFrom(otherMAC, obs.IP) {
-			conflict = true
+		if conflict == "" && !obs.ScanAddresses.movedFrom(otherMAC, obs.IP) {
+			conflict = otherMAC
 		}
 	}
 	return conflict, rows.Err()
