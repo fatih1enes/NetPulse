@@ -18,6 +18,15 @@ const (
 	DefaultRandomMACRetentionDays = 7
 )
 
+// expiredRandomDevice selects anonymous randomized-MAC devices past their TTL. Devices the
+// user named are kept, as are devices other records were merged into.
+const expiredRandomDevice = `mac_is_laa = 1
+	AND trust_state = 'unknown'
+	AND COALESCE(custom_name, '') = ''
+	AND merged_into IS NULL
+	AND last_seen_at < ?
+	AND NOT EXISTS (SELECT 1 FROM devices AS child WHERE child.merged_into = devices.device_id)`
+
 // RetentionPolicy configures data retention and purge windows.
 type RetentionPolicy struct {
 	StandardDays  int
@@ -191,12 +200,7 @@ func (s *Store) PreviewPurge(ctx context.Context, now time.Time, policy Retentio
 		return prev, err
 	}
 	if prev.ExpiredRandomDevices, err = queryCount(
-		`SELECT COUNT(*) FROM devices
-		 WHERE mac_is_laa = 1
-		   AND trust_state = 'unknown'
-		   AND merged_into IS NULL
-		   AND last_seen_at < ?
-		   AND NOT EXISTS (SELECT 1 FROM devices AS child WHERE child.merged_into = devices.device_id)`,
+		"SELECT COUNT(*) FROM devices WHERE "+expiredRandomDevice,
 		laaStr,
 	); err != nil {
 		return prev, err
@@ -276,12 +280,7 @@ func (s *Store) Purge(ctx context.Context, now time.Time, policy RetentionPolicy
 	}
 	// Aggressive TTL for ephemeral unknown randomized-MAC devices not referenced by merge.
 	if report.DeletedRandomDevices, err = execCount(
-		`DELETE FROM devices
-		 WHERE mac_is_laa = 1
-		   AND trust_state = 'unknown'
-		   AND merged_into IS NULL
-		   AND last_seen_at < ?
-		   AND NOT EXISTS (SELECT 1 FROM devices AS child WHERE child.merged_into = devices.device_id)`,
+		"DELETE FROM devices WHERE "+expiredRandomDevice,
 		laaStr,
 	); err != nil {
 		_ = tx.Rollback()

@@ -613,6 +613,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dataCleanupTitle => 'Veri ve Gizlilik Temizliği';
 
   @override
+  String get dataCleanupAutoNote =>
+      'NetPulse her açılışta 30 günden eski olayları, gözlemleri, tarama kayıtlarını ve kamera bulgularını, ayrıca 7 gündür görülmeyen bilinmeyen ve adsız rastgele MAC cihazlarını otomatik olarak siler.';
+
+  @override
   String get dataCleanupPurge7d => '7 günden eskileri temizle';
 
   @override
@@ -1226,7 +1230,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String settingsPurgeBody(int days) {
-    return 'Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• $days günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).';
+    return 'Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• $days günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız, adsız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).';
   }
 
   @override

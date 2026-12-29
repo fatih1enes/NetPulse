@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -151,6 +152,7 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 	discovery.SetSSIDHMACKey(hmacKey)
 	initCancel()
 	defer func() { _ = store.Close() }()
+	applyRetention(store, logger)
 
 	mon := monitor.New(store)
 	var ouiDB *fingerprint.OUIDatabase
@@ -237,6 +239,21 @@ func runSidecar(stdin io.Reader, stdout, stderr io.Writer) int {
 	defer cancel()
 	_ = srv.Shutdown(ctx)
 	return 0
+}
+
+// applyRetention removes records past the default retention window once per start, before any
+// client is connected. Backup files are kept. A failure is logged and retried on the next start.
+func applyRetention(store *storage.Store, logger *slog.Logger) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	rep, err := store.Purge(ctx, time.Now().UTC(), storage.DefaultRetentionPolicy(), false)
+	if err != nil {
+		logger.Warn("automatic retention failed", "event", "retention_error", "error_code", "retention_failed", "err", err.Error())
+		return
+	}
+	logger.Info("automatic retention applied", "event", "retention_applied", "error_code", "",
+		"events", rep.DeletedEvents, "observations", rep.DeletedObservations, "scan_runs", rep.DeletedScanRuns,
+		"camera_findings", rep.DeletedCameraFindings, "random_devices", rep.DeletedRandomDevices)
 }
 
 func runScanBasic(args []string, stdout, stderr io.Writer) int {

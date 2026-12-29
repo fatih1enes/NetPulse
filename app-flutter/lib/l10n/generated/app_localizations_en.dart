@@ -619,6 +619,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataCleanupTitle => 'Data & Privacy Cleanup';
 
   @override
+  String get dataCleanupAutoNote =>
+      'When NetPulse starts, it automatically deletes events, observations, scan runs and camera findings older than 30 days, and unknown, unnamed random-MAC devices not seen for 7 days.';
+
+  @override
   String get dataCleanupPurge7d => 'Clean older than 7 days';
 
   @override
@@ -1228,7 +1232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsPurgeBody(int days) {
-    return 'This action does not wipe the entire database; it only removes expired records:\n• Events, device observations, scan runs, and camera findings older than $days days\n• Unreferenced unknown random-MAC devices older than 7 days\n\nRecent records, known/ignored devices, network profiles, and active merge tombstones are kept. Backup .db files are not deleted by this button.';
+    return 'This action does not wipe the entire database; it only removes expired records:\n• Events, device observations, scan runs, and camera findings older than $days days\n• Unreferenced unknown, unnamed random-MAC devices older than 7 days\n\nRecent records, known/ignored devices, network profiles, and active merge tombstones are kept. Backup .db files are not deleted by this button.';
   }
 
   @override

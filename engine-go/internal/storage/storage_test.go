@@ -283,6 +283,8 @@ func TestRetentionExportAndPurgeReport(t *testing.T) {
 	// Insert expired unknown LAA device (10d > 7d TTL) and known device (45d old -> retained).
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO devices (device_id, network_id, trust_state, mac_is_laa, first_seen_at, last_seen_at) VALUES ('d-laa-old', 'n', 'unknown', 1, ?, ?)`, oldLAA, oldLAA)
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO devices (device_id, network_id, trust_state, mac_is_laa, first_seen_at, last_seen_at) VALUES ('d-known-old', 'n', 'known', 1, ?, ?)`, oldStd, oldStd)
+	// An anonymous-looking device the user named is kept, however old.
+	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO devices (device_id, network_id, trust_state, custom_name, mac_is_laa, first_seen_at, last_seen_at) VALUES ('d-named-old', 'n', 'unknown', 'My phone', 1, ?, ?)`, oldStd, oldStd)
 	// Insert expired camera_findings row and recent camera_findings row (KVKK audit).
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO camera_findings (finding_id, network_id, fingerprint_key, source_layer, risk_level, heuristic_score, ip, evidence_json, observed_at) VALUES ('cf-old', 'n', 'lan:192.0.2.10', 'lan', 'high', 0.8, '192.0.2.10', '[]', ?)`, oldStd)
 	_, _ = st.Writer().ExecContext(ctx, `INSERT INTO camera_findings (finding_id, network_id, fingerprint_key, source_layer, risk_level, heuristic_score, ip, evidence_json, observed_at) VALUES ('cf-new', 'n', 'lan:192.0.2.11', 'lan', 'low', 0.1, '192.0.2.11', '[]', ?)`, recent)
@@ -306,7 +308,7 @@ func TestRetentionExportAndPurgeReport(t *testing.T) {
 	if err := json.Unmarshal(exported, &bundle); err != nil {
 		t.Fatalf("unmarshal ExportBundle: %v", err)
 	}
-	if len(bundle.Events) != 2 || len(bundle.Devices) != 2 || len(bundle.CameraFindings) != 2 {
+	if len(bundle.Events) != 2 || len(bundle.Devices) != 3 || len(bundle.CameraFindings) != 2 {
 		t.Fatalf("unexpected export counts: events=%d devices=%d camera_findings=%d", len(bundle.Events), len(bundle.Devices), len(bundle.CameraFindings))
 	}
 

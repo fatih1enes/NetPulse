@@ -295,6 +295,7 @@
   "networksDeleteActiveWarning": "Uyarı: Bu şu an aktif olan ağ profilinizdir.",
   "networksDeletedToast": "Ağ profili silindi.",
   "dataCleanupTitle": "Veri ve Gizlilik Temizliği",
+  "dataCleanupAutoNote": "NetPulse her açılışta 30 günden eski olayları, gözlemleri, tarama kayıtlarını ve kamera bulgularını, ayrıca 7 gündür görülmeyen bilinmeyen ve adsız rastgele MAC cihazlarını otomatik olarak siler.",
   "dataCleanupPurge7d": "7 günden eskileri temizle",
   "dataCleanupPurge30d": "30 günden eskileri temizle",
   "dataCleanupStaleButton": "Durgun/çevrimdışı bilinmeyenleri temizle",
@@ -591,7 +592,7 @@
   "settingsRetainedBackups": "Korunan yedekler",
   "settingsRetentionNote": "Koruma notu",
   "settingsNoneValue": "Yok",
-  "settingsPurgeBody": "Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• {days} günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).",
+  "settingsPurgeBody": "Bu işlem tüm veritabanını silmez; yalnızca saklama süresi dolmuş kayıtları temizler:\n• {days} günden eski olaylar, cihaz gözlemleri, tarama kayıtları ve kamera bulguları\n• 7 günden eski, referanssız, adsız ve bilinmeyen (unknown) rastgele MAC cihazları\n\nGüncel kayıtlar, known/ignored cihazlar, network_profiles ve aktif merge tombstone kayıtları korunur. Yedek .db dosyaları bu düğmede silinmez (delete_backups: false).",
   "@settingsPurgeBody": {
     "placeholders": {
       "days": {

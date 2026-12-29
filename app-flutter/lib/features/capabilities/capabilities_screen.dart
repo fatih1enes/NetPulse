@@ -346,6 +346,8 @@ class _CapabilitiesScreenState extends ConsumerState<CapabilitiesScreen> {
                 Text(l10n.locationPrivacyNote),
                 const SizedBox(height: 4),
                 Text(l10n.settingsExportWarning),
+                const SizedBox(height: 4),
+                Text(l10n.dataCleanupAutoNote),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
