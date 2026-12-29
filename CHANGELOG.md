@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Each start now deletes events, observations, scan runs and camera findings older than 30 days, and unknown, unnamed random-MAC devices not seen for 7 days. Backup files are kept. Previously this only happened through the manual clean-up.
+- Clean-up never removes a device that has a custom name.
+
 ### Fixed
 - Devices that leave a small network now reach `offline` after 3 missed scans. The >30% bulk-flap suppression still silences the round in which the drop happens, but no longer freezes the missed-scan counter.
 - Passive, sample, own `/24`, custom-range and cancelled scans no longer mark devices they did not probe as `stale` / `offline`.
@@ -13,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A reassigned DHCP address no longer raises a critical `mac_conflict` on every scan. The event now requires another device to have held the address within the last 10 minutes without having moved elsewhere.
 - Devices with several addresses no longer raise false `ip_changed` events.
 - Evidence found on a device's IPv4 address (services, open ports, ONVIF, mDNS, SSDP) is no longer hidden from the device list and the camera audit when its IPv6 address also answers.
+- Scans record which of TCP 80, 443 and 554 are open on every probed device, including devices that answer ping.
+- The "Proxy ARP / Extender" label now stops MAC conflict alerts for the labeled device, and `mac_conflict` events name both MAC addresses.
+- A custom device name can be cleared again, and closing the rename or gateway approval dialog no longer causes an internal error.
+- Theme and language are remembered between runs.
 
 ## [1.0.0] - 2026-12-22
 
